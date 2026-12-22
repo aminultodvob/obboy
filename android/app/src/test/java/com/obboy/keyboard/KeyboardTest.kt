@@ -1,0 +1,374 @@
+package com.obboy.keyboard
+
+import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
+import android.os.SystemClock
+import android.text.InputType
+import android.view.MotionEvent
+import android.view.View
+import android.view.inputmethod.BaseInputConnection
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.widget.EditText
+import android.widget.FrameLayout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+/** Taps drawn key positions on the real view, with the real core, into a real EditText. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = SMALL)
+class KeyboardTest {
+
+    private inner class Rig(
+        type: Int = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE,
+        ime: Int = EditorInfo.IME_NULL,
+        initial: String = "",
+    ) : KeyboardView.Listener {
+        val activity: Activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val edit = EditText(activity).apply {
+            inputType = type
+            imeOptions = ime
+            setText(initial)
+            setSelection(initial.length)
+        }
+        val info = EditorInfo()
+        val connection: InputConnection
+        val core = Core()
+        val editor = Editor { connection }
+        val view = KeyboardView(activity, core, this).also { it.numberRow = true }
+        var layout = Core.PHONETIC
+
+        init {
+            connection = edit.onCreateInputConnection(info)
+            activity.setContentView(FrameLayout(activity).apply { addView(edit); addView(view) })
+            shadowOf(Looper.getMainLooper()).idle()
+            open()
+            val m = activity.resources.displayMetrics
+            view.measure(View.MeasureSpec.makeMeasureSpec(m.widthPixels, View.MeasureSpec.EXACTLY), 0)
+            view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+        }
+
+        fun open() {
+            editor.begin(edit.selectionStart, edit.selectionEnd)
+            core.layout(layout)
+            val r = core.field(Fields.kind(info), Fields.isPrivate(info), editor.textBefore())!!
+            view.startField(r.layout, Fields.kind(info), Fields.action(info), r.capital && Fields.wantsCapitals(info))
+        }
+
+        fun use(l: Int) = apply {
+            layout = l
+            apply(core.layout(l))
+        }
+
+        private fun apply(r: Core.Result?) {
+            r ?: return
+            editor.apply(r)
+            view.update(r.layout, r.capital && Fields.wantsCapitals(info), r.candidates)
+        }
+
+        override fun key(code: Char) = apply(core.key(code))
+        override fun text(s: String) = apply(core.text(s))
+        override fun space() = apply(core.space())
+        override fun enter() = apply(core.enter(true))
+        override fun backspace() = apply(core.backspace(editor.hasSelection))
+        override fun pick(index: Int) = apply(core.pick(index))
+        override fun language() { use(if (layout == Core.ENGLISH) Core.PHONETIC else Core.ENGLISH) }
+        override fun menu(index: Int) { use(index) }
+        override fun nextKeyboard() = Unit
+
+        fun find(match: (Key) -> Boolean) = view.findKey(match) ?: error("no such key")
+        fun of(c: Char) = find { it.kind == Kind.CHAR && it.code == c }
+        fun of(k: Kind) = find { it.kind == k }
+
+        fun send(action: Int, vararg at: Pair<Float, Float>, firstId: Int = 0) {
+            val now = SystemClock.uptimeMillis()
+            val props = Array(at.size) { MotionEvent.PointerProperties().apply { id = firstId + it } }
+            val pos = Array(at.size) { MotionEvent.PointerCoords().apply { x = at[it].first; y = at[it].second } }
+            val e = MotionEvent.obtain(now, now, action, at.size, props, pos, 0, 0, 1f, 1f, 0, 0, 0, 0)
+            view.dispatchTouchEvent(e)
+            e.recycle()
+        }
+
+        fun tap(k: Key) {
+            val p = k.box.centerX() to k.box.centerY()
+            send(MotionEvent.ACTION_DOWN, p)
+            send(MotionEvent.ACTION_UP, p)
+        }
+
+        fun flick(k: Key) {
+            val x = k.box.centerX()
+            val y = k.box.centerY()
+            val up = y - 30 * activity.resources.displayMetrics.density
+            send(MotionEvent.ACTION_DOWN, x to y)
+            send(MotionEvent.ACTION_MOVE, x to up)
+            send(MotionEvent.ACTION_UP, x to up)
+        }
+
+        fun type(s: String) = apply {
+            for (c in s) when {
+                c == ' ' -> tap(of(Kind.SPACE))
+                c.isUpperCase() -> { tap(of(Kind.SHIFT)); tap(of(c.lowercaseChar())) }
+                else -> tap(of(c))
+            }
+        }
+
+        val text get() = edit.text.toString()
+        val composing: String get() {
+            val a = BaseInputConnection.getComposingSpanStart(edit.text)
+            return if (a < 0) "" else text.substring(a, BaseInputConnection.getComposingSpanEnd(edit.text))
+        }
+    }
+
+    private fun idle(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(ms, TimeUnit.MILLISECONDS)
+
+    @Test fun typesAvroByTappingKeys() {
+        val r = Rig().type("amar sOnar bangla")
+        assertEquals("আমার সোনার বাংলা", r.text)
+        assertEquals("বাংলা", r.composing)
+    }
+
+    @Test fun everyLetterKeyWritesItsOwnLetter() {
+        for (l in listOf(Core.PHONETIC, Core.PROBHAT, Core.ENGLISH)) {
+            for (c in 'a'..'z') {
+                val want = Core().run { layout(l); key(c)!!.let { it.commit + it.composing } }
+                assertEquals("$l $c", want, Rig().use(l).type("$c").text)
+            }
+        }
+    }
+
+    @Test fun typesProbhat() {
+        // আমি বাংলায় লিখি: v m i, b a L l a z, l i K i
+        assertEquals("আমি বাংলা\u09df লিখি", Rig().use(Core.PROBHAT).type("vmi baLlaz liKi").text)
+    }
+
+    @Test fun probhatExtraKeys() {
+        val r = Rig().use(Core.PROBHAT)
+        listOf('k', '[', '/', ']').forEach { r.tap(r.of(it)) }
+        listOf('[', ']', '/', ',', '.').forEach { r.flick(r.of(it)) }
+        assertEquals("কে্ো" + "ৈৌৎৃঁ", r.text)
+    }
+
+    @Test fun flickGivesTheSecondLetter() {
+        val r = Rig()
+        r.flick(r.of('t'))
+        r.type("aka")
+        assertEquals("টাকা", r.text)
+    }
+
+    @Test fun twoThumbsCommitInOrder() {
+        val r = Rig().use(Core.ENGLISH)
+        val a = r.of('t').box.run { centerX() to centerY() }
+        val b = r.of('h').box.run { centerX() to centerY() }
+        r.send(MotionEvent.ACTION_DOWN, a)
+        r.send(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), a, b)
+        r.send(MotionEvent.ACTION_POINTER_UP, a, b)
+        r.send(MotionEvent.ACTION_UP, b, firstId = 1)
+        assertEquals("th", r.text)
+    }
+
+    @Test fun shiftHeldWithTheOtherThumb() {
+        val r = Rig().use(Core.ENGLISH)
+        val s = r.of(Kind.SHIFT).box.run { centerX() to centerY() }
+        r.send(MotionEvent.ACTION_DOWN, s)
+        for (c in "ab") {
+            val k = r.of(c).box.run { centerX() to centerY() }
+            r.send(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), s, k)
+            r.send(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), s, k)
+        }
+        r.send(MotionEvent.ACTION_UP, s)
+        r.type("c")
+        assertEquals("ABc", r.text)
+    }
+
+    private fun Rig.hold(c: Char, slideDp: Float = 0f) {
+        val b = of(c).box
+        send(MotionEvent.ACTION_DOWN, b.centerX() to b.centerY())
+        idle(400)
+        val to = b.centerX() + slideDp * activity.resources.displayMetrics.density to b.centerY()
+        send(MotionEvent.ACTION_MOVE, to)
+        send(MotionEvent.ACTION_UP, to)
+    }
+
+    @Test fun longPressTypesTheSymbolAndASlidePicksAConjunct() {
+        val r = Rig()
+        r.hold('a')
+        r.hold('g', slideDp = 48f)
+        // At the right edge the menu opens to the left.
+        r.hold('l')
+        r.hold('p', slideDp = -48f)
+        assertEquals("@গ্র)প্র", r.text)
+    }
+
+    @Test fun numberRowFollowsTheLayoutAndFlicksToTheOther() {
+        val b = Rig().type("15.5")
+        b.flick(b.of('7'))
+        assertEquals("১৫.৫7", b.text)
+        val e = Rig().use(Core.ENGLISH).type("15.5")
+        e.flick(e.of('7'))
+        assertEquals("15.5৭", e.text)
+    }
+
+    @Test fun numberRowCanBeTurnedOff() {
+        val r = Rig()
+        r.view.numberRow = false
+        r.open()
+        assertEquals(null, r.view.findKey { it.code == '7' })
+    }
+
+    @Test fun backspaceRepeatsWhileHeld() {
+        val r = Rig(initial = "আমার সোনার বাংলা")
+        val k = r.of(Kind.BACKSPACE).box.run { centerX() to centerY() }
+        r.send(MotionEvent.ACTION_DOWN, k)
+        idle(3000)
+        r.send(MotionEvent.ACTION_UP, k)
+        assertEquals("", r.text)
+        idle(1000)
+    }
+
+    @Test fun gapsAndEdgesStillType() {
+        val r = Rig().use(Core.ENGLISH)
+        val a = r.of('a')
+        r.send(MotionEvent.ACTION_DOWN, 1f to a.box.centerY())
+        r.send(MotionEvent.ACTION_UP, 1f to a.box.centerY())
+        assertEquals("a", r.text)
+    }
+
+    @Test fun ourOwnEchoesAreNotCursorMoves() {
+        val e = Editor { null }
+        val c = Core()
+        e.begin(0, 0)
+        val fake = Rig()
+        val editor = Editor { fake.connection }.apply { begin(0, 0) }
+        editor.apply(c.key('k')!!)
+        editor.apply(c.key('a')!!)
+        editor.apply(c.key('k')!!)
+        // Late reports: 0 to 1, 1 to 2, 2 to 3.
+        assertTrue(!editor.selectionChanged(0, 0, 1, 1))
+        assertTrue(!editor.selectionChanged(1, 1, 2, 2))
+        assertTrue(!editor.selectionChanged(2, 2, 3, 3))
+        assertTrue("a real move back", editor.selectionChanged(3, 3, 1, 1))
+        assertTrue("an app clearing its field", editor.selectionChanged(1, 1, 0, 0))
+    }
+
+    @Test fun secretFieldsNeverCompose() {
+        val r = Rig(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        r.type("ami")
+        assertEquals("ami", r.text)
+        assertEquals("", r.composing)
+        assertTrue(Fields.isPrivate(r.info))
+    }
+
+    @Test fun numberFieldGetsAsciiDigits() {
+        val r = Rig(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
+        r.type("15.5")
+        assertEquals("15.5", r.text)
+    }
+
+    @Test fun englishCapitals() {
+        val r = Rig(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES).use(Core.ENGLISH)
+        listOf('h', 'i').forEach { r.tap(r.of(it)) }
+        repeat(2) { r.tap(r.of(Kind.SPACE)) }
+        r.tap(r.of('o'))
+        assertEquals("Hi. O", r.text)
+    }
+
+    @Test fun fastTypingAcrossAFieldChange() {
+        val r = Rig().type("am")
+        r.edit.setText("")
+        r.open()
+        r.type("ki")
+        assertEquals("কি", r.text)
+    }
+
+    // ---- Pictures ----
+
+    private fun shots(size: String) {
+        val dir = File(System.getProperty("shots")!!).apply { mkdirs() }
+        val text = InputType.TYPE_CLASS_TEXT
+        for (night in listOf("notnight", "night")) {
+            RuntimeEnvironment.setQualifiers("+$night")
+            val views = mapOf(
+                "phonetic" to Rig().type("bangl").view,
+                "probhat" to Rig(text, EditorInfo.IME_ACTION_SEND).use(Core.PROBHAT).view,
+                "english" to Rig(text, EditorInfo.IME_ACTION_SEARCH).use(Core.ENGLISH).view,
+                "symbols" to Rig().apply { tap(of(Kind.PAGE)) }.view,
+                "more" to Rig().apply { tap(of(Kind.PAGE)); tap(of(Kind.PAGE)) }.view,
+                "email" to Rig(text or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, EditorInfo.IME_ACTION_NEXT).view,
+                "number" to Rig(InputType.TYPE_CLASS_NUMBER, EditorInfo.IME_ACTION_DONE).view,
+                "flick" to Rig().apply {
+                    val b = of('t').box
+                    send(MotionEvent.ACTION_DOWN, b.centerX() to b.centerY())
+                    send(MotionEvent.ACTION_MOVE, b.centerX() to b.top - b.height())
+                }.view,
+                "hold" to Rig().use(Core.PROBHAT).apply {
+                    val b = of('/').box
+                    send(MotionEvent.ACTION_DOWN, b.centerX() to b.centerY())
+                    idle(400)
+                }.view,
+                "conjuncts" to Rig().apply {
+                    val b = of('n').box
+                    send(MotionEvent.ACTION_DOWN, b.centerX() to b.centerY())
+                    idle(400)
+                }.view,
+                "menu" to Rig().apply {
+                    view.setLanguageMenu(listOf("ফোনেটিক (অভ্র)", "প্রভাত", "সেটিংস"))
+                    val b = of(Kind.LANGUAGE).box
+                    send(MotionEvent.ACTION_DOWN, b.centerX() to b.centerY())
+                    idle(400)
+                }.view,
+            )
+            for ((name, v) in views) {
+                val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+                v.draw(Canvas(b))
+                File(dir, "$size-$night-$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }
+        }
+    }
+
+    @Test fun picturesSmall() = shots("small")
+
+    @Test @Config(qualifiers = LARGE) fun picturesLarge() = shots("large")
+
+    @Test @Config(qualifiers = WIDE) fun picturesLandscape() = shots("landscape")
+
+    @Test @Config(qualifiers = LARGE) fun typesOnALargeScreen() = typesAvroByTappingKeys()
+
+    @Test fun twoQuickCapitalsDoNotLockShift() {
+        assertEquals("ABc", Rig().use(Core.ENGLISH).type("ABc").text)
+    }
+
+    @Test fun doubleTapLocksShift() {
+        val r = Rig().use(Core.ENGLISH)
+        repeat(2) { r.tap(r.of(Kind.SHIFT)) }
+        listOf('a', 'b').forEach { r.tap(r.of(it)) }
+        r.tap(r.of(Kind.SHIFT))
+        r.type("c")
+        assertEquals("ABc", r.text)
+    }
+}
+
+/** Its own class, so it gets its own process: a native library loads once per process. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [26], qualifiers = SMALL)
+class OldestAndroidTest {
+    @Test fun loadsAndTypes() {
+        val c = Core()
+        "kSh".forEach(c::key)
+        assertEquals("ক্ষ ", c.space()!!.commit)
+    }
+}
+
+private const val SMALL = "w360dp-h640dp-xhdpi"
+private const val LARGE = "w412dp-h915dp-xxhdpi"
+private const val WIDE = "w640dp-h360dp-land-xhdpi"

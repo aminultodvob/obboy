@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Obboy</string>
+    <string name="subtype">Bangla and English</string>
+    <string name="tagline">Bangla and English keyboard</string>
+    <string name="step_enable">1. Turn on Obboy</string>
+    <string name="step_choose">2. Choose Obboy as your keyboard</string>
+    <string name="done">Done</string>
+    <string name="your_layout">Your Bangla layout</string>
+    <string name="phonetic">Phonetic (Avro)</string>
+    <string name="probhat">Probhat</string>
+    <string name="digits">Numbers</string>
+    <string name="number_row">Number row above the letters</string>
+    <string name="digits_auto">Follow the layout</string>
+    <string name="digits_bangla">Always Bangla ১২৩</string>
+    <string name="digits_english">Always English 123</string>
+    <string name="try_here">Try typing here</string>
+    <string name="privacy">What you type never leaves this phone. The app has no internet permission.</string>
+    <string name="settings">Settings</string>
+</resources>

@@ -1,0 +1,86 @@
+package com.obboy.keyboard
+
+import android.view.KeyEvent
+import android.view.inputmethod.InputConnection
+
+/**
+ * Applies the core's results to the app's text field and tells the user's cursor moves
+ * apart from the echoes of our own edits, which arrive late and out of step.
+ */
+class Editor(private val connection: () -> InputConnection?) {
+    private var start = UNKNOWN
+    private var end = UNKNOWN
+    private var composing = 0
+
+    val hasSelection get() = start != end
+
+    fun begin(selectionStart: Int, selectionEnd: Int) {
+        start = minOf(selectionStart, selectionEnd)
+        end = maxOf(selectionStart, selectionEnd)
+        composing = 0
+    }
+
+    fun apply(r: Core.Result) {
+        val ic = connection() ?: return
+        ic.beginBatchEdit()
+        if (r.finish) {
+            ic.finishComposingText()
+            composing = 0
+        }
+        if (r.replaceSelection) {
+            ic.commitText("", 1)
+            put(0)
+        }
+        if (r.delete > 0) {
+            ic.deleteSurroundingText(r.delete, 0)
+            if (known) begin(maxOf(0, start - r.delete), maxOf(0, start - r.delete))
+        }
+        if (r.commit.isNotEmpty()) {
+            ic.commitText(r.commit, 1)
+            put(r.commit.length)
+            composing = 0
+        }
+        if (r.composing.isNotEmpty() || composing > 0) {
+            ic.setComposingText(r.composing, 1)
+            // An empty composing text is simply gone.
+            put(r.composing.length)
+            composing = r.composing.length
+        }
+        ic.endBatchEdit()
+    }
+
+    /** Text of length [n] now stands where the composing text or the selection was. */
+    private fun put(n: Int) {
+        if (!known) return
+        val at = start - composing + n
+        start = at
+        end = at
+        composing = 0
+    }
+
+    private val known get() = start != UNKNOWN
+
+    /** True if the cursor went somewhere we did not put it. */
+    fun selectionChanged(oldStart: Int, oldEnd: Int, newStart: Int, newEnd: Int): Boolean {
+        if (newStart == start && newEnd == end) return false
+        val fromHere = start == oldStart && end == oldEnd
+        val onTheWay = newStart == newEnd && start == end &&
+            (newStart - oldStart).toLong() * (start - newStart) >= 0
+        if (known && !fromHere && onTheWay) return false
+        begin(newStart, newEnd)
+        return true
+    }
+
+    fun textBefore(): CharSequence = connection()?.getTextBeforeCursor(CONTEXT, 0) ?: ""
+
+    fun sendKey(code: Int) {
+        val ic = connection() ?: return
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+    }
+
+    companion object {
+        private const val UNKNOWN = -1
+        const val CONTEXT = 64
+    }
+}

@@ -1,0 +1,172 @@
+package com.obboy.keyboard
+
+import android.content.Intent
+import android.graphics.Point
+import android.os.Build
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.inspector.WindowInspector
+import android.widget.EditText
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/** The installed keyboard, opened by the system, typed on by touching the screen. */
+@RunWith(AndroidJUnit4::class)
+@SdkSuppress(minSdkVersion = Build.VERSION_CODES.Q)
+class TypingTest {
+    private val test = InstrumentationRegistry.getInstrumentation()
+    private val device = UiDevice.getInstance(test)
+    private val app = test.targetContext
+
+    @Before fun open() {
+        val id = "${app.packageName}/.ObboyService"
+        device.executeShellCommand("ime enable $id")
+        device.executeShellCommand("ime set $id")
+        Prefs(app).run { bangla = Core.PHONETIC; layout = Core.PHONETIC }
+        app.startActivity(
+            Intent(app, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        )
+        val field = device.wait(Until.findObject(By.res(app.packageName, "try_here")), WAIT)
+        assertNotNull("the app did not open", field)
+        field.click()
+        until("the keyboard did not open") { view()?.isShown == true && view()!!.height > 0 }
+        SystemClock.sleep(800)
+    }
+
+    @After fun upright() {
+        device.setOrientationNatural()
+        device.executeShellCommand("cmd uimode night no")
+    }
+
+    private fun view(): KeyboardView? =
+        WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { it.findViewByClass() }
+
+    private fun android.view.View.findViewByClass(): KeyboardView? = when (this) {
+        is KeyboardView -> this
+        is android.view.ViewGroup -> (0 until childCount).firstNotNullOfOrNull { getChildAt(it).findViewByClass() }
+        else -> null
+    }
+
+    private fun at(match: (Key) -> Boolean): Point {
+        var p: Point? = null
+        test.runOnMainSync {
+            val v = view()!!
+            val xy = IntArray(2).also(v::getLocationOnScreen)
+            v.findKey(match)?.let { p = Point(xy[0] + it.box.centerX().toInt(), xy[1] + it.box.centerY().toInt()) }
+        }
+        return p ?: error("no such key")
+    }
+
+    private fun at(k: Kind) = at { it.kind == k }
+    private fun at(c: Char) = at { it.kind == Kind.CHAR && it.code == c }
+
+    private fun touch(action: Int, down: Long, p: Point) {
+        val e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, p.x.toFloat(), p.y.toFloat(), 0)
+        e.source = InputDevice.SOURCE_TOUCHSCREEN
+        test.uiAutomation.injectInputEvent(e, true)
+        e.recycle()
+    }
+
+    private fun tap(p: Point) {
+        val now = SystemClock.uptimeMillis()
+        touch(MotionEvent.ACTION_DOWN, now, p)
+        touch(MotionEvent.ACTION_UP, now, p)
+    }
+
+    private fun type(s: String) {
+        for (c in s) when {
+            c == ' ' -> tap(at(Kind.SPACE))
+            c.isUpperCase() -> { tap(at(Kind.SHIFT)); tap(at(c.lowercaseChar())) }
+            else -> tap(at(c))
+        }
+    }
+
+    private fun text(): String {
+        var s = ""
+        test.runOnMainSync {
+            s = WindowInspector.getGlobalWindowViews().firstNotNullOf { it.findViewById<EditText>(R.id.try_here) }.text.toString()
+        }
+        return s
+    }
+
+    private fun until(why: String, ok: () -> Boolean) {
+        val end = SystemClock.uptimeMillis() + WAIT
+        while (SystemClock.uptimeMillis() < end) {
+            var good = false
+            test.runOnMainSync { good = ok() }
+            if (good) return
+            SystemClock.sleep(100)
+        }
+        error(why)
+    }
+
+    private fun shows(want: String) {
+        val end = SystemClock.uptimeMillis() + 5000
+        while (text() != want && SystemClock.uptimeMillis() < end) SystemClock.sleep(100)
+        assertEquals(want, text())
+    }
+
+    private fun shot(name: String) {
+        SystemClock.sleep(500)
+        val dir = app.getExternalFilesDir("shots")!!
+        device.takeScreenshot(File(dir, "$name.png"))
+    }
+
+    @Test fun typesBanglaAndEnglish() {
+        type("amar sOnar bangla ")
+        shows("আমার সোনার বাংলা ")
+        shot("typed")
+        tap(at(Kind.LANGUAGE))
+        type("ok ")
+        shows("আমার সোনার বাংলা ok ")
+        repeat(3) { tap(at(Kind.BACKSPACE)) }
+        shows("আমার সোনার বাংলা ")
+    }
+
+    @Test fun movingTheCursorWhileComposing() {
+        type("bangla")
+        shows("বাংলা")
+        test.runOnMainSync {
+            WindowInspector.getGlobalWindowViews()
+                .firstNotNullOf { it.findViewById<EditText>(R.id.try_here) }.setSelection(0)
+        }
+        SystemClock.sleep(500)
+        type("k ")
+        shows("ক বাংলা")
+    }
+
+    @Test fun sidewaysAndDark() {
+        shot("light")
+        device.executeShellCommand("cmd uimode night yes")
+        SystemClock.sleep(1500)
+        shot("dark")
+        device.setOrientationLeft()
+        SystemClock.sleep(1500)
+        shot("sideways")
+        // Still works after being rebuilt twice.
+        device.setOrientationNatural()
+        SystemClock.sleep(1500)
+        if (view()?.isShown != true) device.findObject(By.res(app.packageName, "try_here")).click()
+        until("the keyboard did not come back") { view()?.isShown == true }
+        SystemClock.sleep(800)
+        type("ami ")
+        shows("আমি ")
+    }
+
+    private companion object {
+        const val WAIT = 20_000L
+    }
+}

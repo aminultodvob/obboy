@@ -9,3 +9,5 @@ local.properties
 *.jks
 *.keystore
 android/app/src/main/jniLibs/
+android/phone-shots/
+android/phone-test.txt

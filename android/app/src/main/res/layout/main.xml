@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToPadding="false"
+    android:padding="20dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/app_name"
+            android:textColor="@color/ink"
+            android:textSize="40sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            android:text="@string/tagline"
+            android:textColor="@color/soft"
+            android:textSize="17sp" />
+
+        <Button
+            android:id="@+id/enable"
+            style="@style/Step" />
+
+        <Button
+            android:id="@+id/choose"
+            style="@style/Step" />
+
+        <EditText
+            android:id="@+id/try_here"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/card"
+            android:hint="@string/try_here"
+            android:importantForAutofill="no"
+            android:inputType="textCapSentences|textMultiLine"
+            android:minHeight="60dp"
+            android:padding="18dp"
+            android:textColor="@color/ink"
+            android:textColorHint="@color/soft"
+            android:textSize="20sp" />
+
+        <TextView
+            style="@style/Head"
+            android:text="@string/your_layout" />
+
+        <RadioGroup
+            android:id="@+id/layouts"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/card"
+            android:padding="8dp">
+
+            <RadioButton
+                android:id="@+id/phonetic"
+                style="@style/Choice"
+                android:text="@string/phonetic" />
+
+            <RadioButton
+                android:id="@+id/probhat"
+                style="@style/Choice"
+                android:text="@string/probhat" />
+        </RadioGroup>
+
+        <TextView
+            style="@style/Head"
+            android:text="@string/digits" />
+
+        <Switch
+            android:id="@+id/number_row"
+            style="@style/Choice"
+            android:layout_marginBottom="8dp"
+            android:background="@drawable/card"
+            android:minHeight="60dp"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
+            android:text="@string/number_row" />
+
+        <RadioGroup
+            android:id="@+id/digits"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/card"
+            android:padding="8dp">
+
+            <RadioButton
+                android:id="@+id/digits_auto"
+                style="@style/Choice"
+                android:text="@string/digits_auto" />
+
+            <RadioButton
+                android:id="@+id/digits_bangla"
+                style="@style/Choice"
+                android:text="@string/digits_bangla" />
+
+            <RadioButton
+                android:id="@+id/digits_english"
+                style="@style/Choice"
+                android:text="@string/digits_english" />
+        </RadioGroup>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:text="@string/privacy"
+            android:textColor="@color/soft"
+            android:textSize="15sp" />
+    </LinearLayout>
+</ScrollView>
