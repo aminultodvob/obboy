@@ -25,7 +25,7 @@ Read, built and run against `testdata/` on this container.
 What this showed:
 - riti finds almost every wanted word but ranks it too low (`valo`, `brishti`, `bari`, `choto` sit at place 4 or 5). Word frequency is the missing part, so data matters more than a cleverer matcher.
 - Those percentages are for the list you wrote. The untuned list will probably score lower.
-- On 100,000 random strings okkhor and rupantor differed on 663. The samples printed all had a colon before a digit. okkhor turns `10:30` into ১০ঃ৩০. Our core must keep a colon between digits, as it does for `15.5`.
+- On 100,000 random strings okkhor and rupantor differed on 663. In 662 of them a colon stood before a digit; the other was `rrr`. okkhor turns `10:30` into ১০ঃ৩০. Our core must keep a colon between digits, as it does for `15.5`.
 - SPEC and the Phase 3 prompt say riti's list lacks অব্যয়. The current list contains it.
 
 ## 3. Platform facts (SPEC section 8)
