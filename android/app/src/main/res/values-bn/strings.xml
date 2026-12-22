@@ -7,11 +7,11 @@
     <string name="step_choose">২. কিবোর্ড হিসেবে অব্যয় বেছে নিন</string>
     <string name="done">হয়ে গেছে</string>
     <string name="your_layout">আপনার বাংলা লেআউট</string>
-    <string name="phonetic">ফোনেটিক (অভ্র)</string>
+    <string name="phonetic">অভ্র</string>
     <string name="probhat">প্রভাত</string>
     <string name="digits">সংখ্যা</string>
     <string name="number_row">অক্ষরের ওপরে সংখ্যার সারি</string>
-    <string name="hints">ফোনেটিক কি-তে বাংলা ইঙ্গিত</string>
+    <string name="hints">অভ্র কি-তে বাংলা ইঙ্গিত</string>
     <string name="digits_auto">লেআউট অনুযায়ী</string>
     <string name="digits_bangla">সব সময় বাংলা ১২৩</string>
     <string name="digits_english">সব সময় ইংরেজি 123</string>

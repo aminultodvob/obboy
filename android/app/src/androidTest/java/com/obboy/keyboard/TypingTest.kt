@@ -17,6 +17,7 @@ import androidx.test.uiautomator.Until
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -126,6 +127,8 @@ class TypingTest {
     }
 
     @Test fun typesBanglaAndEnglish() {
+        val space = at(Kind.SPACE)
+        assertTrue("the keyboard is not at the bottom: $space", space.y > device.displayHeight * 3 / 4)
         type("amar sOnar bangla ")
         shows("আমার সোনার বাংলা ")
         shot("typed")

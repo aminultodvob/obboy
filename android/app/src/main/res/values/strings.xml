@@ -7,11 +7,11 @@
     <string name="step_choose">2. Choose Obboy as your keyboard</string>
     <string name="done">Done</string>
     <string name="your_layout">Your Bangla layout</string>
-    <string name="phonetic">Phonetic (Avro)</string>
+    <string name="phonetic">Avro</string>
     <string name="probhat">Probhat</string>
     <string name="digits">Numbers</string>
     <string name="number_row">Number row above the letters</string>
-    <string name="hints">Bangla hints on phonetic keys</string>
+    <string name="hints">Bangla hints on Avro keys</string>
     <string name="digits_auto">Follow the layout</string>
     <string name="digits_bangla">Always Bangla ১২৩</string>
     <string name="digits_english">Always English 123</string>

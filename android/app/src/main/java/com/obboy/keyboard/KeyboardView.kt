@@ -825,7 +825,7 @@ class KeyboardView(context: Context, private val core: Core, private val listene
         private const val FADE = 130L
         private const val POP = 90L
         private const val SWITCH = 84f
-        private val LAYOUT_NAMES = listOf("ফোনেটিক", "প্রভাত", "English")
+        private val LAYOUT_NAMES = listOf("অভ্র", "প্রভাত", "English")
 
         /** Signs that need a letter get a dotted circle to sit on. Joiners get a name. */
         fun visible(s: String): String = when {

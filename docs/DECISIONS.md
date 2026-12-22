@@ -29,3 +29,4 @@ Newest last. Each has the choice and the reason.
 | 23 | Emoji pictures come from the phone, and emoji the phone cannot draw are hidden | Shipping our own set would add about 10 MB, and people receiving them would still see their own phone's version. The list itself is Emoji 18, so new ones appear when the phone gets them |
 | 24 | Emoji search lives in the core, matches loosely spelt Bangla, and also reads the bare keys | `hasi`, `taka` and `love` all work in phonetic without switching layout |
 | 25 | Recent emoji are stored on the phone and never recorded in private fields | Rule 2 |
+| 26 | The phonetic layout is labelled অভ্র / Avro | Owner's decision: it is the word people look for. It names the typing rules only, never the app or its icon. Rule 8 says not to copy Avro's name, so ask the Avro team (OmicronLab) or a lawyer before the store release |

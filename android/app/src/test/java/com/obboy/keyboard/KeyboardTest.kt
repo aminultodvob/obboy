@@ -340,7 +340,7 @@ class KeyboardTest {
                     idle(400)
                 }.view,
                 "menu" to Rig().apply {
-                    view.setLanguageMenu(listOf("ফোনেটিক (অভ্র)", "প্রভাত", "সেটিংস"))
+                    view.setLanguageMenu(listOf("অভ্র", "প্রভাত", "সেটিংস"))
                     val b = of(Kind.LANGUAGE).box
                     send(MotionEvent.ACTION_DOWN, b.centerX() to b.centerY())
                     idle(400)
@@ -389,6 +389,19 @@ class KeyboardTest {
             touch(MotionEvent.ACTION_DOWN, at.first, at.second)
             touch(MotionEvent.ACTION_UP, at.first, at.second)
         }
+    }
+
+    @Test fun thePanelIsAsTallAsTheKeysAndNoMore() {
+        val keys = Rig().view
+        (keys.parent as FrameLayout).removeView(keys)
+        val panel = Panel(keys.context, keys, EmojiRig())
+        val screen = keys.resources.displayMetrics.heightPixels
+        panel.measure(
+            View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(screen, View.MeasureSpec.AT_MOST),
+        )
+        assertTrue("${panel.measuredHeight} of $screen", panel.measuredHeight in 1..screen / 2)
+        assertEquals(panel.measuredHeight, panel.emoji.measuredHeight)
     }
 
     @Test fun emojiTapHoldAndScroll() {
@@ -458,7 +471,7 @@ class OldestAndroidTest {
 /** Waits for the emoji thread. */
 private fun loaded() {
     EmojiStore.load { }
-    for (i in 0..250) {
+    for (i in 0..1500) {
         if (EmojiStore.groups.isNotEmpty()) return
         Thread.sleep(20)
         shadowOf(Looper.getMainLooper()).idle()

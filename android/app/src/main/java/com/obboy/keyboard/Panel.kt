@@ -17,6 +17,12 @@ class Panel(context: Context, val keys: KeyboardView, listener: EmojiView.Listen
         EmojiStore.load { }
     }
 
+    /** As tall as the keys. The emoji would take the whole screen if asked. */
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        keys.measure(widthSpec, heightSpec)
+        super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(keys.measuredHeight, MeasureSpec.EXACTLY))
+    }
+
     val showsEmoji get() = emoji.visibility == VISIBLE
 
     fun show(emojis: Boolean) {
