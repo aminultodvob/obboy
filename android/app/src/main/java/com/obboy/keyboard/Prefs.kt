@@ -22,6 +22,11 @@ class Prefs(context: Context) {
         get() = store.getBoolean("numberRow", true)
         set(v) = store.edit().putBoolean("numberRow", v).apply()
 
+    /** Phonetic keys show the Bangla they would produce next, in place of their symbol. */
+    var hints: Boolean
+        get() = store.getBoolean("hints", false)
+        set(v) = store.edit().putBoolean("hints", v).apply()
+
     var digits: Int
         get() = store.getInt("digits", 0)
         set(v) = store.edit().putInt("digits", v).apply()

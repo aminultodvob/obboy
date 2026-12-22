@@ -11,10 +11,25 @@
     <string name="probhat">Probhat</string>
     <string name="digits">Numbers</string>
     <string name="number_row">Number row above the letters</string>
+    <string name="hints">Bangla hints on phonetic keys</string>
     <string name="digits_auto">Follow the layout</string>
     <string name="digits_bangla">Always Bangla ১২৩</string>
     <string name="digits_english">Always English 123</string>
     <string name="try_here">Try typing here</string>
     <string name="privacy">What you type never leaves this phone. The app has no internet permission.</string>
     <string name="settings">Settings</string>
+    <string name="emoji_search">Search emoji</string>
+    <string name="letters">abc</string>
+    <string-array name="emoji_groups">
+        <item>Recent</item>
+        <item>Faces</item>
+        <item>People</item>
+        <item>Nature</item>
+        <item>Food</item>
+        <item>Activities</item>
+        <item>Travel</item>
+        <item>Objects</item>
+        <item>Symbols</item>
+        <item>Flags</item>
+    </string-array>
 </resources>

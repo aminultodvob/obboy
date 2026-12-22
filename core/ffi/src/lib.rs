@@ -246,6 +246,49 @@ pub unsafe extern "C" fn ob_labels(
     r.map_or(0, |r| copy_out(&r, out, cap))
 }
 
+/// Emoji as text, one a line: the emoji, then its skin tones, separated by spaces.
+/// `query` empty: all of `group`. Otherwise the best matches for the readings in
+/// `query`, one a line. Needs no session, so it may run on any thread.
+pub fn emoji_lines(group: u32, query: &str) -> String {
+    let line = |e: &obboy_core::emoji::Emoji| format!("{} {}\n", e.emoji, e.tones);
+    if query.is_empty() {
+        let g = u8::try_from(group).unwrap_or(u8::MAX);
+        return obboy_core::emoji::group(g).map(line).collect();
+    }
+    let readings: Vec<&str> = query.lines().collect();
+    obboy_core::emoji::search(&readings, 48)
+        .into_iter()
+        .map(line)
+        .collect()
+}
+
+/// [`emoji_lines`] into `out`. Returns the size needed, which may be more than `cap`.
+///
+/// # Safety
+/// `query` is readable for `len` bytes and `out` is writable for `cap` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn ob_emoji(
+    group: u32,
+    query: *const u8,
+    len: usize,
+    out: *mut u8,
+    cap: usize,
+) -> usize {
+    let query = if len == 0 {
+        &[]
+    } else {
+        std::slice::from_raw_parts(query, len)
+    };
+    let Ok(query) = std::str::from_utf8(query) else {
+        return 0;
+    };
+    let text = catch_unwind(|| emoji_lines(group, query)).unwrap_or_default();
+    if text.len() <= cap {
+        std::ptr::copy_nonoverlapping(text.as_ptr(), out, text.len());
+    }
+    text.len()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -301,5 +344,16 @@ mod tests {
             s.labels(None, b"k1"),
             [&[3][..], "ক".as_bytes(), &[0]].concat()
         );
+    }
+
+    #[test]
+    fn emoji_by_group_and_by_name() {
+        assert!(emoji_lines(1, "").contains("👍 👍🏻 👍🏼"));
+        assert!(emoji_lines(0, "হাসি\nlaugh").contains("😂"));
+        assert_eq!(emoji_lines(300, ""), "");
+        let mut small = [0u8; 4];
+        let need = unsafe { ob_emoji(0, std::ptr::null(), 0, small.as_mut_ptr(), 4) };
+        assert!(need > 4);
+        assert_eq!(small, [0; 4]);
     }
 }

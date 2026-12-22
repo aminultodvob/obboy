@@ -136,6 +136,43 @@ class TypingTest {
         shows("আমার সোনার বাংলা ")
     }
 
+    @Test fun emojiByTapAndBySearch() {
+        test.runOnMainSync { EmojiStore.load { } }
+        until("the emoji did not load") { EmojiStore.groups.isNotEmpty() }
+        tap(at(Kind.EMOJI))
+        until("the emoji did not open") { emojiView()?.isShown == true }
+        shot("emoji")
+        tap(emojiAt("😀"))
+        shows("😀")
+        // The search box is in the middle of the bottom row.
+        test.runOnMainSync { service().searchEmoji() }
+        until("the keys did not come back") { view()?.isShown == true }
+        type("hasi")
+        until("nothing found") { view()!!.search!!.results.isNotEmpty() }
+        shot("search")
+        assertEquals("the app's text must not change while searching", "😀", text())
+        test.runOnMainSync { view()!!.search!!.let { service().pick(0) } }
+        shows("😀😀")
+        test.runOnMainSync { service().closeSearch(); service().closeEmoji() }
+        type("k ")
+        shows("😀😀ক ")
+        repeat(3) { tap(at(Kind.BACKSPACE)) }
+        shows("😀")
+    }
+
+    private fun emojiView(): EmojiView? = (view()?.parent as? Panel)?.emoji
+    private fun service() = view()!!.context as ObboyService
+
+    private fun emojiAt(s: String): Point {
+        var p: Point? = null
+        test.runOnMainSync {
+            val v = emojiView()!!
+            val xy = IntArray(2).also(v::getLocationOnScreen)
+            v.find(s)?.let { (x, y) -> p = Point(xy[0] + x.toInt(), xy[1] + y.toInt()) }
+        }
+        return p ?: error("$s is not on screen")
+    }
+
     @Test fun movingTheCursorWhileComposing() {
         type("bangla")
         shows("বাংলা")

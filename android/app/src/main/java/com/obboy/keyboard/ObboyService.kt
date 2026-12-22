@@ -9,19 +9,28 @@ import android.view.View
 import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
 
-class ObboyService : InputMethodService(), KeyboardView.Listener {
+class ObboyService : InputMethodService(), KeyboardView.Listener, EmojiView.Listener {
     private val core by lazy { Core() }
     private val prefs by lazy { Prefs(this) }
     private val editor = Editor { currentInputConnection }
     private var view: KeyboardView? = null
     private var info = EditorInfo()
     private var switcher = false
+    private var panel: Panel? = null
+    private var search: EmojiSearch? = null
 
-    override fun onCreateInputView(): View = KeyboardView(this, core, this).also {
+    override fun onCreateInputView(): View {
+        val keys = KeyboardView(this, core, this).also(::prepare)
+        search = null
+        return Panel(this, keys, this).also { panel = it }
+    }
+
+    private fun prepare(it: KeyboardView) {
         view = it
         it.setLanguageMenu(listOf(getString(R.string.phonetic), getString(R.string.probhat), getString(R.string.settings)))
         it.showSwitcher(switcher)
         it.numberRow = prefs.numberRow
+        it.living = prefs.hints
         colourSystemBar(it.palette)
     }
 
@@ -55,10 +64,11 @@ class ObboyService : InputMethodService(), KeyboardView.Listener {
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
-        begin(attribute)
+        begin(attribute, restarting)
     }
 
-    private fun begin(attribute: EditorInfo) {
+    private fun begin(attribute: EditorInfo, restarting: Boolean) {
+        if (!restarting) closePanels()
         info = attribute
         // Whatever was composing belongs to the field that had it.
         currentInputConnection?.finishComposingText()
@@ -68,7 +78,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener {
         core.field(Core.TEXT, false, "")
         core.layout(prefs.layout)
         val r = core.field(Fields.kind(attribute), Fields.isPrivate(attribute), contextFor(attribute))
-        if (r != null) view?.let { show(it, r) }
+        if (r != null && search == null) view?.let { show(it, r) }
     }
 
     override fun onStartInputView(attribute: EditorInfo, restarting: Boolean) {
@@ -76,7 +86,8 @@ class ObboyService : InputMethodService(), KeyboardView.Listener {
         // Settings may have changed while the keyboard was hidden.
         if (!restarting) {
             view?.numberRow = prefs.numberRow
-            begin(attribute)
+            view?.living = prefs.hints
+            begin(attribute, false)
         }
     }
 
@@ -104,20 +115,21 @@ class ObboyService : InputMethodService(), KeyboardView.Listener {
     private fun apply(r: Core.Result?) {
         r ?: return
         editor.apply(r)
-        view?.update(r.layout, r.capital && Fields.wantsCapitals(info), r.candidates)
+        if (search == null) view?.update(r.layout, r.capital && Fields.wantsCapitals(info), r.candidates)
     }
 
     // ---- From the keys ----
 
-    override fun key(code: Char) = apply(core.key(code))
+    override fun key(code: Char) = search?.key(code) ?: apply(core.key(code))
 
-    override fun text(s: String) = apply(core.text(s))
+    override fun text(s: String) = search?.text(s) ?: apply(core.text(s))
 
-    override fun space() = apply(core.space())
+    override fun space() = search?.space() ?: apply(core.space())
 
-    override fun pick(index: Int) = apply(core.pick(index))
+    override fun pick(index: Int) = search?.let { emoji(it.results[index].base) } ?: apply(core.pick(index))
 
     override fun enter() {
+        if (search != null) return openEmoji()
         val action = Fields.action(info)
         apply(core.enter(newline = action == KeyboardView.Action.NEW_LINE && info.inputType != 0))
         if (info.inputType == 0) {
@@ -128,6 +140,8 @@ class ObboyService : InputMethodService(), KeyboardView.Listener {
     }
 
     override fun backspace() {
+        if (search?.backspace() == false) return openEmoji()
+        if (search != null) return
         if (info.inputType == 0) return editor.sendKey(KeyEvent.KEYCODE_DEL)
         var r = core.backspace(editor.hasSelection) ?: return
         if (r.deleteKey) {
@@ -142,19 +156,65 @@ class ObboyService : InputMethodService(), KeyboardView.Listener {
 
     override fun language() {
         val next = if (prefs.layout == Core.ENGLISH) prefs.bangla else Core.ENGLISH
-        prefs.layout = next
-        apply(core.layout(next))
+        switchTo(next)
     }
 
-    override fun menu(index: Int) {
-        if (index == 2) {
+    override fun menu(choice: Int) {
+        if (choice == KeyboardView.Menu.SETTINGS) {
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return
         }
-        prefs.bangla = if (index == 1) Core.PROBHAT else Core.PHONETIC
-        prefs.layout = prefs.bangla
-        apply(core.layout(prefs.layout))
+        if (choice != Core.ENGLISH) prefs.bangla = choice
+        switchTo(choice)
     }
+
+    private fun switchTo(layout: Int) {
+        prefs.layout = layout
+        apply(core.layout(layout))
+        search?.let { view?.update(it.core.layout(layout)!!.layout, false, emptyList()) }
+    }
+
+    // ---- Emoji ----
+
+    override fun openEmoji() {
+        if (search != null) endSearch()
+        panel?.show(true)
+    }
+
+    override fun closeEmoji() {
+        panel?.show(false)
+    }
+
+    override fun closeSearch() = openEmoji()
+
+    override fun emoji(s: String) {
+        apply(core.text(s))
+        if (!Fields.isPrivate(info)) EmojiStore.remember(this, s)
+    }
+
+    override fun searchEmoji() {
+        val v = view ?: return
+        search = EmojiSearch(prefs.layout) { v.search = it }
+        v.startField(prefs.layout, Core.TEXT, KeyboardView.Action.DONE, false)
+        v.search = KeyboardView.Search("", emptyList())
+        panel?.show(false)
+    }
+
+    /** Back to the app's own text, looking at it afresh. */
+    private fun endSearch() {
+        search?.close()
+        search = null
+        view?.search = null
+        begin(info, true)
+    }
+
+    private fun closePanels() {
+        search?.close()
+        search = null
+        view?.search = null
+        panel?.show(false)
+    }
+
 
     override fun nextKeyboard() {
         if (Build.VERSION.SDK_INT >= 28) switchToNextInputMethod(false)

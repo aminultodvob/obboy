@@ -86,6 +86,16 @@
             android:paddingEnd="18dp"
             android:text="@string/number_row" />
 
+        <Switch
+            android:id="@+id/hints"
+            style="@style/Choice"
+            android:layout_marginBottom="8dp"
+            android:background="@drawable/card"
+            android:minHeight="60dp"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
+            android:text="@string/hints" />
+
         <RadioGroup
             android:id="@+id/digits"
             android:layout_width="match_parent"

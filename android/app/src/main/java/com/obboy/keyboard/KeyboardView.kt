@@ -4,11 +4,10 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
-import android.graphics.Typeface
-import android.os.Build
+import android.graphics.Shader
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -34,9 +33,16 @@ class KeyboardView(context: Context, private val core: Core, private val listene
         fun backspace()
         fun pick(index: Int)
         fun language()
-        /** An item of the menu on the language key. */
-        fun menu(index: Int)
+        fun openEmoji()
+        fun closeSearch()
+        /** A layout from the core's list, or [Menu.SETTINGS]. */
+        fun menu(choice: Int)
         fun nextKeyboard()
+    }
+
+    object Menu {
+        const val SETTINGS = 9
+        val ORDER = listOf(Core.PHONETIC, Core.PROBHAT, SETTINGS)
     }
 
     private enum class Shift { OFF, AUTO, ON, LOCKED }
@@ -55,6 +61,8 @@ class KeyboardView(context: Context, private val core: Core, private val listene
         var spent = false
         var chorded = false
         var timer: Runnable? = null
+        /** When its popup last changed shape. */
+        var since = SystemClock.uptimeMillis()
     }
 
     private val landscape = resources.displayMetrics.run { widthPixels > heightPixels }
@@ -66,15 +74,11 @@ class KeyboardView(context: Context, private val core: Core, private val listene
     val palette = if (dark) Palette.DARK else Palette.LIGHT
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val main = textPaint(500)
-    private val bold = textPaint(650)
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = dp(1.9f)
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
-    }
-    private val path = Path()
+    private val latin = textPaint(Fonts.LATIN, 470)
+    private val latinBold = textPaint(Fonts.LATIN, 590)
+    private val bangla = textPaint(Fonts.BANGLA, 500)
+    private val banglaBold = textPaint(Fonts.BANGLA, 620)
+    private val icons = Icons(density)
     private val rect = RectF()
 
     private var layout = Core.PHONETIC
@@ -89,6 +93,8 @@ class KeyboardView(context: Context, private val core: Core, private val listene
         set(v) {
             field = v && !landscape
         }
+    /** Nothing typed yet in this field, and the field allows Bangla. */
+    private var offerLayouts = false
     private var languageMenu: List<String> = emptyList()
 
     private var rows: List<List<Key>> = emptyList()
@@ -105,13 +111,12 @@ class KeyboardView(context: Context, private val core: Core, private val listene
 
     init {
         isHapticFeedbackEnabled = true
-        setBackgroundColor(palette.ground)
         rebuild()
     }
 
-    private fun textPaint(weight: Int) = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+    private fun textPaint(file: String, weight: Int) = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        typeface = typeface(context, weight)
+        typeface = Fonts.get(context, file, weight)
     }
 
     // ---- State from the service ----
@@ -126,6 +131,7 @@ class KeyboardView(context: Context, private val core: Core, private val listene
         this.layout = layout
         this.field = field
         this.action = action
+        offerLayouts = field == Core.TEXT
         page = Page.LETTERS
         shift = if (capital) Shift.AUTO else Shift.OFF
         candidates = emptyList()
@@ -177,7 +183,7 @@ class KeyboardView(context: Context, private val core: Core, private val listene
     private fun hintFor(k: Key, other: String): String = when {
         k.up == '\u0000' || layout == Core.NUMBER || k.label == k.up.toString() -> ""
         // Flicking to a capital needs no hint. The symbol under a long press does.
-        layout == Core.ENGLISH && k.shifts -> k.hold.firstOrNull().orEmpty()
+        layout != Core.PROBHAT && k.shifts -> Layouts.HELD[k.code].orEmpty()
         k.up == k.code -> k.code.toString()
         layout == Core.PROBHAT && k.shifts -> {
             if (k.code == '/') k.hint2 = "ঞ"
@@ -190,9 +196,20 @@ class KeyboardView(context: Context, private val core: Core, private val listene
 
     private fun ascii(c: Char) = if (c in ' '..'~') c else ' '
 
-    /** Living hints: what each letter would produce next. */
+    /** The emoji search box takes over the strip while it is not null. */
+    var search: Search? = null
+        set(v) {
+            field = v
+            invalidate()
+        }
+
+    class Search(val query: String, val results: List<Emoji>)
+
+    /** Off unless asked for: phonetic keys show the Bangla they would produce next, not their symbol. */
+    var living = false
+
     private fun refreshHints() {
-        if (layout != Core.PHONETIC || page != Page.LETTERS) return
+        if (!living || layout != Core.PHONETIC || page != Page.LETTERS) return
         val letters = keys.filter { it.shifts }
         val upper = shift != Shift.OFF
         val hints = core.hints(String(CharArray(letters.size) { if (upper) letters[it].up else letters[it].code }))
@@ -212,16 +229,10 @@ class KeyboardView(context: Context, private val core: Core, private val listene
     override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) = place()
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
-        val (bottom, edge) = if (Build.VERSION.SDK_INT >= 30) {
-            val i = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-            i.bottom to max(i.left, i.right)
-        } else {
-            @Suppress("DEPRECATION")
-            insets.systemWindowInsetBottom to max(insets.systemWindowInsetLeft, insets.systemWindowInsetRight)
-        }
-        if (bottom.toFloat() != foot || edge.toFloat() != side) {
-            foot = bottom.toFloat()
-            side = edge.toFloat()
+        val (bottom, edge) = Insets.of(insets)
+        if (bottom != foot || edge != side) {
+            foot = bottom
+            side = edge
             requestLayout()
             place()
         }
@@ -230,6 +241,8 @@ class KeyboardView(context: Context, private val core: Core, private val listene
 
     private fun place() {
         if (width == 0 || area == 0f) return
+        keyLight = light(palette.keyTop, palette.key)
+        groundPaint.shader = light(palette.groundTop, palette.ground)
         val left = side + dp(4f)
         val total = width - 2 * left
         // The number row is a little shorter. Other pages share the same height, so nothing jumps.
@@ -243,7 +256,7 @@ class KeyboardView(context: Context, private val core: Core, private val listene
             row.forEach { k ->
                 val w = k.weight * unit
                 k.hit.set(x, y, x + w, y + rowHeight)
-                k.box.set(x + dp(3f), y + dp(3f), x + w - dp(3f), y + rowHeight - dp(3f))
+                k.box.set(x + dp(2.75f), y + dp(3.5f), x + w - dp(2.75f), y + rowHeight - dp(3.5f))
                 x += w
             }
             y += rowHeight
@@ -338,6 +351,7 @@ class KeyboardView(context: Context, private val core: Core, private val listene
         t.menu = items.drop(1 + right).reversed() + items.take(1 + right)
         t.slot = items.lastIndex - right
         t.picked = t.slot
+        t.since = SystemClock.uptimeMillis()
     }
 
     private fun cellWidth(items: List<String>) = dp(if (items.any { it.length > 4 }) 96f else 48f)
@@ -383,7 +397,7 @@ class KeyboardView(context: Context, private val core: Core, private val listene
         }
         if (t.spent) return
         if (t.menu.isNotEmpty()) {
-            if (t.key.kind == Kind.LANGUAGE) listener.menu(languageMenu.indexOf(t.menu[t.picked])) else listener.text(t.menu[t.picked])
+            if (t.key.kind == Kind.LANGUAGE) listener.menu(Menu.ORDER[languageMenu.indexOf(t.menu[t.picked])]) else listener.text(t.menu[t.picked])
             return
         }
         press(t)
@@ -391,6 +405,7 @@ class KeyboardView(context: Context, private val core: Core, private val listene
 
     private fun press(t: Touch) {
         val k = t.now
+        if (k.kind == Kind.CHAR || k.kind == Kind.SPACE) offerLayouts = false
         // Two shifts with a letter between them are two capitals, not a lock.
         lastShiftTap = NEVER
         when (k.kind) {
@@ -407,6 +422,7 @@ class KeyboardView(context: Context, private val core: Core, private val listene
             Kind.SPACE -> listener.space()
             Kind.ENTER -> listener.enter()
             Kind.LANGUAGE -> listener.language()
+            Kind.EMOJI -> listener.openEmoji()
             Kind.PAGE -> {
                 page = k.page
                 rebuild()
@@ -456,6 +472,23 @@ class KeyboardView(context: Context, private val core: Core, private val listene
         stripDown = -1
         invalidate()
         if (y > strip) return
+        search?.let {
+            if (x < side + dp(36f)) return listener.closeSearch()
+            val n = ((x - resultsLeft()) / resultCell).toInt()
+            if (x > resultsLeft() && n in it.results.indices) {
+                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                listener.pick(n)
+            }
+            return
+        }
+        if (offerLayouts && candidates.isEmpty()) {
+            if (abs(x - gearX()) < strip / 2) return listener.menu(Menu.SETTINGS)
+            val n = ((x - side - dp(8f)) / dp(SWITCH)).toInt()
+            if (n in 0..2) {
+                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                return listener.menu(n)
+            }
+        }
         if (switcher && x > width - side - strip) return listener.nextKeyboard()
         val i = ((x - side) / stripCell()).toInt()
         if (i in candidates.indices) {
@@ -469,6 +502,7 @@ class KeyboardView(context: Context, private val core: Core, private val listene
     // ---- Drawing ----
 
     override fun onDraw(c: Canvas) {
+        c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), groundPaint)
         drawStrip(c)
         val now = SystemClock.uptimeMillis()
         val moving = android.animation.ValueAnimator.areAnimatorsEnabled()
@@ -483,93 +517,234 @@ class KeyboardView(context: Context, private val core: Core, private val listene
             drawKey(c, k, glow)
         }
         fading.values.removeAll { now - it >= FADE }
-        if (fading.isNotEmpty() && moving) postInvalidateOnAnimation()
-        touches.values.forEach { drawPopup(c, it) }
+        var again = fading.isNotEmpty()
+        for (t in touches.values) {
+            val open = if (moving) min(1f, (now - t.since) / POP.toFloat()) else 1f
+            again = again || open < 1f
+            drawPopup(c, t, 1f - (1f - open) * (1f - open))
+        }
+        if (again && moving) postInvalidateOnAnimation()
     }
 
     /** Keys are rebuilt when shift or the page changes, so compare place and meaning. */
     private fun Key.sameAs(o: Key) = this === o || (kind == o.kind && code == o.code && page == o.page && hit == o.hit)
 
     private fun drawStrip(c: Canvas) {
+        val y = strip / 2 + dp(2f)
+        search?.let { return drawSearch(c, y, it) }
         if (candidates.isNotEmpty()) {
             val cell = stripCell()
             candidates.forEachIndexed { i, s ->
-                val p = if (i == 0) bold else main
-                p.color = if (i == 0) palette.hint else palette.quiet
-                p.textSize = dp(19f)
-                val wide = p.measureText(s)
-                if (wide > cell - dp(12f)) p.textSize *= (cell - dp(12f)) / wide
-                c.drawText(s, side + cell * (i + .5f), strip / 2 + dp(6f), p)
+                val x = side + cell * (i + .5f)
+                word(c, s, x, y, dp(19f), if (i == 0) palette.accent else palette.quiet, i == 0, cell - dp(16f))
+                if (i > 0) {
+                    fill.shader = null
+                    fill.color = palette.hint
+                    fill.alpha = 70
+                    c.drawRect(side + cell * i - density / 2, y - dp(9f), side + cell * i + density / 2, y + dp(9f), fill)
+                }
             }
+        } else if (offerLayouts) {
+            drawSwitch(c, y)
         }
         if (switcher) {
             val x = width - side - strip / 2
-            line.color = palette.quiet
-            path.rewind()
-            path.addCircle(x, strip / 2, dp(9f), Path.Direction.CW)
-            path.addOval(x - dp(4f), strip / 2 - dp(9f), x + dp(4f), strip / 2 + dp(9f), Path.Direction.CW)
-            path.moveTo(x - dp(9f), strip / 2)
-            path.rLineTo(dp(18f), 0f)
-            c.drawPath(path, line)
+            icons.draw(c, x, y, palette.quiet, build = Icons.globe)
         }
     }
 
+    private val boxWidth get() = min(dp(124f), (width - 2 * side) * .36f)
+    private fun resultsLeft() = side + dp(36f) + boxWidth + dp(6f)
+    private val resultCell = dp(41f)
+    private val searchHint = resources.getString(R.string.emoji_search)
+
+    /** A way back, what is typed, and what it finds, best first. */
+    private fun drawSearch(c: Canvas, y: Float, s: Search) {
+        icons.draw(c, side + dp(18f), y, palette.quiet, build = Icons.back)
+        val left = side + dp(36f)
+        val h = dp(17f)
+        fill.shader = null
+        fill.color = palette.key
+        c.drawRoundRect(left, y - h, left + boxWidth, y + h, h, h, fill)
+        val empty = s.query.isEmpty()
+        val text = if (empty) searchHint else s.query
+        val p = face(text, false)
+        p.textSize = dp(if (empty) 13f else 16f)
+        p.color = if (empty) palette.hint else palette.ink
+        val wide = p.measureText(text)
+        val room = boxWidth - dp(24f)
+        // A long search shows its end, where the typing is.
+        val x = left + dp(12f) + if (!empty && wide > room) room - wide / 2 else wide / 2
+        c.save()
+        c.clipRect(left + dp(8f), y - h, left + boxWidth - dp(8f), y + h)
+        c.drawText(text, x, y + p.textSize * .335f, p)
+        c.restore()
+        if (!empty) {
+            fill.color = palette.accent
+            val at = left + dp(13f) + min(wide, room)
+            c.drawRect(at, y - dp(9f), at + dp(1.5f), y + dp(9f), fill)
+        }
+        c.save()
+        c.clipRect(resultsLeft(), 0f, width - side, strip)
+        pen.textSize = dp(27f)
+        val drop = -(pen.fontMetrics.ascent + pen.fontMetrics.descent) / 2
+        s.results.forEachIndexed { i, e ->
+            val at = resultsLeft() + resultCell * (i + .5f)
+            if (at < width) c.drawText(e.base, at, y + drop, pen)
+        }
+        c.restore()
+        if (!empty && s.results.isEmpty()) {
+            word(c, "—", resultsLeft() + dp(24f), y, dp(16f), palette.hint, false, dp(40f))
+        }
+    }
+
+    private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+
+    /** Before the first letter, the strip is a switch between the three layouts, and the way to settings. */
+    private fun drawSwitch(c: Canvas, y: Float) {
+        for (i in 0..2) {
+            val x = side + dp(8f) + SWITCH * density * (i + .5f)
+            if (i == layout) {
+                fill.shader = null
+                fill.color = palette.chosen
+                val h = dp(15f)
+                c.drawRoundRect(x - dp(SWITCH / 2 - 2), y - h, x + dp(SWITCH / 2 - 2), y + h, h, h, fill)
+            }
+            word(c, LAYOUT_NAMES[i], x, y, dp(14.5f), if (i == layout) palette.ink else palette.hint, i == layout, dp(SWITCH))
+        }
+        icons.draw(c, gearX(), y, palette.hint, build = Icons.sliders)
+    }
+
+    private fun gearX() = width - side - strip / 2 - if (switcher) strip else 0f
+
+    /** The light across a surface, from the top of the keys to the bottom. */
+    private fun light(top: Int, bottom: Int) =
+        LinearGradient(0f, strip, 0f, max(strip + area, 1f), top, bottom, Shader.TileMode.CLAMP)
+
+    private val groundPaint = Paint()
+    private var keyLight: Shader? = null
+
     private fun drawKey(c: Canvas, k: Key, glow: Float) {
         val b = k.box
-        val r = dp(9f)
-        val quiet = k.kind != Kind.CHAR && k.kind != Kind.SPACE
-        val base = if (k.kind == Kind.ENTER) palette.action else if (quiet) palette.quietKey else palette.key
-        if (palette.edge != 0) {
-            fill.color = palette.edge
-            c.drawRoundRect(b.left, b.top + dp(1f), b.right, b.bottom + dp(1f), r, r, fill)
+        val round = k.kind == Kind.ENTER
+        val r = if (round) min(b.width(), b.height()) / 2 else dp(10f)
+        val quiet = k.kind != Kind.CHAR && k.kind != Kind.SPACE && !round
+        val number = k.kind == Kind.CHAR && rows.size == 5 && k.hit.top == strip
+        if (!quiet && !number) {
+            fill.shader = null
+            if (palette.soft != 0) {
+                fill.color = palette.soft
+                c.drawRoundRect(b.left - dp(.5f), b.top + dp(1f), b.right + dp(.5f), b.bottom + dp(2.4f), r, r, fill)
+            }
+            fill.color = palette.shadow
+            c.drawRoundRect(b.left, b.top + dp(1f), b.right, b.bottom + dp(1.1f), r, r, fill)
         }
-        fill.color = mix(base, palette.pressed, glow)
+        when {
+            round -> {
+                fill.color = Color.BLACK
+                actionLight.setLocalMatrix(shift(b.top, b.height()))
+                fill.shader = actionLight
+            }
+            quiet -> fill.color = palette.quietKey
+            number -> fill.color = palette.numberKey
+            else -> {
+                fill.color = Color.BLACK
+                fill.shader = keyLight
+            }
+        }
         c.drawRoundRect(b, r, r, fill)
+        fill.shader = null
+        if (glow > 0f) {
+            fill.color = palette.pressed
+            fill.alpha = (glow * 255).toInt()
+            c.drawRoundRect(b, r, r, fill)
+        }
+        if (dark && !quiet && !number && !round) {
+            edge.color = palette.shine
+            val h = density / 2
+            c.save()
+            c.clipRect(b.left, b.top, b.right, b.top + r * .7f)
+            c.drawRoundRect(b.left + h, b.top + h, b.right - h, b.bottom - h, r, r, edge)
+            c.restore()
+        }
         val x = b.centerX()
         val y = b.centerY()
+        val room = b.width() - dp(4f)
         when (k.kind) {
             Kind.CHAR -> drawLetter(c, k)
-            Kind.SPACE -> word(c, SPACE_NAMES[layout.coerceAtMost(2)], x, y, dp(15f), palette.quiet, main, b.width())
-            Kind.LANGUAGE -> word(c, if (layout == Core.ENGLISH) "বাং" else "EN", x, y, dp(16f), palette.quiet, bold, b.width())
-            Kind.PAGE -> word(c, pageName(k.page), x, y, dp(16f), palette.quiet, bold, b.width())
-            Kind.SHIFT -> icon(c, x, y, if (shift == Shift.OFF) palette.quiet else palette.hint, shift == Shift.LOCKED, ::shiftIcon)
-            Kind.BACKSPACE -> icon(c, x, y, palette.quiet, build = ::backspaceIcon)
-            Kind.ENTER -> icon(c, x, y, palette.onAction, build = ::enterIcon)
+            Kind.SPACE -> word(c, LAYOUT_NAMES[layout.coerceAtMost(2)], x, y, dp(14.5f), palette.hint, false, room)
+            Kind.LANGUAGE -> word(c, if (layout == Core.ENGLISH) "বাং" else "EN", x, y, dp(15.5f), palette.quiet, true, room)
+            Kind.PAGE -> word(c, pageName(k.page), x, y, dp(15.5f), palette.quiet, true, room)
+            Kind.SHIFT -> icons.draw(
+                c, x, y, if (shift == Shift.OFF) palette.quiet else palette.accent, shift != Shift.OFF,
+                if (shift == Shift.LOCKED) Icons.shiftLock else Icons.shift,
+            )
+            Kind.BACKSPACE -> icons.draw(c, x, y, palette.quiet, build = Icons.backspace)
+            Kind.EMOJI -> icons.draw(c, x, y, palette.quiet, build = Icons.smile)
+            Kind.ENTER -> icons.draw(c, x, y, palette.onAction, build = Icons.enter(action))
             Kind.GAP -> Unit
         }
+    }
+
+    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = density
+    }
+    private val actionLight = LinearGradient(0f, 0f, 0f, 1f, palette.actionTop, palette.action, Shader.TileMode.CLAMP)
+    private val matrix = android.graphics.Matrix()
+
+    private fun shift(y: Float, h: Float) = matrix.apply {
+        setScale(1f, h)
+        postTranslate(0f, y)
     }
 
     private fun drawLetter(c: Canvas, k: Key) {
         val b = k.box
         val tall = b.height()
-        val living = layout == Core.PHONETIC && page == Page.LETTERS && k.shifts
-        val size = min(tall * .52f, dp(25f))
-        val small = min(tall * .32f, dp(15.5f))
-        when {
-            living -> {
-                word(c, k.hint, b.centerX(), b.top + tall * .24f, small, palette.hint, bold, b.width())
-                word(c, k.label, b.centerX(), b.top + tall * .66f, size, palette.ink, main, b.width())
-            }
-            // Letters without a hint keep the same baseline as their neighbours.
-            k.hint.isNotEmpty() || k.shifts -> {
-                word(c, k.label, b.centerX() - dp(2f), b.top + tall * .62f, size, palette.ink, main, b.width() - dp(5f))
-                word(c, k.hint, b.right - dp(9f), b.top + tall * .2f, small * .92f, palette.hint, bold, b.width())
-                if (k.hint2.isNotEmpty()) {
-                    word(c, k.hint2, b.left + dp(9f), b.top + tall * .2f, small * .92f, palette.hint, bold, b.width())
-                }
-            }
-            else -> word(c, k.label, b.centerX(), b.centerY(), size, palette.ink, main, b.width())
+        val room = b.width() - dp(4f)
+        val number = rows.size == 5 && k.hit.top == strip
+        val size = if (number) min(tall * .5f, dp(19f)) else min(tall * .5f, dp(if (k.shifts) 24f else 22f))
+        val small = min(tall * .27f, dp(12f))
+        val ink = if (number) palette.quiet else palette.ink
+        if (living && layout == Core.PHONETIC && page == Page.LETTERS && k.shifts) {
+            word(c, k.hint, b.centerX(), b.top + tall * .24f, small * 1.2f, palette.accent, true, room)
+            word(c, k.label, b.centerX(), b.top + tall * .66f, size, ink, false, room)
+            return
         }
+        // Letters without a hint keep the same baseline as their neighbours.
+        val low = k.hint.isNotEmpty() || k.shifts
+        word(c, k.label, b.centerX(), b.top + tall * if (low) .58f else .5f, size, ink, false, room)
+        val second = small * if (layout == Core.PROBHAT && k.shifts) 1.15f else 1f
+        val y = b.top + tall * .2f
+        corner(c, k.hint, b.right - dp(5f), y, second, Paint.Align.RIGHT)
+        corner(c, k.hint2, b.left + dp(5f), y, second, Paint.Align.LEFT)
+    }
+
+    private fun corner(c: Canvas, s: String, x: Float, y: Float, size: Float, side: Paint.Align) {
+        if (s.isEmpty()) return
+        val p = face(s, false)
+        p.textAlign = side
+        p.textSize = size
+        p.color = palette.hint
+        c.drawText(s, x, y + size * .34f, p)
+        p.textAlign = Paint.Align.CENTER
+    }
+
+    /** Our Latin face for Latin, the Bangla face for everything it does not have. */
+    private fun face(s: String, bold: Boolean): Paint {
+        val bengali = s.any { it in '\u0964'..'\u09ff' || it == '\u25cc' }
+        return if (bengali) { if (bold) banglaBold else bangla } else { if (bold) latinBold else latin }
     }
 
     /** Text with its body, not its box, centred on [y]. */
-    private fun word(c: Canvas, s: String, x: Float, y: Float, size: Float, color: Int, p: Paint, room: Float) {
+    private fun word(c: Canvas, s: String, x: Float, y: Float, size: Float, color: Int, bold: Boolean, room: Float) {
         if (s.isEmpty()) return
+        val p = face(s, bold)
         p.textSize = size
         p.color = color
         val wide = p.measureText(s)
-        if (wide > room - dp(3f)) p.textSize = size * (room - dp(3f)) / wide
-        c.drawText(s, x, y + p.textSize * .32f, p)
+        if (wide > room) p.textSize = size * room / wide
+        c.drawText(s, x, y + p.textSize * .335f, p)
     }
 
     private fun pageName(p: Page) = when (p) {
@@ -578,34 +753,42 @@ class KeyboardView(context: Context, private val core: Core, private val listene
         Page.MORE -> "=\\<"
     }
 
-    private fun drawPopup(c: Canvas, t: Touch) {
+    private fun drawPopup(c: Canvas, t: Touch, open: Float) {
         val menu = t.menu
         if (menu.isEmpty() && t.now.kind != Kind.CHAR) return
         val m = menuBounds(t, rect)
-        val r = dp(12f)
-        fill.color = palette.ink
+        val r = dp(14f)
+        c.save()
+        // Grows out of its key.
+        c.scale(.82f + .18f * open, .82f + .18f * open, t.now.box.centerX(), m.bottom)
+        fill.shader = null
+        fill.color = palette.shadow
+        c.drawRoundRect(m.left - dp(1f), m.top, m.right + dp(1f), m.bottom + dp(3f), r, r, fill)
+        fill.color = palette.popup
         c.drawRoundRect(m, r, r, fill)
         if (menu.isEmpty()) {
             val second = (t.now.shifts && t.shift) != t.flick
-            val s = popupText(t.now, second, t.flick)
-            word(c, s, m.centerX(), m.centerY(), dp(29f), palette.ground, bold, m.width())
-            return
-        }
-        val cell = m.width() / menu.size
-        menu.forEachIndexed { i, s ->
-            val x = m.left + cell * i
-            if (i == t.picked) {
-                fill.color = palette.action
-                c.drawRoundRect(x, m.top, x + cell, m.bottom, r, r, fill)
+            word(c, popupText(t.now, second, t.flick), m.centerX(), m.centerY(), dp(30f), palette.onPopup, false, m.width() - dp(8f))
+        } else {
+            val cell = m.width() / menu.size
+            val i = t.picked
+            fill.color = palette.action
+            val pad = dp(3f)
+            c.drawRoundRect(
+                m.left + cell * i + pad, m.top + pad, m.left + cell * (i + 1) - pad, m.bottom - pad, r - pad, r - pad, fill,
+            )
+            menu.forEachIndexed { n, s ->
+                val name = when (s) {
+                    Layouts.ZWNJ -> "ZWNJ"
+                    Layouts.ZWJ -> "ZWJ"
+                    else -> visible(s)
+                }
+                val size = if (s.length > 4) dp(16f) else if (name.length > 2 && s.length == 1) dp(13f) else dp(25f)
+                val ink = if (n == i) palette.onAction else palette.onPopup
+                word(c, name, m.left + cell * (n + .5f), m.centerY(), size, ink, n == i, cell - dp(12f))
             }
-            val name = when (s) {
-                Layouts.ZWNJ -> "ZWNJ"
-                Layouts.ZWJ -> "ZWJ"
-                else -> visible(s)
-            }
-            val size = if (s.length > 4 || name.length > 2 && s.length == 1) dp(15f) else dp(27f)
-            word(c, name, x + cell / 2, m.centerY(), size, if (i == t.picked) palette.onAction else palette.ground, bold, cell - dp(10f))
         }
+        c.restore()
     }
 
     private fun popupText(k: Key, second: Boolean, flick: Boolean): String {
@@ -629,63 +812,6 @@ class KeyboardView(context: Context, private val core: Core, private val listene
         return out
     }
 
-    private fun icon(c: Canvas, x: Float, y: Float, color: Int, filled: Boolean = false, build: (Path) -> Unit) {
-        line.color = color
-        line.style = if (filled) Paint.Style.FILL_AND_STROKE else Paint.Style.STROKE
-        path.rewind()
-        build(path)
-        val s = density
-        c.save()
-        c.translate(x - 12 * s, y - 12 * s)
-        c.scale(s, s)
-        line.strokeWidth = 1.9f
-        c.drawPath(path, line)
-        line.strokeWidth = 1.9f * s
-        line.style = Paint.Style.STROKE
-        c.restore()
-    }
-
-    // Icons on a 24 by 24 grid.
-    private fun shiftIcon(p: Path) = p.poly(12f, 4f, 4f, 12.5f, 8.2f, 12.5f, 8.2f, 19f, 15.8f, 19f, 15.8f, 12.5f, 20f, 12.5f)
-
-    private fun backspaceIcon(p: Path) {
-        p.poly(9f, 5f, 20.5f, 5f, 20.5f, 19f, 9f, 19f, 3f, 12f)
-        p.lines(12f, 9.5f, 17f, 14.5f)
-        p.lines(17f, 9.5f, 12f, 14.5f)
-    }
-
-    private fun enterIcon(p: Path) = when (action) {
-        Action.NEW_LINE -> {
-            p.lines(19f, 6f, 19f, 13f, 5f, 13f)
-            p.lines(9.5f, 8.5f, 5f, 13f, 9.5f, 17.5f)
-        }
-        Action.SEND -> p.poly(4f, 5f, 20.5f, 12f, 4f, 19f, 6.5f, 12f)
-        Action.SEARCH -> {
-            p.addCircle(10.5f, 10.5f, 5.5f, Path.Direction.CW)
-            p.lines(14.8f, 14.8f, 20f, 20f)
-        }
-        Action.NEXT -> {
-            p.lines(4f, 12f, 16.5f, 12f)
-            p.lines(11f, 6.5f, 16.5f, 12f, 11f, 17.5f)
-            p.lines(20f, 6f, 20f, 18f)
-        }
-        Action.DONE -> p.lines(4.5f, 12.5f, 9.5f, 17.5f, 19.5f, 7f)
-        Action.GO -> {
-            p.lines(4f, 12f, 19f, 12f)
-            p.lines(13f, 6f, 19f, 12f, 13f, 18f)
-        }
-    }
-
-    private fun Path.lines(vararg v: Float) {
-        moveTo(v[0], v[1])
-        for (i in 2 until v.size step 2) lineTo(v[i], v[i + 1])
-    }
-
-    private fun Path.poly(vararg v: Float) {
-        lines(*v)
-        close()
-    }
-
     companion object {
         /** How far up a finger moves, in dp, to mean the second letter. */
         const val FLICK = 16f
@@ -697,29 +823,15 @@ class KeyboardView(context: Context, private val core: Core, private val listene
         private const val DOUBLE_TAP = 300L
         private const val NEVER = -DOUBLE_TAP
         private const val FADE = 130L
-        private val SPACE_NAMES = listOf("অব্যয় · ফোনেটিক", "প্রভাত", "English")
-
-        private val faces = HashMap<Int, Typeface>()
-
-        private fun typeface(context: Context, weight: Int): Typeface = faces.getOrPut(weight) {
-            Typeface.Builder(context.assets, "NotoSansBengali.ttf").setFontVariationSettings("'wght' $weight").build()
-                ?: Typeface.DEFAULT
-        }
+        private const val POP = 90L
+        private const val SWITCH = 84f
+        private val LAYOUT_NAMES = listOf("ফোনেটিক", "প্রভাত", "English")
 
         /** Signs that need a letter get a dotted circle to sit on. Joiners get a name. */
         fun visible(s: String): String = when {
             s.isEmpty() -> s
             s[0] in '\u0981'..'\u0983' || s[0] in '\u09be'..'\u09cd' -> "\u25cc$s"
             else -> s
-        }
-
-        private fun mix(a: Int, b: Int, t: Float): Int {
-            if (t <= 0f) return a
-            fun ch(shift: Int): Int {
-                val x = a ushr shift and 0xff
-                return (x + ((b ushr shift and 0xff) - x) * t).toInt()
-            }
-            return Color.rgb(ch(16), ch(8), ch(0))
         }
     }
 }

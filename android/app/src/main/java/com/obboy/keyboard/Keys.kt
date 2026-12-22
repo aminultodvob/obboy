@@ -2,7 +2,7 @@ package com.obboy.keyboard
 
 import android.graphics.RectF
 
-enum class Kind { CHAR, SHIFT, BACKSPACE, SPACE, ENTER, LANGUAGE, PAGE, GAP }
+enum class Kind { CHAR, SHIFT, BACKSPACE, SPACE, ENTER, LANGUAGE, EMOJI, PAGE, GAP }
 
 enum class Page { LETTERS, SYMBOLS, MORE }
 
@@ -43,7 +43,7 @@ object Layouts {
     ).mapValues { it.value.split(' ') }
 
     /** Holding a letter types the symbol that phone keyboards in Bangladesh have taught people to expect. */
-    private val HELD = "q৳w%e_r;t<y>u+i=o[p]a@s#d&f*g-h!j?k(l)z\"b'n:m/".chunked(2).associate { it[0] to it.substring(1) }
+    val HELD = "q৳w%e_r;t<y>u+i=o[p]a@s#d&f*g-h!j?k(l)z\"b'n:m/".chunked(2).associate { it[0] to it.substring(1) }
 
     private fun page(p: Page, w: Float) = Key(Kind.PAGE, w, page = p)
     private fun letter(c: Char, more: List<String> = emptyList()) =
@@ -75,7 +75,7 @@ object Layouts {
             r[0],
             listOf(gap()) + r[1] + gap(),
             listOf(Key(Kind.SHIFT, 1.5f)) + r[2] + Key(Kind.BACKSPACE, 1.5f),
-            bottom(layout, field, page(Page.SYMBOLS, 1.35f)),
+            bottom(layout, field, page(Page.SYMBOLS, 1.3f)),
         )
     }
 
@@ -88,7 +88,7 @@ object Layouts {
             r[1] + letter('['),
             listOf(Key(Kind.SHIFT)) + r[2] + hasanta + Key(Kind.BACKSPACE),
             listOf(
-                page(Page.SYMBOLS, 1.35f), Key(Kind.LANGUAGE, 1.15f), letter(','), Key(Kind.SPACE, 3f),
+                page(Page.SYMBOLS, 1.3f), Key(Kind.EMOJI), Key(Kind.LANGUAGE), letter(','), Key(Kind.SPACE, 2.2f),
                 letter(']'), Key(Kind.CHAR, code = '.', up = '>', shifts = true, hold = listOf("?", "!", ".", "৳")),
                 Key(Kind.ENTER, 1.5f),
             ),
@@ -109,8 +109,12 @@ object Layouts {
             else -> Key(Kind.CHAR, code = '.', up = '^', hold = listOf("ঁ", ".", "ঃ", "৳"))
         }
         // Address and password fields only take English, so there is nothing to switch.
-        val language = if (field == Core.TEXT) Key(Kind.LANGUAGE, 1.15f) else plain(if (field == Core.URL) '-' else '_', 1.15f)
-        return listOf(first, language, left, Key(Kind.SPACE, 4f), right, Key(Kind.ENTER, 1.5f))
+        val typing = when (field) {
+            Core.TEXT -> listOf(Key(Kind.EMOJI), Key(Kind.LANGUAGE))
+            else -> listOf(plain(if (field == Core.URL) '-' else '_', 1.15f))
+        }
+        val space = 10f - first.weight - typing.sumOf { it.weight.toDouble() }.toFloat() - 3.5f
+        return listOf(first) + typing + left + Key(Kind.SPACE, space) + right + Key(Kind.ENTER, 1.5f)
     }
 
     private fun symbols(layout: Int, field: Int, tall: Boolean) = listOfNotNull(
@@ -122,14 +126,14 @@ object Layouts {
             // Trained Avro users write visarga with a colon.
             if (it == ':' && layout == Core.PHONETIC) Key(Kind.CHAR, code = it, up = it, upLiteral = true) else plain(it)
         } + Key(Kind.BACKSPACE, 1.5f),
-        bottom(layout, field, page(Page.LETTERS, 1.35f)),
+        bottom(layout, field, page(Page.LETTERS, 1.3f)),
     )
 
     private fun more(layout: Int, field: Int) = listOf(
         "~`|^°•×÷=%".map { if (layout == Core.PHONETIC && it in "`^") Key(Kind.CHAR, code = it) else plain(it) },
         "$€£₹{}[]<>".map { plain(it) },
         listOf(page(Page.SYMBOLS, 1.5f)) + "\\©®™…—॥".map { plain(it) } + Key(Kind.BACKSPACE, 1.5f),
-        bottom(layout, field, page(Page.LETTERS, 1.35f)),
+        bottom(layout, field, page(Page.LETTERS, 1.3f)),
     )
 
     /** Plain ASCII: number and phone fields refuse Bangla digits. */

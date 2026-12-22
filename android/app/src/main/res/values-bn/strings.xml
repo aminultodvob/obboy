@@ -11,10 +11,25 @@
     <string name="probhat">প্রভাত</string>
     <string name="digits">সংখ্যা</string>
     <string name="number_row">অক্ষরের ওপরে সংখ্যার সারি</string>
+    <string name="hints">ফোনেটিক কি-তে বাংলা ইঙ্গিত</string>
     <string name="digits_auto">লেআউট অনুযায়ী</string>
     <string name="digits_bangla">সব সময় বাংলা ১২৩</string>
     <string name="digits_english">সব সময় ইংরেজি 123</string>
     <string name="try_here">এখানে লিখে দেখুন</string>
     <string name="privacy">আপনি যা লেখেন তা এই ফোনের বাইরে যায় না। অ্যাপটির ইন্টারনেট ব্যবহারের অনুমতিই নেই।</string>
     <string name="settings">সেটিংস</string>
+    <string name="emoji_search">ইমোজি খুঁজুন</string>
+    <string name="letters">কখগ</string>
+    <string-array name="emoji_groups">
+        <item>সাম্প্রতিক</item>
+        <item>মুখ</item>
+        <item>মানুষ</item>
+        <item>প্রকৃতি</item>
+        <item>খাবার</item>
+        <item>খেলা ও উৎসব</item>
+        <item>ভ্রমণ</item>
+        <item>জিনিসপত্র</item>
+        <item>চিহ্ন</item>
+        <item>পতাকা</item>
+    </string-array>
 </resources>

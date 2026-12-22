@@ -103,6 +103,14 @@ class Core {
             System.loadLibrary("obboy")
         }
 
+        /**
+         * All emoji of [group], or the best matches for [query], one a line with skin tones behind.
+         * Unlike everything else here, this may run on any thread.
+         */
+        fun emoji(group: Int, query: String): String =
+            nativeEmoji(group, query.toByteArray())?.let { String(it) }.orEmpty()
+
+        @JvmStatic private external fun nativeEmoji(group: Int, query: ByteArray): ByteArray?
         @JvmStatic private external fun nativeNew(): Long
         @JvmStatic private external fun nativeAddress(buffer: ByteBuffer): Long
         @JvmStatic private external fun nativeEvent(s: Long, kind: Int, arg: Int, buf: Long, len: Int, cap: Int): Int

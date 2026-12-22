@@ -54,11 +54,16 @@ class MainActivity : Activity() {
             isChecked = prefs.numberRow
             setOnCheckedChangeListener { _, on -> prefs.numberRow = on }
         }
+        findViewById<Switch>(R.id.hints).apply {
+            isChecked = prefs.hints
+            setOnCheckedChangeListener { _, on -> prefs.hints = on }
+        }
         val digits = listOf(R.id.digits_auto, R.id.digits_bangla, R.id.digits_english)
         findViewById<RadioGroup>(R.id.digits).apply {
             check(digits[prefs.digits])
             setOnCheckedChangeListener { _, id -> prefs.digits = digits.indexOf(id) }
         }
+        showSteps()
     }
 
     /** The system's keyboard chooser is a window over ours, so this runs when it closes. */

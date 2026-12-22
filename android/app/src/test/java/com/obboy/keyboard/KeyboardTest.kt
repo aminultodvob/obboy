@@ -84,8 +84,10 @@ class KeyboardTest {
         override fun backspace() = apply(core.backspace(editor.hasSelection))
         override fun pick(index: Int) = apply(core.pick(index))
         override fun language() { use(if (layout == Core.ENGLISH) Core.PHONETIC else Core.ENGLISH) }
-        override fun menu(index: Int) { use(index) }
+        override fun menu(choice: Int) { use(choice) }
         override fun nextKeyboard() = Unit
+        override fun openEmoji() = Unit
+        override fun closeSearch() = Unit
 
         fun find(match: (Key) -> Boolean) = view.findKey(match) ?: error("no such key")
         fun of(c: Char) = find { it.kind == Kind.CHAR && it.code == c }
@@ -189,6 +191,20 @@ class KeyboardTest {
         r.send(MotionEvent.ACTION_UP, s)
         r.type("c")
         assertEquals("ABc", r.text)
+    }
+
+    @Test fun theEmptyStripSwitchesLayoutUntilTypingStarts() {
+        val r = Rig()
+        val d = r.activity.resources.displayMetrics.density
+        fun strip(xDp: Float) {
+            r.send(MotionEvent.ACTION_DOWN, xDp * d to 20 * d)
+            r.send(MotionEvent.ACTION_UP, xDp * d to 20 * d)
+        }
+        strip(130f)
+        r.type("k")
+        strip(50f)
+        r.type("t")
+        assertEquals("কট", r.text)
     }
 
     private fun Rig.hold(c: Char, slideDp: Float = 0f) {
@@ -300,6 +316,8 @@ class KeyboardTest {
             RuntimeEnvironment.setQualifiers("+$night")
             val views = mapOf(
                 "phonetic" to Rig().type("bangl").view,
+                "start" to Rig().view,
+                "hints" to Rig().type("bangl").apply { view.living = true; view.update(layout, false, emptyList()) }.view,
                 "probhat" to Rig(text, EditorInfo.IME_ACTION_SEND).use(Core.PROBHAT).view,
                 "english" to Rig(text, EditorInfo.IME_ACTION_SEARCH).use(Core.ENGLISH).view,
                 "symbols" to Rig().apply { tap(of(Kind.PAGE)) }.view,
@@ -328,12 +346,69 @@ class KeyboardTest {
                     idle(400)
                 }.view,
             )
-            for ((name, v) in views) {
+            val e = EmojiRig()
+            val searching = Rig()
+            var hits = emptyList<Emoji>()
+            EmojiStore.search(listOf("হাসি")) { hits = it }
+            for (i in 0..100) if (hits.isEmpty()) { Thread.sleep(20); idle(1) }
+            searching.view.search = KeyboardView.Search("হাসি", hits)
+            for ((name, v) in views + mapOf("emoji" to e.view, "search" to searching.view)) {
                 val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
                 v.draw(Canvas(b))
                 File(dir, "$size-$night-$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
             }
         }
+    }
+
+    private class EmojiRig : EmojiView.Listener {
+        val activity: Activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val picked = ArrayList<String>()
+        var erased = 0
+        val view = EmojiView(activity, KeyboardView(activity, Core(), Rig0).palette, this)
+
+        init {
+            val m = activity.resources.displayMetrics
+            val size = FrameLayout.LayoutParams(m.widthPixels, (m.heightPixels * .47f).toInt())
+            activity.setContentView(FrameLayout(activity).apply { addView(view, size) })
+            loaded()
+            shadowOf(Looper.getMainLooper()).idle()
+            view.open()
+        }
+
+        override fun emoji(s: String) { picked += s }
+        override fun backspace() { erased++ }
+        override fun closeEmoji() = Unit
+        override fun searchEmoji() = Unit
+
+        fun touch(action: Int, x: Float, y: Float) {
+            val now = SystemClock.uptimeMillis()
+            MotionEvent.obtain(now, now, action, x, y, 0).run { view.dispatchTouchEvent(this); recycle() }
+        }
+
+        fun tap(at: Pair<Float, Float>) {
+            touch(MotionEvent.ACTION_DOWN, at.first, at.second)
+            touch(MotionEvent.ACTION_UP, at.first, at.second)
+        }
+    }
+
+    @Test fun emojiTapHoldAndScroll() {
+        val r = EmojiRig()
+        val d = r.activity.resources.displayMetrics.density
+        assertTrue("${EmojiStore.groups.map { it.size }}", EmojiStore.groups.size == 9)
+        r.tap(r.view.find("😀")!!)
+        assertEquals(listOf("😀"), r.picked)
+        // The second tab is people. Hold a waving hand for its skin tones, slide to the third.
+        r.tap(60 * d to 20 * d)
+        val hand = r.view.find("👋")!!
+        r.touch(MotionEvent.ACTION_DOWN, hand.first, hand.second)
+        idle(400)
+        r.touch(MotionEvent.ACTION_UP, hand.first, hand.second)
+        assertEquals("👋", r.picked.last())
+        // A drag scrolls and types nothing.
+        r.touch(MotionEvent.ACTION_DOWN, 100f, 180 * d)
+        r.touch(MotionEvent.ACTION_MOVE, 100f, 120 * d)
+        r.touch(MotionEvent.ACTION_UP, 100f, 60 * d)
+        assertEquals(2, r.picked.size)
     }
 
     @Test fun picturesSmall() = shots("small")
@@ -367,6 +442,30 @@ class OldestAndroidTest {
         "kSh".forEach(c::key)
         assertEquals("ক্ষ ", c.space()!!.commit)
     }
+}
+
+/** Waits for the emoji thread. */
+private fun loaded() {
+    EmojiStore.load { }
+    for (i in 0..250) {
+        if (EmojiStore.groups.isNotEmpty()) return
+        Thread.sleep(20)
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+}
+
+private object Rig0 : KeyboardView.Listener {
+    override fun key(code: Char) = Unit
+    override fun text(s: String) = Unit
+    override fun space() = Unit
+    override fun enter() = Unit
+    override fun backspace() = Unit
+    override fun pick(index: Int) = Unit
+    override fun language() = Unit
+    override fun openEmoji() = Unit
+    override fun closeSearch() = Unit
+    override fun menu(choice: Int) = Unit
+    override fun nextKeyboard() = Unit
 }
 
 private const val SMALL = "w360dp-h640dp-xhdpi"

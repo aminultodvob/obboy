@@ -1,0 +1,158 @@
+package com.obboy.keyboard
+
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+
+/** Our own line icons, on a 24 by 24 grid. */
+class Icons(private val density: Float) {
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        strokeWidth = 1.8f
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val path = Path()
+
+    fun draw(c: Canvas, x: Float, y: Float, color: Int, filled: Boolean = false, build: Path.() -> Unit) {
+        line.color = color
+        line.style = if (filled) Paint.Style.FILL_AND_STROKE else Paint.Style.STROKE
+        path.rewind()
+        path.build()
+        c.save()
+        c.translate(x - 12 * density, y - 12 * density)
+        c.scale(density, density)
+        c.drawPath(path, line)
+        c.restore()
+    }
+
+    companion object {
+        private val CW = Path.Direction.CW
+
+        fun Path.lines(vararg v: Float) {
+            moveTo(v[0], v[1])
+            for (i in 2 until v.size step 2) lineTo(v[i], v[i + 1])
+        }
+
+        fun Path.poly(vararg v: Float) {
+            lines(*v)
+            close()
+        }
+
+        val shift: Path.() -> Unit = {
+            poly(12f, 4f, 4f, 12.5f, 8.2f, 12.5f, 8.2f, 18.5f, 15.8f, 18.5f, 15.8f, 12.5f, 20f, 12.5f)
+        }
+        val shiftLock: Path.() -> Unit = {
+            shift()
+            lines(8.2f, 22f, 15.8f, 22f)
+        }
+        val backspace: Path.() -> Unit = {
+            poly(9f, 5.5f, 20.5f, 5.5f, 20.5f, 18.5f, 9f, 18.5f, 3f, 12f)
+            lines(12f, 9.7f, 16.6f, 14.3f)
+            lines(16.6f, 9.7f, 12f, 14.3f)
+        }
+        val globe: Path.() -> Unit = {
+            addCircle(12f, 12f, 9f, CW)
+            addOval(8f, 3f, 16f, 21f, CW)
+            lines(3f, 12f, 21f, 12f)
+        }
+        val sliders: Path.() -> Unit = {
+            lines(4f, 8f, 13f, 8f)
+            addCircle(16f, 8f, 2.6f, CW)
+            lines(20f, 16f, 11f, 16f)
+            addCircle(8f, 16f, 2.6f, CW)
+        }
+        val search: Path.() -> Unit = {
+            addCircle(10.5f, 10.5f, 5.8f, CW)
+            lines(15f, 15f, 20f, 20f)
+        }
+        val back: Path.() -> Unit = { lines(14.5f, 5.5f, 8f, 12f, 14.5f, 18.5f) }
+
+        fun enter(a: KeyboardView.Action): Path.() -> Unit = when (a) {
+            KeyboardView.Action.NEW_LINE -> ({
+                lines(19f, 6f, 19f, 13f, 5f, 13f)
+                lines(9.5f, 8.5f, 5f, 13f, 9.5f, 17.5f)
+            })
+            KeyboardView.Action.SEND -> ({ poly(4f, 5f, 20.5f, 12f, 4f, 19f, 6.5f, 12f) })
+            KeyboardView.Action.SEARCH -> search
+            KeyboardView.Action.NEXT -> ({
+                lines(4f, 12f, 16.5f, 12f)
+                lines(11f, 6.5f, 16.5f, 12f, 11f, 17.5f)
+                lines(20f, 6f, 20f, 18f)
+            })
+            KeyboardView.Action.DONE -> ({ lines(4.5f, 12.5f, 9.5f, 17.5f, 19.5f, 7f) })
+            KeyboardView.Action.GO -> ({
+                lines(4f, 12f, 19f, 12f)
+                lines(13f, 6f, 19f, 12f, 13f, 18f)
+            })
+        }
+
+        val smile: Path.() -> Unit = {
+            addCircle(12f, 12f, 8.8f, CW)
+            addArc(7.6f, 7.6f, 16.4f, 16.4f, 20f, 140f)
+            lines(9f, 9.4f, 9f, 10.2f)
+            lines(15f, 9.4f, 15f, 10.2f)
+        }
+
+        /** Recent, then the nine groups. */
+        val TABS: List<Path.() -> Unit> = listOf(
+            {
+                addCircle(12f, 12f, 8.8f, CW)
+                lines(12f, 7f, 12f, 12.3f, 15.6f, 14.4f)
+            },
+            smile,
+            {
+                addCircle(12f, 7.5f, 3.8f, CW)
+                moveTo(4.5f, 20.5f)
+                cubicTo(4.5f, 11.5f, 19.5f, 11.5f, 19.5f, 20.5f)
+            },
+            {
+                moveTo(5f, 19f)
+                cubicTo(3f, 9f, 9f, 4.5f, 20f, 4.5f)
+                cubicTo(20f, 15f, 14.5f, 20f, 7f, 17f)
+                lines(4f, 21f, 13.5f, 11f)
+            },
+            {
+                lines(4.5f, 9.5f, 16.5f, 9.5f, 16.5f, 14.5f)
+                moveTo(4.5f, 9.5f)
+                lineTo(4.5f, 14.5f)
+                cubicTo(4.5f, 20.5f, 16.5f, 20.5f, 16.5f, 14.5f)
+                addArc(13.5f, 10.5f, 20.5f, 16f, -90f, 180f)
+                lines(8.5f, 3.8f, 8.5f, 6.4f)
+                lines(12.5f, 3.8f, 12.5f, 6.4f)
+            },
+            {
+                addCircle(12f, 12f, 8.8f, CW)
+                lines(3.2f, 12f, 20.8f, 12f)
+                lines(12f, 3.2f, 12f, 20.8f)
+                addArc(-3f, 5f, 8f, 19f, -52f, 104f)
+                addArc(16f, 5f, 27f, 19f, 128f, 104f)
+            },
+            {
+                poly(3.5f, 16.5f, 3.5f, 12f, 5.5f, 11f, 7.5f, 6.5f, 16.5f, 6.5f, 18.5f, 11f, 20.5f, 12f, 20.5f, 16.5f)
+                lines(5.5f, 11f, 18.5f, 11f)
+                addCircle(7.5f, 17f, 1.8f, CW)
+                addCircle(16.5f, 17f, 1.8f, CW)
+            },
+            {
+                moveTo(9f, 17f)
+                cubicTo(9f, 14f, 5.8f, 13f, 5.8f, 9.2f)
+                cubicTo(5.8f, 1f, 18.2f, 1f, 18.2f, 9.2f)
+                cubicTo(18.2f, 13f, 15f, 14f, 15f, 17f)
+                close()
+                lines(9.8f, 20.5f, 14.2f, 20.5f)
+            },
+            {
+                moveTo(12f, 20f)
+                cubicTo(-2f, 11f, 6f, 1.5f, 12f, 7.5f)
+                cubicTo(18f, 1.5f, 26f, 11f, 12f, 20f)
+            },
+            {
+                lines(5.5f, 21f, 5.5f, 4f)
+                moveTo(5.5f, 4.5f)
+                cubicTo(10f, 2f, 13f, 7f, 19f, 4.5f)
+                lineTo(19f, 13.5f)
+                cubicTo(13f, 16f, 10f, 11f, 5.5f, 13.5f)
+            },
+        )
+    }
+}

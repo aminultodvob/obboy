@@ -2,7 +2,7 @@
 //! text is read from its start and results are written over it.
 
 use crate::*;
-use jni_sys::{jclass, jint, jlong, jobject, JNIEnv};
+use jni_sys::{jbyteArray, jclass, jint, jlong, jobject, JNIEnv};
 
 /// # Safety
 /// Called by the JVM.
@@ -73,4 +73,39 @@ pub unsafe extern "system" fn Java_com_obboy_keyboard_Core_nativeLabels(
         p,
         cap as usize,
     ) as jint
+}
+
+/// Emoji lists are longer than the shared buffer and are fetched off the main
+/// thread, so they travel in their own array.
+///
+/// # Safety
+/// Called by the JVM. `query` is a byte array.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_obboy_keyboard_Core_nativeEmoji(
+    env: *mut JNIEnv,
+    _: jclass,
+    group: jint,
+    query: jbyteArray,
+) -> jbyteArray {
+    let none = std::ptr::null_mut();
+    let e = &**env;
+    let (Some(length), Some(get), Some(new), Some(set)) = (
+        e.GetArrayLength,
+        e.GetByteArrayRegion,
+        e.NewByteArray,
+        e.SetByteArrayRegion,
+    ) else {
+        return none;
+    };
+    let mut q = vec![0u8; length(env, query) as usize];
+    get(env, query, 0, q.len() as jint, q.as_mut_ptr().cast());
+    let Ok(q) = String::from_utf8(q) else {
+        return none;
+    };
+    let text = catch_unwind(|| emoji_lines(group as u32, &q)).unwrap_or_default();
+    let out = new(env, text.len() as jint);
+    if !out.is_null() {
+        set(env, out, 0, text.len() as jint, text.as_ptr().cast());
+    }
+    out
 }
