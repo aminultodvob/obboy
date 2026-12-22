@@ -14,6 +14,9 @@ emoji (Emoji 18) with tabs, recents, skin tones and Bangla or English search,
 a clipboard that keeps 24 hours,
 shift and shift lock, two-thumb typing, backspace repeat, light and dark, rotation, the correct Enter key.
 
+**Tested** on two virtual phones by GitHub Actions, 5 of 5 on each: a small one with Android 11 and a large one with Android 16.
+They type, slide, rotate, search emoji and paste, through the real keyboard.
+
 **Not tested:** a real phone, and WhatsApp, Messenger, Chrome and Gmail. The virtual phones have none of them signed in.
 Speed on a phone is not measured either.
 
@@ -33,7 +36,17 @@ Also worth a try: tap the smile, hold 👋 for skin tones, tap search and type `
 Copy something in WhatsApp, open the keyboard and tap the text offered above the keys.
 
 ## Next: Phase 3, suggestions
-First step: propose word lists with sources and licences, and wait for approval.
+Waiting for approval of these word lists. Nothing has been downloaded.
+
+| Use | Source | Licence | Still to check |
+|---|---|---|---|
+| Which Bangla words are common, and which follow which | Leipzig Corpora Collection, Bengali | CC BY for downloaded corpora, CC BY-NC for the rest of the site | The licence shown on the Bengali download itself |
+| Which Bangla words exist | riti, about 159,000 words | MPL-2.0, in its own folder | Where riti got the list from |
+| English words | SCOWL | Permissive, MIT-like | The notice in the release we take |
+| English frequency | Leipzig, English | As above | As above |
+| Measuring only, never shipped: how people spell Bangla in English letters | Dakshina, Google | CC BY-SA 4.0 according to a paper | Its own licence file |
+
+Left out: FrequencyWords (share-alike, and the rights to the subtitles behind it are unclear).
 
 ## Later
 - Phase 4: a gesture for moving the cursor, backspace slide to select, one-handed mode, height, TalkBack, sound and haptic settings.
