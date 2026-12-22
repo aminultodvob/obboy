@@ -1,0 +1,16 @@
+[package]
+name = "obboy-ffi"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "obboy"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+obboy-core = { path = "../engine" }
+jni-sys = "0.3"

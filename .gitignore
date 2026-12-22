@@ -1,1 +1,11 @@
 target/
+build/
+.gradle/
+.kotlin/
+.cxx/
+local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+android/app/src/main/jniLibs/

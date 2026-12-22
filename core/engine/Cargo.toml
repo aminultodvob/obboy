@@ -1,0 +1,19 @@
+[package]
+name = "obboy-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+okkhor = "=0.10.0"
+unicode-segmentation = "1"
+
+[dev-dependencies]
+rupantor = "=0.3.0"
+
+[[bin]]
+name = "obboy-type"
+path = "src/bin/obboy_type.rs"

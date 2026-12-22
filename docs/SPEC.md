@@ -35,7 +35,7 @@ Many use low-cost Android phones with 2 to 3 GB of RAM, one hand, on a bus, in s
 
 **Open source to evaluate first, before writing our own**
 - `gulshan/okkhor`: Rust, MIT, no dependencies. Avro parser with a keystroke editor. Likely base.
-- `OpenBangla/riti`: Rust, MPL-2.0. Has a Bangla dictionary (about 159,000 entries, no frequencies), Avro autocorrect list, suffix list and a Probhat file.
+- `OpenBangla/riti`: Rust, MPL-2.0. Has a Bangla dictionary (about 159,000 entries, অব্যয় included, no frequencies), Avro autocorrect list, suffix list and a Probhat file.
 - `OpenBangla/rupantor-rs`: Rust, MPL-2.0. Second Avro parser, good for cross-checking.
 
 MPL-2.0 files we modify must stay public under MPL. Keep them in their own folder.
@@ -91,7 +91,7 @@ QWERTY, auto-capitals, autocorrect, double-space full stop, suggestions. Same qu
 ### 4.4 Shared rules
 - One tap switches Bangla and English. The space bar shows the current layout.
 - Backspace in composing text removes the last typed Latin letter. In finished Bangla text it removes one code point, but never leaves an invisible joiner behind.
-- Digits follow the layout, with a setting for Bangla or English digits everywhere. Decimals stay decimals: `15.5` gives ১৫.৫, not ১৫।৫.
+- Digits follow the layout, with a setting for Bangla or English digits everywhere. Decimals stay decimals: `15.5` gives ১৫.৫, not ১৫।৫. Times stay times: `10:30` gives ১০:৩০, not ১০ঃ৩০.
 - Output uses U+09DF য়, U+09DC ড়, U+09DD ঢ়, as in the golden file. Normalise only when looking up words.
 - Email, URL, number, phone and password fields get the right layout automatically. No Bangla composing in email, URL or password fields.
 - Enter shows the field's real action: send, search, next, new line.
