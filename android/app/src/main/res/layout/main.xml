@@ -4,7 +4,8 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:clipToPadding="false"
-    android:padding="20dp">
+    android:padding="20dp"
+    android:scrollbars="none">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -72,6 +73,16 @@
                 android:text="@string/probhat" />
         </RadioGroup>
 
+        <Switch
+            android:id="@+id/hints"
+            style="@style/Choice"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/card"
+            android:minHeight="60dp"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
+            android:text="@string/hints" />
+
         <TextView
             style="@style/Head"
             android:text="@string/digits" />
@@ -85,16 +96,6 @@
             android:paddingStart="18dp"
             android:paddingEnd="18dp"
             android:text="@string/number_row" />
-
-        <Switch
-            android:id="@+id/hints"
-            style="@style/Choice"
-            android:layout_marginBottom="8dp"
-            android:background="@drawable/card"
-            android:minHeight="60dp"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp"
-            android:text="@string/hints" />
 
         <RadioGroup
             android:id="@+id/digits"

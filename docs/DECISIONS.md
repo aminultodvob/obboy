@@ -19,6 +19,13 @@ Newest last. Each has the choice and the reason.
 | 13 | Probhat extras: ে beside ল, ্ beside ম (flick ৎ, hold ঞ), ো beside space | Approved with the plan. Every letter position is unchanged |
 | 14 | Number row on by default in portrait, with a switch. Off when the phone is on its side | The owner's daily keyboard has one. Moved forward from Phase 4 because "my only keyboard for a day" needs it |
 | 15 | Holding a letter types a symbol, at the positions people already know. In phonetic, conjuncts follow in the same menu | The habit carries over with nothing to relearn. SPEC 5.6 put conjuncts first; now they are one slide away, because phonetic users can also simply type them |
-| 16 | No symbol shown on phonetic letter keys | The living Bangla hint needs that space. English keys show the symbol |
+| 16 | Phonetic keys show their symbol in the corner, not a Bangla hint | Owner's decision. The living hints of SPEC 5.2 stay as a setting, off by default |
 | 17 | Password fields never read back their text, never compose, never show candidates | Rule 2. The cost: after moving the cursor there, backspace is sent as a plain delete key |
 | 18 | Screenshots and most typing tests run on the JVM with the real Rust core. A few run on virtual phones in GitHub Actions | The first kind takes seconds, the second proves the real system works |
+| 19 | Figtree for English letters on keys | Cleaner at key size than the Latin letters inside Noto Sans Bengali. 19 KB |
+| 20 | Light falls from the top across the whole keyboard; the action key is round, like a kadam flower | Depth without decoration. One gradient for all keys, so drawing stays cheap |
+| 21 | Until the first letter, the strip is a switch between phonetic, Probhat and English | The space was empty, and changing layout becomes one tap |
+| 22 | Emoji moved forward from Phase 4 | Owner's request |
+| 23 | Emoji pictures come from the phone, and emoji the phone cannot draw are hidden | Shipping our own set would add about 10 MB, and people receiving them would still see their own phone's version. The list itself is Emoji 18, so new ones appear when the phone gets them |
+| 24 | Emoji search lives in the core, matches loosely spelt Bangla, and also reads the bare keys | `hasi`, `taka` and `love` all work in phonetic without switching layout |
+| 25 | Recent emoji are stored on the phone and never recorded in private fields | Rule 2 |

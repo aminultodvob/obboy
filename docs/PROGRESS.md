@@ -10,6 +10,7 @@ One key press takes under 0.001 ms at the 95th percentile. That was measured on 
 
 ## Phase 2: the Android keyboard. Done, waiting for a day of real use
 Phonetic, Probhat, English, symbols, number pad, email and web address layouts. Number row, symbols on hold, flick,
+emoji (Emoji 18) with tabs, recents, skin tones and Bangla or English search,
 shift and shift lock, two-thumb typing, backspace repeat, light and dark, rotation, the correct Enter key.
 
 **Not tested:** a real phone, and WhatsApp, Messenger, Chrome and Gmail. The virtual phones have none of them signed in.
@@ -27,11 +28,13 @@ Speed on a phone is not measured either.
 9. Open a password field. No underline, and the strip stays empty.
 10. Hold the language key and choose প্রভাত. Type a sentence, turn the phone on its side and back, switch dark mode on.
 
+Also worth a try: tap the smile, hold 👋 for skin tones, tap search and type `hasi`.
+
 ## Next: Phase 3, suggestions
 First step: propose word lists with sources and licences, and wait for approval.
 
 ## Later
 - Phase 4: space bar as trackpad, backspace slide to select, one-handed mode, height, TalkBack, sound and haptic settings.
-- Emoji, clipboard.
+- Clipboard. A sideways scroll through emoji search results. More Bangla search words (ঈদ finds no moon yet).
 - An "Open source licences" page before release.
 - Memory and speed on a real low-cost phone.

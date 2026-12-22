@@ -100,7 +100,7 @@ QWERTY, auto-capitals, autocorrect, double-space full stop, suggestions. Same qu
 The parts that should make people say it feels better:
 
 1. **Flick up for the second letter.** Flick up on `t` gives `T` (ট in phonetic, ঠ in Probhat). This removes most trips to Shift, the slowest part of Avro on a phone. Normal Shift still works.
-2. **Living keys.** In phonetic mode each key shows a small Bangla hint of what it will produce next. After `k`, the `h` key hints খ. Labels never move or resize. Can be turned off.
+2. **Living keys.** In phonetic mode each key shows a small Bangla hint of what it will produce next. After `k`, the `h` key hints খ. Labels never move or resize. **Off by default** (owner's decision, December 2026): the corner of each key shows the symbol that holding it types. A setting turns the hints on.
 3. **Forgiving targets.** Key hit areas grow invisibly toward the likely next letter. Drawn keys never change.
 4. **Space bar as trackpad.** Slide to move the cursor, by whole Bangla clusters, never into the middle of a conjunct.
 5. **Backspace slide.** Slide left to select words to delete, slide back to undo before releasing.

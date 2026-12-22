@@ -411,6 +411,17 @@ class KeyboardTest {
         assertEquals(2, r.picked.size)
     }
 
+    @Test @Config(qualifiers = LARGE) fun picturesOfSettings() {
+        for (look in listOf("bn-notnight", "night")) {
+            RuntimeEnvironment.setQualifiers("+$look")
+            val v = Robolectric.buildActivity(MainActivity::class.java).setup().get().window.decorView
+            val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+            v.draw(Canvas(b))
+            val dir = File(System.getProperty("shots")!!).apply { mkdirs() }
+            File(dir, "settings-$look.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
     @Test fun picturesSmall() = shots("small")
 
     @Test @Config(qualifiers = LARGE) fun picturesLarge() = shots("large")
