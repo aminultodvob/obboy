@@ -1,9 +1,11 @@
 package com.obboy.keyboard
 
 import android.app.Activity
+import android.content.ClipData
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
+import android.os.PersistableBundle
 import android.os.SystemClock
 import android.text.InputType
 import android.view.MotionEvent
@@ -22,6 +24,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -46,7 +49,10 @@ class KeyboardTest {
         val connection: InputConnection
         val core = Core()
         val editor = Editor { connection }
-        val view = KeyboardView(activity, core, this).also { it.numberRow = true }
+        val view = KeyboardView(activity, core, this).also {
+            it.numberRow = true
+            it.nextLayout = Core.ENGLISH
+        }
         var layout = Core.PHONETIC
 
         init {
@@ -87,6 +93,8 @@ class KeyboardTest {
         override fun menu(choice: Int) { use(choice) }
         override fun nextKeyboard() = Unit
         override fun openEmoji() = Unit
+        override fun openClips() = Unit
+        override fun pasteFresh() = Unit
         override fun closeSearch() = Unit
 
         fun find(match: (Key) -> Boolean) = view.findKey(match) ?: error("no such key")
@@ -193,25 +201,54 @@ class KeyboardTest {
         assertEquals("ABc", r.text)
     }
 
-    @Test fun theEmptyStripSwitchesLayoutUntilTypingStarts() {
-        val r = Rig()
-        val d = r.activity.resources.displayMetrics.density
-        fun strip(xDp: Float) {
-            r.send(MotionEvent.ACTION_DOWN, xDp * d to 20 * d)
-            r.send(MotionEvent.ACTION_UP, xDp * d to 20 * d)
-        }
-        strip(130f)
-        r.type("k")
-        strip(50f)
-        r.type("t")
-        assertEquals("কট", r.text)
+    private fun Rig.slideSpace(dp: Float) {
+        val b = of(Kind.SPACE).box
+        val to = b.centerX() + dp * activity.resources.displayMetrics.density
+        send(MotionEvent.ACTION_DOWN, b.centerX() to b.centerY())
+        send(MotionEvent.ACTION_MOVE, to to b.centerY())
+        send(MotionEvent.ACTION_UP, to to b.centerY())
     }
 
-    private fun Rig.hold(c: Char, slideDp: Float = 0f) {
+    @Test fun slidingTheSpaceBarChangesTheLayout() {
+        val r = Rig().type("ok ")
+        r.slideSpace(60f)
+        r.type("ok")
+        r.slideSpace(-60f)
+        r.type("k")
+        assertEquals("অক okক", r.text)
+        // A small slip is still a space.
+        r.slideSpace(15f)
+        assertEquals("অক okক ", r.text)
+    }
+
+    @Test fun holdingTheFullStop() {
+        val r = Rig().use(Core.ENGLISH)
+        r.hold('.')
+        r.hold('.', slideDp = 40f)
+        r.hold('.', slideDp = -40f)
+        r.hold('.', slideDp = 40f, upDp = 95f)
+        assertEquals(",?!@", r.text)
+        val b = Rig()
+        b.hold('.')
+        b.hold('.', slideDp = -260f, upDp = 95f)
+        assertEquals(",.", b.text)
+    }
+
+    @Test fun aFlickThatEndsBeforeAnyMoveIsReported() {
+        val r = Rig()
+        val b = r.of('t').box
+        r.send(MotionEvent.ACTION_DOWN, b.centerX() to b.centerY())
+        r.send(MotionEvent.ACTION_UP, b.centerX() to b.centerY() - 40 * r.activity.resources.displayMetrics.density)
+        r.type("aka")
+        assertEquals("টাকা", r.text)
+    }
+
+    private fun Rig.hold(c: Char, slideDp: Float = 0f, upDp: Float = 0f) {
         val b = of(c).box
         send(MotionEvent.ACTION_DOWN, b.centerX() to b.centerY())
         idle(400)
-        val to = b.centerX() + slideDp * activity.resources.displayMetrics.density to b.centerY()
+        val d = activity.resources.displayMetrics.density
+        val to = b.centerX() + slideDp * d to b.centerY() - upDp * d
         send(MotionEvent.ACTION_MOVE, to)
         send(MotionEvent.ACTION_UP, to)
     }
@@ -309,6 +346,21 @@ class KeyboardTest {
 
     // ---- Pictures ----
 
+    private fun clipboardView(): View {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        var now = 3_000_000_000L + SystemClock.uptimeMillis()
+        val store = ClipStore(activity) { now }
+        listOf("https://obboy.example/post/42", "01700-000000", "মিটিং বিকাল ৪টায়, অফিসে। দেরি করবেন না।", "ধন্যবাদ ভাই, পেয়েছি", "আমার সোনার বাংলা, আমি তোমায় ভালোবাসি। চিরদিন তোমার আকাশ, তোমার বাতাস, আমার প্রাণে বাজায় বাঁশি")
+            .forEach { now += 1000; store.add(copy(it, now)) }
+        store.pin(store.all[1])
+        val v = ClipView(activity, KeyboardView(activity, Core(), Rig0).palette, store, NoClips)
+        val m = activity.resources.displayMetrics
+        activity.setContentView(FrameLayout(activity).apply { addView(v, FrameLayout.LayoutParams(m.widthPixels, (m.heightPixels * .47f).toInt())) })
+        v.refresh()
+        shadowOf(Looper.getMainLooper()).idle()
+        return v
+    }
+
     private fun shots(size: String) {
         val dir = File(System.getProperty("shots")!!).apply { mkdirs() }
         val text = InputType.TYPE_CLASS_TEXT
@@ -339,9 +391,25 @@ class KeyboardTest {
                     send(MotionEvent.ACTION_DOWN, b.centerX() to b.centerY())
                     idle(400)
                 }.view,
+                "stop" to Rig().apply {
+                    val b = of('.').box
+                    send(MotionEvent.ACTION_DOWN, b.centerX() to b.centerY())
+                    idle(400)
+                }.view,
+                "stop-english" to Rig().use(Core.ENGLISH).apply {
+                    val b = of('.').box
+                    send(MotionEvent.ACTION_DOWN, b.centerX() to b.centerY())
+                    idle(400)
+                }.view,
+                "slide" to Rig().apply {
+                    val b = of(Kind.SPACE).box
+                    send(MotionEvent.ACTION_DOWN, b.centerX() to b.centerY())
+                    send(MotionEvent.ACTION_MOVE, b.centerX() + 24 * activity.resources.displayMetrics.density to b.centerY())
+                }.view,
+                "chip" to Rig().apply { view.fresh = "লিখিতের মানসিক দক্ষতা অংশের জন্যও একই ধাঁচে একটা বই" }.view,
                 "menu" to Rig().apply {
-                    view.setLanguageMenu(listOf("অভ্র", "প্রভাত", "সেটিংস"))
-                    val b = of(Kind.LANGUAGE).box
+                    view.setLanguageMenu(listOf("অভ্র", "প্রভাত", "English", "সেটিংস"))
+                    val b = of(Kind.SPACE).box
                     send(MotionEvent.ACTION_DOWN, b.centerX() to b.centerY())
                     idle(400)
                 }.view,
@@ -352,7 +420,7 @@ class KeyboardTest {
             EmojiStore.search(listOf("হাসি")) { hits = it }
             for (i in 0..100) if (hits.isEmpty()) { Thread.sleep(20); idle(1) }
             searching.view.search = KeyboardView.Search("হাসি", hits)
-            for ((name, v) in views + mapOf("emoji" to e.view, "search" to searching.view)) {
+            for ((name, v) in views + mapOf("emoji" to e.view, "search" to searching.view, "clips" to clipboardView())) {
                 val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
                 v.draw(Canvas(b))
                 File(dir, "$size-$night-$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -394,7 +462,8 @@ class KeyboardTest {
     @Test fun thePanelIsAsTallAsTheKeysAndNoMore() {
         val keys = Rig().view
         (keys.parent as FrameLayout).removeView(keys)
-        val panel = Panel(keys.context, keys, EmojiRig())
+        val store = ClipStore(keys.context)
+        val panel = Panel(keys.context, keys, EmojiRig(), store, NoClips)
         val screen = keys.resources.displayMetrics.heightPixels
         panel.measure(
             View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY),
@@ -402,6 +471,72 @@ class KeyboardTest {
         )
         assertTrue("${panel.measuredHeight} of $screen", panel.measuredHeight in 1..screen / 2)
         assertEquals(panel.measuredHeight, panel.emoji.measuredHeight)
+    }
+
+    private fun copy(s: String, at: Long, secret: Boolean = false) = ClipData.newPlainText("", s).apply {
+        description.extras = PersistableBundle().apply { putBoolean(ClipStore.SENSITIVE, secret) }
+        ReflectionHelpers.setField(description, "mTimeStamp", at)
+    }
+
+    @Test fun clipsStayForADayAndPinsForGood() {
+        var now = 1_000_000_000L
+        val context = RuntimeEnvironment.getApplication()
+        val s = ClipStore(context) { now }
+        s.load()
+        settle()
+        assertTrue(s.add(copy("one", now)))
+        now += 1000
+        assertTrue(s.add(copy("two", now)))
+        assertEquals("two", s.fresh()!!.text)
+        now += 1000
+        assertTrue("secrets are never kept", !s.add(copy("pa55word", now, secret = true)))
+        assertEquals(listOf("two", "one"), s.all.map { it.text })
+        s.pin(s.all.last())
+        assertEquals("pins come first", listOf("one", "two"), s.all.map { it.text })
+        s.used(s.all.last())
+        assertEquals(null, s.fresh())
+
+        now += ClipStore.KEEP - 5000
+        assertEquals(2, s.all.size)
+        // Survives a restart of the keyboard.
+        settle()
+        val later = ClipStore(context) { now }
+        later.load()
+        settle()
+        assertEquals(listOf("one", "two"), later.all.map { it.text })
+        now += 10_000
+        assertEquals("a day is over", listOf("one"), later.all.map { it.text })
+        settle()
+        assertTrue("gone from the disk too", "two" !in java.io.File(context.filesDir, "clips.json").readText())
+    }
+
+    @Test fun aRemovedClipStaysAwayAndTheSameTextIsNotListedTwice() {
+        var now = 2_000_000_000L
+        val s = ClipStore(RuntimeEnvironment.getApplication()) { now }
+        val first = copy("one", now)
+        s.add(first)
+        s.remove(s.all.first())
+        assertTrue(!s.add(first))
+        now += 5
+        s.add(copy("a", now)); now += 5
+        s.add(copy("b", now)); now += 5
+        s.add(copy("a", now))
+        assertEquals(listOf("a", "b"), s.all.map { it.text })
+    }
+
+    @Test fun pastingLongTextWhileComposing() {
+        val r = Rig().type("ami")
+        val long = "অনেক লেখা ".repeat(2000)
+        r.editor.paste(long)
+        r.core.cursorMoved(r.editor.textBefore())
+        r.type("ki")
+        assertEquals("আমি" + long + "কি", r.text)
+    }
+
+    /** Gives the disk thread time, then runs what it posted. */
+    private fun settle() = repeat(10) {
+        Thread.sleep(20)
+        shadowOf(Looper.getMainLooper()).idle()
     }
 
     @Test fun emojiTapHoldAndScroll() {
@@ -478,6 +613,12 @@ private fun loaded() {
     }
 }
 
+private object NoClips : ClipView.Listener {
+    override fun paste(c: Clip) = Unit
+    override fun closeClips() = Unit
+    override fun backspace() = Unit
+}
+
 private object Rig0 : KeyboardView.Listener {
     override fun key(code: Char) = Unit
     override fun text(s: String) = Unit
@@ -487,6 +628,8 @@ private object Rig0 : KeyboardView.Listener {
     override fun pick(index: Int) = Unit
     override fun language() = Unit
     override fun openEmoji() = Unit
+    override fun openClips() = Unit
+    override fun pasteFresh() = Unit
     override fun closeSearch() = Unit
     override fun menu(choice: Int) = Unit
     override fun nextKeyboard() = Unit

@@ -13,14 +13,15 @@ class Icons(private val density: Float) {
     }
     private val path = Path()
 
-    fun draw(c: Canvas, x: Float, y: Float, color: Int, filled: Boolean = false, build: Path.() -> Unit) {
+    fun draw(c: Canvas, x: Float, y: Float, color: Int, filled: Boolean = false, scale: Float = 1f, build: Path.() -> Unit) {
         line.color = color
         line.style = if (filled) Paint.Style.FILL_AND_STROKE else Paint.Style.STROKE
         path.rewind()
         path.build()
         c.save()
-        c.translate(x - 12 * density, y - 12 * density)
-        c.scale(density, density)
+        val s = density * scale
+        c.translate(x - 12 * s, y - 12 * s)
+        c.scale(s, s)
         c.drawPath(path, line)
         c.restore()
     }
@@ -64,6 +65,21 @@ class Icons(private val density: Float) {
         val search: Path.() -> Unit = {
             addCircle(10.5f, 10.5f, 5.8f, CW)
             lines(15f, 15f, 20f, 20f)
+        }
+        val forward: Path.() -> Unit = { lines(9.5f, 5.5f, 16f, 12f, 9.5f, 18.5f) }
+        val clipboard: Path.() -> Unit = {
+            addRoundRect(5f, 5f, 19f, 21f, 3f, 3f, CW)
+            addRoundRect(8.8f, 2.8f, 15.2f, 7f, 1.6f, 1.6f, CW)
+            lines(8.8f, 12f, 15.2f, 12f)
+            lines(8.8f, 16f, 13f, 16f)
+        }
+        val pin: Path.() -> Unit = {
+            poly(8.5f, 3.5f, 15.5f, 3.5f, 14.5f, 10f, 17.5f, 13.8f, 6.5f, 13.8f, 9.5f, 10f)
+            lines(12f, 14f, 12f, 20.5f)
+        }
+        val cross: Path.() -> Unit = {
+            lines(6.5f, 6.5f, 17.5f, 17.5f)
+            lines(17.5f, 6.5f, 6.5f, 17.5f)
         }
         val back: Path.() -> Unit = { lines(14.5f, 5.5f, 8f, 12f, 14.5f, 18.5f) }
 

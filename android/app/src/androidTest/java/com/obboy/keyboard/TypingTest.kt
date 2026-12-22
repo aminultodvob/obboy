@@ -87,6 +87,14 @@ class TypingTest {
         touch(MotionEvent.ACTION_UP, now, p)
     }
 
+    private fun slide(from: Point, dp: Int) {
+        val now = SystemClock.uptimeMillis()
+        val to = Point(from.x + (dp * app.resources.displayMetrics.density).toInt(), from.y)
+        touch(MotionEvent.ACTION_DOWN, now, from)
+        touch(MotionEvent.ACTION_MOVE, now, to)
+        touch(MotionEvent.ACTION_UP, now, to)
+    }
+
     private fun type(s: String) {
         for (c in s) when {
             c == ' ' -> tap(at(Kind.SPACE))
@@ -132,11 +140,32 @@ class TypingTest {
         type("amar sOnar bangla ")
         shows("আমার সোনার বাংলা ")
         shot("typed")
-        tap(at(Kind.LANGUAGE))
+        slide(at(Kind.SPACE), 70)
         type("ok ")
         shows("আমার সোনার বাংলা ok ")
         repeat(3) { tap(at(Kind.BACKSPACE)) }
         shows("আমার সোনার বাংলা ")
+    }
+
+    @Test fun copiedTextIsOneTapAway() {
+        val board = app.getSystemService(android.content.ClipboardManager::class.java)
+        val secret = android.content.ClipData.newPlainText("", "secret-word").apply {
+            description.extras = android.os.PersistableBundle().apply { putBoolean(ClipStore.SENSITIVE, true) }
+        }
+        test.runOnMainSync { board.setPrimaryClip(secret) }
+        SystemClock.sleep(1000)
+        test.runOnMainSync { assertEquals(null, view()!!.fresh.takeIf { it == "secret-word" }) }
+        test.runOnMainSync { board.setPrimaryClip(android.content.ClipData.newPlainText("", "কপি করা লেখা")) }
+        until("not offered") { view()!!.fresh == "কপি করা লেখা" }
+        shot("chip")
+        test.runOnMainSync { service().openClips() }
+        shot("clipboard")
+        val card = device.wait(Until.findObject(By.text("কপি করা লেখা")), WAIT)
+        card.click()
+        shows("কপি করা লেখা")
+        test.runOnMainSync { assertEquals("used once, no longer offered", null, view()!!.fresh) }
+        type("k ")
+        shows("কপি করা লেখাক ")
     }
 
     @Test fun emojiByTapAndBySearch() {

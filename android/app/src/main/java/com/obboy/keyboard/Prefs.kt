@@ -27,6 +27,11 @@ class Prefs(context: Context) {
         get() = store.getBoolean("hints", false)
         set(v) = store.edit().putBoolean("hints", v).apply()
 
+    /** Keep what is copied for a day. */
+    var clips: Boolean
+        get() = store.getBoolean("clips", true)
+        set(v) = store.edit().putBoolean("clips", v).apply()
+
     var digits: Int
         get() = store.getInt("digits", 0)
         set(v) = store.edit().putInt("digits", v).apply()

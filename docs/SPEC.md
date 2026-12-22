@@ -89,7 +89,7 @@ Each key writes its character directly. Letters below agree in two independent s
 QWERTY, auto-capitals, autocorrect, double-space full stop, suggestions. Same quality bar as Bangla.
 
 ### 4.4 Shared rules
-- One tap switches Bangla and English. The space bar shows the current layout.
+- Sliding along the space bar switches Bangla and English (owner's decision, December 2026; there is no separate key). Holding it lists every layout and the settings. The space bar shows the current layout.
 - Backspace in composing text removes the last typed Latin letter. In finished Bangla text it removes one code point, but never leaves an invisible joiner behind.
 - Digits follow the layout, with a setting for Bangla or English digits everywhere. Decimals stay decimals: `15.5` gives ১৫.৫, not ১৫।৫. Times stay times: `10:30` gives ১০:৩০, not ১০ঃ৩০.
 - Output uses U+09DF য়, U+09DC ড়, U+09DD ঢ়, as in the golden file. Normalise only when looking up words.
@@ -102,7 +102,7 @@ The parts that should make people say it feels better:
 1. **Flick up for the second letter.** Flick up on `t` gives `T` (ট in phonetic, ঠ in Probhat). This removes most trips to Shift, the slowest part of Avro on a phone. Normal Shift still works.
 2. **Living keys.** In phonetic mode each key shows a small Bangla hint of what it will produce next. After `k`, the `h` key hints খ. Labels never move or resize. **Off by default** (owner's decision, December 2026): the corner of each key shows the symbol that holding it types. A setting turns the hints on.
 3. **Forgiving targets.** Key hit areas grow invisibly toward the likely next letter. Drawn keys never change.
-4. **Space bar as trackpad.** Slide to move the cursor, by whole Bangla clusters, never into the middle of a conjunct.
+4. **Cursor trackpad.** Sliding the space bar now changes the layout, so this needs another gesture, to be agreed in Phase 4. Move the cursor by whole Bangla clusters, never into the middle of a conjunct.
 5. **Backspace slide.** Slide left to select words to delete, slide back to undo before releasing.
 6. **Conjunct helper.** Long-press a consonant to see its common conjuncts (ক: ক্ষ ক্ত ক্র ক্ল).
 7. **Real two-thumb typing.** Pressing the next key before releasing the last commits both, in order.

@@ -1,5 +1,6 @@
 package com.obboy.keyboard
 
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
@@ -9,25 +10,41 @@ import android.view.View
 import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
 
-class ObboyService : InputMethodService(), KeyboardView.Listener, EmojiView.Listener {
+class ObboyService : InputMethodService(), KeyboardView.Listener, EmojiView.Listener, ClipView.Listener {
     private val core by lazy { Core() }
     private val prefs by lazy { Prefs(this) }
     private val editor = Editor { currentInputConnection }
     private var view: KeyboardView? = null
     private var info = EditorInfo()
     private var switcher = false
+    private val clips by lazy { ClipStore(this) }
+    private val clipboard by lazy { getSystemService(ClipboardManager::class.java) }
+    private val copied = ClipboardManager.OnPrimaryClipChangedListener(::lookAtClipboard)
     private var panel: Panel? = null
     private var search: EmojiSearch? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        clips.changed = ::showClips
+        clipboard.addPrimaryClipChangedListener(copied)
+    }
+
+    override fun onDestroy() {
+        clipboard.removePrimaryClipChangedListener(copied)
+        super.onDestroy()
+    }
 
     override fun onCreateInputView(): View {
         val keys = KeyboardView(this, core, this).also(::prepare)
         search = null
-        return Panel(this, keys, this).also { panel = it }
+        return Panel(this, keys, this, clips, this).also { panel = it }
     }
 
     private fun prepare(it: KeyboardView) {
         view = it
-        it.setLanguageMenu(listOf(getString(R.string.phonetic), getString(R.string.probhat), getString(R.string.settings)))
+        it.setLanguageMenu(
+            listOf(R.string.phonetic, R.string.probhat, R.string.english, R.string.settings).map(::getString),
+        )
         it.showSwitcher(switcher)
         it.numberRow = prefs.numberRow
         it.living = prefs.hints
@@ -86,13 +103,21 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, EmojiView.List
         // Settings may have changed while the keyboard was hidden.
         if (!restarting) {
             view?.numberRow = prefs.numberRow
+            clips.load()
+            // Copied while the keyboard was not running.
+            lookAtClipboard()
+            showClips()
             view?.living = prefs.hints
             begin(attribute, false)
         }
     }
 
-    private fun show(v: KeyboardView, r: Core.Result) =
+    private fun show(v: KeyboardView, r: Core.Result) {
+        v.nextLayout = if (Fields.kind(info) == Core.TEXT) nextLayout() else null
         v.startField(r.layout, Fields.kind(info), Fields.action(info), r.capital && Fields.wantsCapitals(info))
+    }
+
+    private fun nextLayout() = if (prefs.layout == Core.ENGLISH) prefs.bangla else Core.ENGLISH
 
     /** Text of password fields is never read. */
     private fun contextFor(i: EditorInfo): CharSequence =
@@ -155,8 +180,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, EmojiView.List
     }
 
     override fun language() {
-        val next = if (prefs.layout == Core.ENGLISH) prefs.bangla else Core.ENGLISH
-        switchTo(next)
+        switchTo(nextLayout())
     }
 
     override fun menu(choice: Int) {
@@ -170,19 +194,53 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, EmojiView.List
 
     private fun switchTo(layout: Int) {
         prefs.layout = layout
+        view?.nextLayout = nextLayout()
         apply(core.layout(layout))
         search?.let { view?.update(it.core.layout(layout)!!.layout, false, emptyList()) }
+    }
+
+    // ---- Clipboard ----
+
+    private fun lookAtClipboard() {
+        if (!prefs.clips) return
+        // What is copied inside an incognito or password field stays out.
+        if (isInputViewShown && Fields.isPrivate(info)) return
+        clips.add(clipboard.primaryClip)
+    }
+
+    private fun showClips() {
+        view?.fresh = if (Fields.isPrivate(info)) null else clips.fresh()?.text
+        panel?.run { if (clips.visibility == View.VISIBLE) clips.refresh() }
+    }
+
+    override fun openClips() {
+        panel?.run { show(clips) }
+    }
+
+    override fun closeClips() {
+        panel?.run { show(keys) }
+    }
+
+    override fun pasteFresh() {
+        clips.fresh()?.let(::paste)
+    }
+
+    override fun paste(c: Clip) {
+        editor.paste(c.text)
+        apply(core.cursorMoved(if (Fields.isSecret(info)) "" else editor.textBefore()))
+        clips.used(c)
+        closeClips()
     }
 
     // ---- Emoji ----
 
     override fun openEmoji() {
         if (search != null) endSearch()
-        panel?.show(true)
+        panel?.run { show(emoji) }
     }
 
     override fun closeEmoji() {
-        panel?.show(false)
+        panel?.run { show(keys) }
     }
 
     override fun closeSearch() = openEmoji()
@@ -197,7 +255,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, EmojiView.List
         search = EmojiSearch(prefs.layout) { v.search = it }
         v.startField(prefs.layout, Core.TEXT, KeyboardView.Action.DONE, false)
         v.search = KeyboardView.Search("", emptyList())
-        panel?.show(false)
+        panel?.run { show(keys) }
     }
 
     /** Back to the app's own text, looking at it afresh. */
@@ -212,7 +270,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, EmojiView.List
         search?.close()
         search = null
         view?.search = null
-        panel?.show(false)
+        panel?.run { show(keys) }
     }
 
 

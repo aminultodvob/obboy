@@ -24,9 +24,12 @@ Newest last. Each has the choice and the reason.
 | 18 | Screenshots and most typing tests run on the JVM with the real Rust core. A few run on virtual phones in GitHub Actions | The first kind takes seconds, the second proves the real system works |
 | 19 | Figtree for English letters on keys | Cleaner at key size than the Latin letters inside Noto Sans Bengali. 19 KB |
 | 20 | Light falls from the top across the whole keyboard; the action key is round, like a kadam flower | Depth without decoration. One gradient for all keys, so drawing stays cheap |
-| 21 | Until the first letter, the strip is a switch between phonetic, Probhat and English | The space was empty, and changing layout becomes one tap |
+| 21 | Sliding the space bar goes between English and the Bangla layout chosen in settings. No language key. Holding the space bar lists all layouts | Owner's request, and the habit from their present keyboard. It takes the gesture SPEC 5.4 gave to moving the cursor |
 | 22 | Emoji moved forward from Phase 4 | Owner's request |
 | 23 | Emoji pictures come from the phone, and emoji the phone cannot draw are hidden | Shipping our own set would add about 10 MB, and people receiving them would still see their own phone's version. The list itself is Emoji 18, so new ones appear when the phone gets them |
 | 24 | Emoji search lives in the core, matches loosely spelt Bangla, and also reads the bare keys | `hasi`, `taka` and `love` all work in phonetic without switching layout |
 | 25 | Recent emoji are stored on the phone and never recorded in private fields | Rule 2 |
 | 26 | The phonetic layout is labelled অভ্র / Avro | Owner's decision: it is the word people look for. It names the typing rules only, never the app or its icon. Rule 8 says not to copy Avro's name, so ask the Avro team (OmicronLab) or a lawyer before the store release |
+| 27 | Clipboard moved forward from Phase 4: 24 hours, up to 300 items, pinned items stay | Owner's request. Stored only in the app's private folder, never backed up |
+| 28 | Not kept: text marked secret by the app that copied it, and anything copied while a password or incognito field is open | Rule 2. An app that does not mark a code as secret cannot be recognised, so a one-time code may be kept for a day. Settings can turn the clipboard off |
+| 29 | Holding the full stop opens two lines of punctuation, in the order of the owner's present keyboard, comma first | Owner's request. In Bangla `.` and ঃ are added, because the key itself writes । |

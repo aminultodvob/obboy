@@ -58,6 +58,10 @@ class MainActivity : Activity() {
             isChecked = prefs.hints
             setOnCheckedChangeListener { _, on -> prefs.hints = on }
         }
+        findViewById<Switch>(R.id.clips).apply {
+            isChecked = prefs.clips
+            setOnCheckedChangeListener { _, on -> prefs.clips = on }
+        }
         val digits = listOf(R.id.digits_auto, R.id.digits_bangla, R.id.digits_english)
         findViewById<RadioGroup>(R.id.digits).apply {
             check(digits[prefs.digits])

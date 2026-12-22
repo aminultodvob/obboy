@@ -32,8 +32,11 @@ class KeyboardView(context: Context, private val core: Core, private val listene
         fun enter()
         fun backspace()
         fun pick(index: Int)
+        /** Between the chosen Bangla layout and English. */
         fun language()
         fun openEmoji()
+        fun openClips()
+        fun pasteFresh()
         fun closeSearch()
         /** A layout from the core's list, or [Menu.SETTINGS]. */
         fun menu(choice: Int)
@@ -42,7 +45,7 @@ class KeyboardView(context: Context, private val core: Core, private val listene
 
     object Menu {
         const val SETTINGS = 9
-        val ORDER = listOf(Core.PHONETIC, Core.PROBHAT, SETTINGS)
+        val ORDER = listOf(Core.PHONETIC, Core.PROBHAT, Core.ENGLISH, SETTINGS)
     }
 
     private enum class Shift { OFF, AUTO, ON, LOCKED }
@@ -57,10 +60,16 @@ class KeyboardView(context: Context, private val core: Core, private val listene
         var picked = 0
         /** Where in the menu the finger started. */
         var slot = 0
+        /** The item chosen before the finger moves. */
+        var start = 0
+        /** Lines in the menu. Items run left to right, then down. */
+        var lines = 1
         /** Its key has already acted; lifting the finger does nothing more. */
         var spent = false
         var chorded = false
         var timer: Runnable? = null
+        /** How far it has slid along the space bar. */
+        var slide = 0f
         /** When its popup last changed shape. */
         var since = SystemClock.uptimeMillis()
     }
@@ -93,8 +102,19 @@ class KeyboardView(context: Context, private val core: Core, private val listene
         set(v) {
             field = v && !landscape
         }
-    /** Nothing typed yet in this field, and the field allows Bangla. */
-    private var offerLayouts = false
+    /** Something copied a moment ago, offered for pasting with one tap. */
+    var fresh: String? = null
+        set(v) {
+            field = v?.take(60)?.replace('\n', ' ')?.trim()
+            invalidate()
+        }
+    private val chip = RectF()
+    /** Where a slide on the space bar leads. Null where only one layout makes sense. */
+    var nextLayout: Int? = null
+        set(v) {
+            field = v
+            invalidate()
+        }
     private var languageMenu: List<String> = emptyList()
 
     private var rows: List<List<Key>> = emptyList()
@@ -131,7 +151,6 @@ class KeyboardView(context: Context, private val core: Core, private val listene
         this.layout = layout
         this.field = field
         this.action = action
-        offerLayouts = field == Core.TEXT
         page = Page.LETTERS
         shift = if (capital) Shift.AUTO else Shift.OFF
         candidates = emptyList()
@@ -281,14 +300,20 @@ class KeyboardView(context: Context, private val core: Core, private val listene
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> down(e.getPointerId(i), e.getX(i), e.getY(i))
             MotionEvent.ACTION_MOVE -> for (p in 0 until e.pointerCount) move(e.getPointerId(p), e.getX(p), e.getY(p))
-            MotionEvent.ACTION_POINTER_UP -> up(e.getPointerId(i))
+            MotionEvent.ACTION_POINTER_UP -> lift(e, i)
             MotionEvent.ACTION_UP -> {
-                up(e.getPointerId(i))
+                lift(e, i)
                 if (stripDown >= 0) tapStrip(e.x, e.y)
             }
             MotionEvent.ACTION_CANCEL -> cancelAll()
         }
         return true
+    }
+
+    /** A quick flick may end before any move is reported, so where the finger left counts too. */
+    private fun lift(e: MotionEvent, i: Int) {
+        move(e.getPointerId(i), e.getX(i), e.getY(i))
+        up(e.getPointerId(i))
     }
 
     private fun down(id: Int, x: Float, y: Float) {
@@ -314,7 +339,8 @@ class KeyboardView(context: Context, private val core: Core, private val listene
                 repeat(t)
             }
             Kind.SHIFT -> tapShift()
-            Kind.LANGUAGE -> hold(t, languageMenu)
+            // The layout in use comes first, so a hold that ends where it began changes nothing.
+            Kind.SPACE -> hold(t, languageMenu.sortedBy { Menu.ORDER[languageMenu.indexOf(it)] != layout })
             else -> if (key.hold.isNotEmpty()) hold(t, key.hold)
         }
         invalidate()
@@ -345,29 +371,50 @@ class KeyboardView(context: Context, private val core: Core, private val listene
      * while there is room, then to its left.
      */
     private fun openMenu(t: Touch, items: List<String>) {
+        if (t.key.lines > 1) {
+            // Laid out by hand, with the usual choice near the end of the last line.
+            t.menu = items
+            t.lines = t.key.lines
+            t.start = items.lastIndex - 1
+            t.slot = items.size / t.lines - 2
+            t.picked = t.start
+            t.since = SystemClock.uptimeMillis()
+            return
+        }
         val cell = cellWidth(items)
         val toTheRight = ((width - side - dp(4f) - t.key.box.centerX() - cell / 2) / cell).toInt()
         val right = toTheRight.coerceIn(0, items.lastIndex)
         t.menu = items.drop(1 + right).reversed() + items.take(1 + right)
         t.slot = items.lastIndex - right
+        t.start = t.slot
         t.picked = t.slot
         t.since = SystemClock.uptimeMillis()
     }
 
-    private fun cellWidth(items: List<String>) = dp(if (items.any { it.length > 4 }) 96f else 48f)
+    private fun cellWidth(items: List<String>) = dp(if (items.any { it.length > 4 }) 80f else 48f)
 
     private fun move(id: Int, x: Float, y: Float) {
         val t = touches[id] ?: return
         if (t.menu.isNotEmpty()) {
             val m = menuBounds(t, rect)
-            val i = ((x - m.left) / (m.width() / t.menu.size)).toInt().coerceIn(0, t.menu.lastIndex)
+            val columns = t.menu.size / t.lines
+            val col = ((x - m.left) / (m.width() / columns)).toInt().coerceIn(0, columns - 1)
+            val row = ((y - m.top) / (m.height() / t.lines)).toInt().coerceIn(0, t.lines - 1)
+            val i = row * columns + col
             // A finger resting on the key's edge has not chosen anything else yet.
-            if (abs(x - t.x) > dp(10f) || t.picked != t.slot) {
-                if (i != t.picked) {
-                    t.picked = i
-                    invalidate()
-                }
+            val moved = abs(x - t.x) > dp(10f) || t.y - y > dp(10f) || t.picked != t.start
+            if (moved && i != t.picked) {
+                t.picked = i
+                invalidate()
             }
+            return
+        }
+        if (t.key.kind == Kind.SPACE && nextLayout != null) {
+            val before = switches(t)
+            t.slide = x - t.x
+            if (abs(t.slide) > dp(10f)) stop(t)
+            if (switches(t) != before) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            invalidate()
             return
         }
         if (t.spent || t.key.kind != Kind.CHAR) return
@@ -385,6 +432,8 @@ class KeyboardView(context: Context, private val core: Core, private val listene
         }
     }
 
+    private fun switches(t: Touch) = abs(t.slide) > dp(SLIDE)
+
     private fun up(id: Int) {
         if (id == stripDown) return
         val t = touches.remove(id) ?: return
@@ -397,7 +446,7 @@ class KeyboardView(context: Context, private val core: Core, private val listene
         }
         if (t.spent) return
         if (t.menu.isNotEmpty()) {
-            if (t.key.kind == Kind.LANGUAGE) listener.menu(Menu.ORDER[languageMenu.indexOf(t.menu[t.picked])]) else listener.text(t.menu[t.picked])
+            if (t.key.kind == Kind.SPACE) listener.menu(Menu.ORDER[languageMenu.indexOf(t.menu[t.picked])]) else listener.text(t.menu[t.picked])
             return
         }
         press(t)
@@ -405,7 +454,6 @@ class KeyboardView(context: Context, private val core: Core, private val listene
 
     private fun press(t: Touch) {
         val k = t.now
-        if (k.kind == Kind.CHAR || k.kind == Kind.SPACE) offerLayouts = false
         // Two shifts with a letter between them are two capitals, not a lock.
         lastShiftTap = NEVER
         when (k.kind) {
@@ -419,9 +467,8 @@ class KeyboardView(context: Context, private val core: Core, private val listene
                 if (if (second) k.upLiteral else k.literal) listener.text(c.toString()) else listener.key(c)
                 if (once && shift == Shift.OFF) rebuild()
             }
-            Kind.SPACE -> listener.space()
+            Kind.SPACE -> if (switches(t)) listener.language() else listener.space()
             Kind.ENTER -> listener.enter()
-            Kind.LANGUAGE -> listener.language()
             Kind.EMOJI -> listener.openEmoji()
             Kind.PAGE -> {
                 page = k.page
@@ -481,12 +528,12 @@ class KeyboardView(context: Context, private val core: Core, private val listene
             }
             return
         }
-        if (offerLayouts && candidates.isEmpty()) {
+        if (candidates.isEmpty()) {
             if (abs(x - gearX()) < strip / 2) return listener.menu(Menu.SETTINGS)
-            val n = ((x - side - dp(8f)) / dp(SWITCH)).toInt()
-            if (n in 0..2) {
+            if (x < side + strip) return listener.openClips()
+            if (fresh != null && chip.contains(x, y)) {
                 performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                return listener.menu(n)
+                return listener.pasteFresh()
             }
         }
         if (switcher && x > width - side - strip) return listener.nextKeyboard()
@@ -544,8 +591,10 @@ class KeyboardView(context: Context, private val core: Core, private val listene
                     c.drawRect(side + cell * i - density / 2, y - dp(9f), side + cell * i + density / 2, y + dp(9f), fill)
                 }
             }
-        } else if (offerLayouts) {
-            drawSwitch(c, y)
+        } else {
+            icons.draw(c, side + strip / 2, y, palette.quiet, build = Icons.clipboard)
+            icons.draw(c, gearX(), y, palette.quiet, build = Icons.sliders)
+            fresh?.let { drawChip(c, y, it) }
         }
         if (switcher) {
             val x = width - side - strip / 2
@@ -600,19 +649,18 @@ class KeyboardView(context: Context, private val core: Core, private val listene
 
     private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
 
-    /** Before the first letter, the strip is a switch between the three layouts, and the way to settings. */
-    private fun drawSwitch(c: Canvas, y: Float) {
-        for (i in 0..2) {
-            val x = side + dp(8f) + SWITCH * density * (i + .5f)
-            if (i == layout) {
-                fill.shader = null
-                fill.color = palette.chosen
-                val h = dp(15f)
-                c.drawRoundRect(x - dp(SWITCH / 2 - 2), y - h, x + dp(SWITCH / 2 - 2), y + h, h, h, fill)
-            }
-            word(c, LAYOUT_NAMES[i], x, y, dp(14.5f), if (i == layout) palette.ink else palette.hint, i == layout, dp(SWITCH))
-        }
-        icons.draw(c, gearX(), y, palette.hint, build = Icons.sliders)
+    private fun drawChip(c: Canvas, y: Float, s: String) {
+        val p = face(s, false)
+        p.textSize = dp(14.5f)
+        val room = gearX() - strip / 2 - (side + strip) - dp(8f)
+        val shown = android.text.TextUtils.ellipsize(s, android.text.TextPaint(p), room - dp(28f), android.text.TextUtils.TruncateAt.END)
+        val wide = p.measureText(shown.toString()) + dp(28f)
+        val left = side + strip + (room - wide) / 2 + dp(4f)
+        chip.set(left, y - dp(15.5f), left + wide, y + dp(15.5f))
+        fill.shader = null
+        fill.color = palette.chosen
+        c.drawRoundRect(chip, dp(15.5f), dp(15.5f), fill)
+        word(c, shown.toString(), chip.centerX(), y, dp(14.5f), palette.ink, false, wide)
     }
 
     private fun gearX() = width - side - strip / 2 - if (switcher) strip else 0f
@@ -672,18 +720,45 @@ class KeyboardView(context: Context, private val core: Core, private val listene
         val room = b.width() - dp(4f)
         when (k.kind) {
             Kind.CHAR -> drawLetter(c, k)
-            Kind.SPACE -> word(c, LAYOUT_NAMES[layout.coerceAtMost(2)], x, y, dp(14.5f), palette.hint, false, room)
-            Kind.LANGUAGE -> word(c, if (layout == Core.ENGLISH) "বাং" else "EN", x, y, dp(15.5f), palette.quiet, true, room)
+            Kind.SPACE -> drawSpace(c, k)
             Kind.PAGE -> word(c, pageName(k.page), x, y, dp(15.5f), palette.quiet, true, room)
             Kind.SHIFT -> icons.draw(
                 c, x, y, if (shift == Shift.OFF) palette.quiet else palette.accent, shift != Shift.OFF,
-                if (shift == Shift.LOCKED) Icons.shiftLock else Icons.shift,
+                build = if (shift == Shift.LOCKED) Icons.shiftLock else Icons.shift,
             )
             Kind.BACKSPACE -> icons.draw(c, x, y, palette.quiet, build = Icons.backspace)
             Kind.EMOJI -> icons.draw(c, x, y, palette.quiet, build = Icons.smile)
             Kind.ENTER -> icons.draw(c, x, y, palette.onAction, build = Icons.enter(action))
             Kind.GAP -> Unit
         }
+    }
+
+    /** The layout's name between two arrows. Sliding pulls the next name in from the side. */
+    private fun drawSpace(c: Canvas, k: Key) {
+        val b = k.box
+        val y = b.centerY()
+        val size = dp(15f)
+        val name = LAYOUT_NAMES[layout.coerceAtMost(2)]
+        val next = nextLayout
+        val t = touches.values.firstOrNull { it.key.sameAs(k) }
+        val slide = t?.slide ?: 0f
+        if (next == null || slide == 0f) {
+            word(c, name, b.centerX(), y, size, palette.hint, false, b.width() - dp(8f))
+            if (next != null && b.width() > dp(90f)) {
+                icons.draw(c, b.left + dp(13f), y, palette.hint, scale = .55f, build = Icons.back)
+                icons.draw(c, b.right - dp(13f), y, palette.hint, scale = .55f, build = Icons.forward)
+            }
+            return
+        }
+        val far = b.width() * .62f
+        // Halfway along the bar the new name stands in the middle.
+        val at = (slide / dp(SLIDE)).coerceIn(-1f, 1f) * far
+        c.save()
+        c.clipRect(b.left + dp(6f), b.top, b.right - dp(6f), b.bottom)
+        word(c, name, b.centerX() + at, y, size, palette.hint, false, b.width())
+        val from = if (slide > 0) -far else far
+        word(c, LAYOUT_NAMES[next], b.centerX() + at + from, y, size, palette.accent, true, b.width())
+        c.restore()
     }
 
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -770,22 +845,24 @@ class KeyboardView(context: Context, private val core: Core, private val listene
             val second = (t.now.shifts && t.shift) != t.flick
             word(c, popupText(t.now, second, t.flick), m.centerX(), m.centerY(), dp(30f), palette.onPopup, false, m.width() - dp(8f))
         } else {
-            val cell = m.width() / menu.size
+            val columns = menu.size / t.lines
+            val cell = m.width() / columns
+            val tall = m.height() / t.lines
             val i = t.picked
             fill.color = palette.action
             val pad = dp(3f)
-            c.drawRoundRect(
-                m.left + cell * i + pad, m.top + pad, m.left + cell * (i + 1) - pad, m.bottom - pad, r - pad, r - pad, fill,
-            )
+            val x = m.left + cell * (i % columns)
+            val y = m.top + tall * (i / columns)
+            c.drawRoundRect(x + pad, y + pad, x + cell - pad, y + tall - pad, r - pad, r - pad, fill)
             menu.forEachIndexed { n, s ->
                 val name = when (s) {
                     Layouts.ZWNJ -> "ZWNJ"
                     Layouts.ZWJ -> "ZWJ"
                     else -> visible(s)
                 }
-                val size = if (s.length > 4) dp(16f) else if (name.length > 2 && s.length == 1) dp(13f) else dp(25f)
+                val size = if (s.length > 4) dp(16f) else if (name.length > 2 && s.length == 1) dp(13f) else dp(if (t.lines > 1) 22f else 25f)
                 val ink = if (n == i) palette.onAction else palette.onPopup
-                word(c, name, m.left + cell * (n + .5f), m.centerY(), size, ink, n == i, cell - dp(12f))
+                word(c, name, m.left + cell * (n % columns + .5f), m.top + tall * (n / columns + .5f), size, ink, n == i, cell - dp(8f))
             }
         }
         c.restore()
@@ -801,14 +878,14 @@ class KeyboardView(context: Context, private val core: Core, private val listene
 
     private fun menuBounds(t: Touch, out: RectF): RectF {
         val b = t.now.box
-        val cell = cellWidth(t.menu)
-        val w = if (t.menu.isEmpty()) max(b.width() + dp(14f), dp(if (t.flick) 74f else 46f))
-        else t.menu.size * cell
+        val columns = t.menu.size / t.lines
+        val cell = if (t.lines > 1) min(dp(40f), (width - 2 * side - dp(8f)) / columns) else cellWidth(t.menu)
+        val w = if (t.menu.isEmpty()) max(b.width() + dp(14f), dp(if (t.flick) 74f else 46f)) else columns * cell
         var left = if (t.menu.isEmpty()) b.centerX() - w / 2 else b.centerX() - cell * (t.slot + .5f)
         left = min(left, width - side - dp(4f) - w).coerceAtLeast(side + dp(4f))
         val bottom = b.top - dp(4f)
-        val top = max(dp(1f), bottom - dp(52f))
-        out.set(left, top, left + w, max(bottom, top + dp(42f)))
+        val top = max(dp(1f), bottom - dp(52f) * t.lines)
+        out.set(left, top, left + w, max(bottom, top + dp(42f) * t.lines))
         return out
     }
 
@@ -824,7 +901,8 @@ class KeyboardView(context: Context, private val core: Core, private val listene
         private const val NEVER = -DOUBLE_TAP
         private const val FADE = 130L
         private const val POP = 90L
-        private const val SWITCH = 84f
+        /** How far along the space bar, in dp, a slide changes the layout. */
+        private const val SLIDE = 44f
         private val LAYOUT_NAMES = listOf("অভ্র", "প্রভাত", "English")
 
         /** Signs that need a letter get a dotted circle to sit on. Joiners get a name. */

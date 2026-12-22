@@ -2,7 +2,7 @@ package com.obboy.keyboard
 
 import android.graphics.RectF
 
-enum class Kind { CHAR, SHIFT, BACKSPACE, SPACE, ENTER, LANGUAGE, EMOJI, PAGE, GAP }
+enum class Kind { CHAR, SHIFT, BACKSPACE, SPACE, ENTER, EMOJI, PAGE, GAP }
 
 enum class Page { LETTERS, SYMBOLS, MORE }
 
@@ -20,6 +20,8 @@ class Key(
     /** Shift swaps [code] and [up]. False for punctuation that only shares a key. */
     val shifts: Boolean = false,
     val hold: List<String> = emptyList(),
+    /** How many lines [hold] fills. */
+    val lines: Int = 1,
     val page: Page = Page.LETTERS,
 ) {
     var label = ""
@@ -44,6 +46,12 @@ object Layouts {
 
     /** Holding a letter types the symbol that phone keyboards in Bangladesh have taught people to expect. */
     val HELD = "q৳w%e_r;t<y>u+i=o[p]a@s#d&f*g-h!j?k(l)z\"b'n:m/".chunked(2).associate { it[0] to it.substring(1) }
+
+    /** Holding the full stop: two lines of punctuation, the comma under the finger. */
+    private val STOPS = "&%+\"-:'@;/()#!,?".map { it.toString() }
+
+    /** In Bangla the key writes a dari, so the dot itself is here too. */
+    private val BANGLA_STOPS = listOf(".") + STOPS.take(8) + "ঃ" + STOPS.drop(8)
 
     private fun page(p: Page, w: Float) = Key(Kind.PAGE, w, page = p)
     private fun letter(c: Char, more: List<String> = emptyList()) =
@@ -88,8 +96,8 @@ object Layouts {
             r[1] + letter('['),
             listOf(Key(Kind.SHIFT)) + r[2] + hasanta + Key(Kind.BACKSPACE),
             listOf(
-                page(Page.SYMBOLS, 1.3f), Key(Kind.EMOJI), Key(Kind.LANGUAGE), letter(','), Key(Kind.SPACE, 2.2f),
-                letter(']'), Key(Kind.CHAR, code = '.', up = '>', shifts = true, hold = listOf("?", "!", ".", "৳")),
+                page(Page.SYMBOLS, 1.3f), Key(Kind.EMOJI), letter(','), Key(Kind.SPACE, 3.2f),
+                letter(']'), Key(Kind.CHAR, code = '.', up = '>', shifts = true, hold = BANGLA_STOPS, lines = 2),
                 Key(Kind.ENTER, 1.5f),
             ),
         )
@@ -103,14 +111,14 @@ object Layouts {
         }
         val right = when {
             field == Core.EMAIL || field == Core.URL -> plain('.')
-            layout == Core.ENGLISH -> Key(Kind.CHAR, code = '.', up = '!', hold = listOf("।", "?", "…"))
+            layout == Core.ENGLISH -> Key(Kind.CHAR, code = '.', up = '!', hold = STOPS, lines = 2)
             layout == Core.PROBHAT -> Key(Kind.CHAR, code = '.', up = '!', upLiteral = true)
             // In Avro ^ is chandrabindu.
-            else -> Key(Kind.CHAR, code = '.', up = '^', hold = listOf("ঁ", ".", "ঃ", "৳"))
+            else -> Key(Kind.CHAR, code = '.', up = '^', hold = BANGLA_STOPS, lines = 2)
         }
-        // Address and password fields only take English, so there is nothing to switch.
+        // Address and password fields have no use for emoji.
         val typing = when (field) {
-            Core.TEXT -> listOf(Key(Kind.EMOJI), Key(Kind.LANGUAGE))
+            Core.TEXT -> listOf(Key(Kind.EMOJI))
             else -> listOf(plain(if (field == Core.URL) '-' else '_', 1.15f))
         }
         val space = 10f - first.weight - typing.sumOf { it.weight.toDouble() }.toFloat() - 3.5f

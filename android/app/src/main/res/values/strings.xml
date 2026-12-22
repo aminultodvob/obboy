@@ -32,4 +32,15 @@
         <item>Symbols</item>
         <item>Flags</item>
     </string-array>
+    <string name="english">English</string>
+    <string name="clips">Clipboard</string>
+    <string name="clips_keep">Keep what I copy for 24 hours</string>
+    <string name="clips_empty">Copy something in any app and it appears here.</string>
+    <string name="clips_note">Kept for 24 hours. Pin to keep longer.</string>
+    <string name="clips_clear">Clear</string>
+    <string name="back">Back to the keys</string>
+    <string name="erase">Erase</string>
+    <string name="pin">Pin</string>
+    <string name="unpin">Unpin</string>
+    <string name="remove">Remove</string>
 </resources>

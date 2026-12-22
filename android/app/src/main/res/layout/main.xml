@@ -83,6 +83,16 @@
             android:paddingEnd="18dp"
             android:text="@string/hints" />
 
+        <Switch
+            android:id="@+id/clips"
+            style="@style/Choice"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/card"
+            android:minHeight="60dp"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
+            android:text="@string/clips_keep" />
+
         <TextView
             style="@style/Head"
             android:text="@string/digits" />

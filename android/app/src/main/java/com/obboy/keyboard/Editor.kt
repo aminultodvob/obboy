@@ -49,6 +49,17 @@ class Editor(private val connection: () -> InputConnection?) {
         ic.endBatchEdit()
     }
 
+    /** Text of any length, past the core, which only needs to know what is before the cursor. */
+    fun paste(s: String) {
+        val ic = connection() ?: return
+        ic.beginBatchEdit()
+        ic.finishComposingText()
+        composing = 0
+        ic.commitText(s, 1)
+        put(s.length)
+        ic.endBatchEdit()
+    }
+
     /** Text of length [n] now stands where the composing text or the selection was. */
     private fun put(n: Int) {
         if (!known) return
