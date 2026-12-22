@@ -1,6 +1,6 @@
 # Phase 0 plan
 
-Status: waiting for approval. Nothing in `core/`, `android/` or `ios/` exists yet.
+Status: approved, with the Monsoon look and every recommendation below.
 
 ## 1. Build machine
 Checked: the Linux cloud container this work runs in, not your own computer.

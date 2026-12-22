@@ -31,4 +31,17 @@ A Bangla + English keyboard for Android and iOS. Full requirements: @docs/SPEC.m
 - Explain trade-offs to me in plain language.
 
 ## Commands
-Fill these in during Phase 0 and keep them correct: build core, test core, bench core, build Android, install on phone, Android tests, build iOS, iOS tests, one command that runs every check.
+Needs Rust with the targets `aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`, JDK 21, `ANDROID_HOME` with NDK 28.2.13676358.
+
+| What | Command |
+|---|---|
+| **Every check** | `./check.sh` |
+| Build core | `cd core && cargo build --release` |
+| Test core | `cd core && cargo test` |
+| Bench core | `cd core && cargo run --release --example bench` |
+| Try typing in a terminal | `cd core && cargo run --bin obboy-type` (add `probhat` or `english`) |
+| Build Android (builds the core too) | `cd android && ./gradlew assembleDebug` |
+| Install on a phone | `cd android && ./gradlew installDebug` |
+| Android tests and screenshots, no phone (`android/app/build/shots`) | `cd android && ./gradlew testDebugUnitTest` |
+| Android tests on a phone or emulator | `./scripts/phone_test.sh` |
+| Build iOS, iOS tests | not started, needs a Mac |
