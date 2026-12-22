@@ -9,7 +9,7 @@ Checked: the Linux cloud container this work runs in, not your own computer.
 |---|---|---|
 | Rust 1.97, Java 21, Gradle 8.14 | present | nothing |
 | Rust Android targets | missing | `rustup target add` for arm64, armv7, x86_64 |
-| Android SDK, NDK r28+, adb | missing | command-line tools from `dl.google.com`, which the container's network blocks |
+| Android SDK, NDK r28+, adb | missing | command-line tools from `dl.google.com` (now allowed on this environment) |
 | Android emulator | cannot run fast (no `/dev/kvm`) | run it in GitHub Actions, or use a real phone |
 | Xcode | not possible on Linux | a Mac. Android first, iOS waits |
 
