@@ -66,7 +66,7 @@ class ClipStore(private val context: Context, private val now: () -> Long = Syst
         if (text.isBlank()) return false
         val at = if (d.timestamp > 0) min(d.timestamp, now()) else now()
         // Copied before, and since cleared or removed by hand: do not bring it back.
-        if (at <= lastSeen) return false
+        if (at == lastSeen) return false
         lastSeen = at
         val old = clips.firstOrNull { it.text == text }
         update(merge(listOf(Clip(text, at, old?.pinned == true)) + clips))

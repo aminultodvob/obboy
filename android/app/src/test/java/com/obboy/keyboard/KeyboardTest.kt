@@ -522,6 +522,8 @@ class KeyboardTest {
         s.add(copy("b", now)); now += 5
         s.add(copy("a", now))
         assertEquals(listOf("a", "b"), s.all.map { it.text })
+        now -= 60_000
+        assertTrue("the clock was set back", s.add(copy("c", now)))
     }
 
     @Test fun pastingLongTextWhileComposing() {
