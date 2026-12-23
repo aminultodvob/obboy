@@ -17,4 +17,4 @@ pub mod touch;
 pub mod user;
 
 pub use engine::{Ask, Engine, Job, Reply};
-pub use session::{Assist, Digits, Event, Field, Layout, Output, Session};
+pub use session::{Assist, Capitals, Digits, Event, Field, Layout, Output, Session};

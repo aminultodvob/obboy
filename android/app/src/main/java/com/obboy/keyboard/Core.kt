@@ -38,8 +38,9 @@ class Core {
     fun backspace(selection: Boolean) = event(4, if (selection) 1 else 0)
     /** [after] is the character right of the cursor, 0 if there is none. */
     fun cursorMoved(before: CharSequence, after: Int = 0) = event(5, after, before)
-    fun field(kind: Int, private: Boolean, before: CharSequence) =
-        event(6, kind or if (private) 0x100 else 0, before)
+    /** [capitals]: nowhere, at the start of sentences, of words, or everywhere. */
+    fun field(kind: Int, private: Boolean, before: CharSequence, capitals: Int = 0) =
+        event(6, kind or (if (private) 0x100 else 0) or (capitals shl 9), before)
     fun layout(l: Int) = event(7, l)
     fun digits(d: Int) = event(8, d)
     fun pick(i: Int) = event(9, i)

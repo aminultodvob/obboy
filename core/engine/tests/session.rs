@@ -1,5 +1,5 @@
 //! The state machine, tested through a model of a text field.
-use obboy_core::{Digits, Event, Field, Layout, Output, Session};
+use obboy_core::{Capitals, Digits, Event, Field, Layout, Output, Session};
 
 /// A text field that applies results the way the phone does.
 struct Screen {
@@ -132,6 +132,7 @@ fn changing_field_forgets_the_word() {
     let r = t.s.apply(Event::Field {
         field: Field::Text,
         private: false,
+        capitals: Capitals::Sentences,
         before: String::new(),
     });
     assert!(r.commit.is_empty() && r.composing.is_empty() && r.delete == 0);
@@ -153,6 +154,7 @@ fn email_url_password_never_compose_bangla() {
         let r = s.apply(Event::Field {
             field: f,
             private: false,
+            capitals: Capitals::Sentences,
             before: String::new(),
         });
         assert_eq!(r.layout, Layout::English);
@@ -162,6 +164,7 @@ fn email_url_password_never_compose_bangla() {
         let r = s.apply(Event::Field {
             field: Field::Text,
             private: false,
+            capitals: Capitals::Sentences,
             before: String::new(),
         });
         assert_eq!(r.layout, Layout::Phonetic, "the user's layout comes back");
@@ -175,6 +178,7 @@ fn a_layout_chosen_inside_a_url_does_not_outlive_it() {
     s.apply(Event::Field {
         field: Field::Url,
         private: false,
+        capitals: Capitals::Sentences,
         before: String::new(),
     });
     s.apply(Event::Layout(Layout::Phonetic));
@@ -183,6 +187,7 @@ fn a_layout_chosen_inside_a_url_does_not_outlive_it() {
     let r = s.apply(Event::Field {
         field: Field::Text,
         private: false,
+        capitals: Capitals::Sentences,
         before: String::new(),
     });
     assert_eq!(r.layout, Layout::Probhat);
@@ -194,6 +199,7 @@ fn number_fields_get_plain_digits() {
     let r = s.apply(Event::Field {
         field: Field::Number,
         private: false,
+        capitals: Capitals::Sentences,
         before: String::new(),
     });
     assert_eq!(r.layout, Layout::Number);
@@ -254,6 +260,62 @@ fn enter_commits_then_acts() {
     assert_eq!(t.text(), "আমি");
     t.ev(Event::Enter { newline: true });
     assert_eq!(t.text(), "আমি\n");
+}
+
+#[test]
+fn a_field_says_where_it_wants_capitals() {
+    // Typed with a finger that takes every capital it is offered.
+    let typed = |layout, capitals| {
+        let mut t = Screen::new(layout);
+        t.ev(Event::Field {
+            field: Field::Text,
+            private: false,
+            capitals,
+            before: String::new(),
+        });
+        for c in "ana (bo) lee-kim. ok".chars() {
+            let up = t.s.wants_capital();
+            t.ev(match c {
+                ' ' => Event::Space,
+                c if up => Event::Key(c.to_ascii_uppercase()),
+                c => Event::Key(c),
+            });
+        }
+        t.text()
+    };
+    let english = |c| typed(Layout::English, c);
+    assert_eq!(english(Capitals::None), "ana (bo) lee-kim. ok");
+    assert_eq!(english(Capitals::Sentences), "Ana (bo) lee-kim. Ok");
+    assert_eq!(english(Capitals::Words), "Ana (Bo) Lee-kim. Ok");
+    assert_eq!(english(Capitals::Letters), "ANA (BO) LEE-KIM. OK");
+    assert_eq!(
+        typed(Layout::Phonetic, Capitals::Words),
+        typed(Layout::Phonetic, Capitals::None),
+        "in Bangla a capital is another letter"
+    );
+}
+
+#[test]
+fn spoken_names_get_their_capitals() {
+    for (capitals, want) in [
+        (Capitals::Sentences, "Ana lee "),
+        (Capitals::Words, "Ana Lee "),
+        (Capitals::Letters, "ANA LEE "),
+        (Capitals::None, "ana lee "),
+    ] {
+        let mut t = Screen::new(Layout::English);
+        t.ev(Event::Field {
+            field: Field::Text,
+            private: false,
+            capitals,
+            before: String::new(),
+        });
+        t.ev(Event::Heard {
+            text: "ana lee".into(),
+            done: true,
+        });
+        assert_eq!(t.text(), want);
+    }
 }
 
 #[test]
@@ -475,6 +537,7 @@ fn likely_keys() {
     s.apply(Event::Field {
         field: Field::Password,
         private: false,
+        capitals: Capitals::Sentences,
         before: String::new(),
     });
     assert_eq!(s.unlikely('a'), None);

@@ -72,8 +72,8 @@ class KeyboardTest {
         fun open() {
             editor.begin(edit.selectionStart, edit.selectionEnd)
             core.layout(layout)
-            val r = core.field(Fields.kind(info), Fields.isPrivate(info), editor.textBefore())!!
-            view.startField(r.layout, Fields.kind(info), Fields.action(info), r.capital && Fields.wantsCapitals(info))
+            val r = core.field(Fields.kind(info), Fields.isPrivate(info), editor.textBefore(), Fields.capitals(info))!!
+            view.startField(r.layout, Fields.kind(info), Fields.action(info), r.capital)
         }
 
         fun use(l: Int) = apply {
@@ -84,7 +84,7 @@ class KeyboardTest {
         private fun apply(r: Core.Result?) {
             r ?: return
             editor.apply(r)
-            view.update(r.layout, r.capital && Fields.wantsCapitals(info), r.candidates)
+            view.update(r.layout, r.capital, r.candidates)
         }
 
         override fun key(code: Char) = apply(core.key(code))
@@ -165,6 +165,55 @@ class KeyboardTest {
                 assertEquals("$l $c", want, Rig().use(l).type("$c").text)
             }
         }
+    }
+
+    @Test fun capitalsWhereTheFieldAsksForThem() {
+        val text = InputType.TYPE_CLASS_TEXT
+        fun typed(flag: Int) = Rig(text or flag).use(Core.ENGLISH).type("ana lee. ok").text
+        assertEquals("a name", "Ana Lee. Ok", typed(InputType.TYPE_TEXT_FLAG_CAP_WORDS))
+        assertEquals("a code", "ANA LEE. OK", typed(InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS))
+        assertEquals("Ana lee. Ok", typed(InputType.TYPE_TEXT_FLAG_CAP_SENTENCES))
+        assertEquals("ana lee. ok", typed(0))
+        assertEquals("the strongest wins", "Ana Lee. Ok", typed(InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES))
+    }
+
+    /** The strip as a finger meets it: words may change between the touch and the lift. */
+    private fun stripTap(before: List<String>, after: List<String>, slide: Float = 0f): String {
+        var picked = "nothing"
+        val r = Rig()
+        var now = before
+        val view = KeyboardView(r.activity, r.core, object : KeyboardView.Listener by r {
+            override fun pick(index: Int) { picked = now[index] }
+            override fun openClips() { picked = "clips" }
+            override fun openThemes() { picked = "themes" }
+            override fun menu(choice: Int) { picked = "settings" }
+        })
+        val w = r.activity.resources.displayMetrics.widthPixels
+        view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), 0)
+        view.layout(0, 0, w, view.measuredHeight)
+        view.update(Core.PHONETIC, false, before)
+        // On the last of three words, where the tools for themes and settings are when there are none.
+        val x = w * .86f
+        fun send(action: Int, x: Float) {
+            val t = SystemClock.uptimeMillis()
+            MotionEvent.obtain(t, t, action, x, 20f, 0).let { view.dispatchTouchEvent(it); it.recycle() }
+        }
+        send(MotionEvent.ACTION_DOWN, x)
+        now = after
+        if (after != before) view.update(Core.PHONETIC, false, after)
+        send(MotionEvent.ACTION_UP, x + slide)
+        return picked
+    }
+
+    @Test fun aTapInTheStripTakesTheWordThatWasTouched() {
+        val words = listOf("আমরা", "আমার", "amra")
+        assertEquals("amra", stripTap(words, words))
+        assertEquals("a finger is never quite still", "amra", stripTap(words, words, slide = 12f))
+        assertEquals("it moved, and is still what was touched", "amra", stripTap(words, listOf("amra", "আমরা", "আমার")))
+        assertEquals("it went: better nothing than the wrong word", "nothing", stripTap(words, listOf("আমরাও", "আমরাই", "amrao")))
+        assertEquals("tools came in its place", "nothing", stripTap(words, emptyList()))
+        assertEquals("words came in a tool's place", "nothing", stripTap(emptyList(), words))
+        assertEquals("slid off, to take it back", "nothing", stripTap(words, words, slide = -300f))
     }
 
     @Test fun typesProbhat() {

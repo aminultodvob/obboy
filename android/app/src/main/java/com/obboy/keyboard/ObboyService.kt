@@ -130,7 +130,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         // Leave any forced layout first, so the user's own choice is what gets set.
         core.field(Core.TEXT, false, "")
         core.layout(prefs.layout)
-        val r = core.field(Fields.kind(attribute), Fields.isPrivate(attribute), contextFor(attribute))
+        val r = core.field(Fields.kind(attribute), Fields.isPrivate(attribute), contextFor(attribute), Fields.capitals(attribute))
         if (r != null && search == null) view?.let { show(it, r) }
     }
 
@@ -153,7 +153,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
 
     private fun show(v: KeyboardView, r: Core.Result) {
         v.slides = Fields.kind(info) == Core.TEXT
-        v.startField(r.layout, Fields.kind(info), Fields.action(info), r.capital && Fields.wantsCapitals(info))
+        v.startField(r.layout, Fields.kind(info), Fields.action(info), r.capital)
     }
 
     /** Text of password fields is never read. */
@@ -181,7 +181,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         r ?: return
         editor.apply(r)
         if (r.work) words.ask()
-        if (search == null) view?.update(r.layout, r.capital && Fields.wantsCapitals(info), r.candidates, r.next)
+        if (search == null) view?.update(r.layout, r.capital, r.candidates, r.next)
     }
 
     // ---- From the keys ----

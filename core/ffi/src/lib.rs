@@ -15,7 +15,9 @@
 
 use obboy_core::dict::Dict;
 use obboy_core::user::User;
-use obboy_core::{Assist, Digits, Engine, Event, Field, Job, Layout, Output, Reply, Session};
+use obboy_core::{
+    Assist, Capitals, Digits, Engine, Event, Field, Job, Layout, Output, Reply, Session,
+};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -186,6 +188,13 @@ fn decode(kind: u32, arg: u32, text: &[u8]) -> Option<Event> {
                 _ => return None,
             },
             private: arg & 0x100 != 0,
+            capitals: match arg >> 9 {
+                0 => Capitals::None,
+                1 => Capitals::Sentences,
+                2 => Capitals::Words,
+                3 => Capitals::Letters,
+                _ => return None,
+            },
             before: text(),
         },
         7 => Event::Layout(layout(arg)?),

@@ -186,6 +186,7 @@ class KeyboardView(
     private val touches = LinkedHashMap<Int, Touch>()
     private val fading = HashMap<Key, Long>()
     private var stripDown = -1
+    private var aimed: Aim? = null
     private var lastShiftTap = NEVER
     /** When the layout last changed. The new letters fade in. */
     private var turned = NEVER
@@ -578,6 +579,7 @@ class KeyboardView(
             .map { it.key }.forEach(::up)
         if (y < strip) {
             stripDown = id
+            aimed = aimStrip(x, y)
             invalidate()
             return
         }
@@ -807,6 +809,7 @@ class KeyboardView(
         touches.clear()
         fading.clear()
         stripDown = -1
+        aimed = null
         invalidate()
     }
 
@@ -815,37 +818,49 @@ class KeyboardView(
         super.onDetachedFromWindow()
     }
 
-    private fun tapStrip(x: Float, y: Float) {
-        stripDown = -1
-        invalidate()
-        if (y > strip) return
-        search?.let {
-            if (x < side + dp(36f)) return listener.closeSearch()
+    /** What a finger came down on in the strip. [act] finds it again, for the strip may have changed since. False if it is gone. */
+    private class Aim(val place: RectF, val act: () -> Boolean)
+
+    private fun aimStrip(x: Float, y: Float): Aim? {
+        fun yes(act: () -> Unit) = true.also { act() }
+        fun span(left: Float, right: Float) = RectF(left, 0f, right, strip)
+        search?.let { s ->
+            if (x < side + dp(36f)) return Aim(span(0f, side + dp(36f))) { search != null && yes(listener::closeSearch) }
             val n = ((x - resultsLeft()) / resultCell).toInt()
-            if (x > resultsLeft() && n in it.results.indices) {
-                feedback.tap()
-                listener.pick(n)
+            val e = s.results.getOrNull(n).takeIf { x > resultsLeft() } ?: return null
+            val left = resultsLeft() + resultCell * n
+            return Aim(span(left, left + resultCell)) {
+                val now = search?.results?.indexOfFirst { it.base == e.base } ?: -1
+                now >= 0 && yes { listener.pick(now) }
             }
-            return
         }
-        if (voice.hearing) {
-            feedback.tap()
-            return listener.voice()
-        }
-        shown.minByOrNull { abs(x - it.second) }?.takeIf { abs(x - it.second) < TOOL / 2 * density }?.let {
-            feedback.tap()
-            return tapTool(it.first)
+        if (voice.hearing) return Aim(span(0f, width.toFloat())) { voice.hearing && yes(listener::voice) }
+        val half = dp(TOOL) / 2
+        shown.minByOrNull { abs(x - it.second) }?.takeIf { abs(x - it.second) < half }?.let { (t, at) ->
+            return Aim(span(at - half, at + half)) { shown.any { it.first == t } && yes { tapTool(t) } }
         }
         if (freshShown && chip.contains(x, y)) {
-            feedback.tap()
-            return listener.pasteFresh()
+            val text = fresh
+            return Aim(RectF(chip)) { freshShown && fresh == text && yes(listener::pasteFresh) }
         }
-        if (tooling) return
+        if (tooling) return null
         val i = edges.indexOfFirst { x < it } - 1
-        if (i in candidates.indices) {
-            feedback.tap()
-            listener.pick(i)
+        val word = candidates.getOrNull(i) ?: return null
+        return Aim(span(edges[i], edges[i + 1])) {
+            val now = if (tooling || search != null) -1 else candidates.indexOf(word)
+            now >= 0 && yes { listener.pick(now) }
         }
+    }
+
+    /** What was touched, not what is there now: words come and go while the finger is down. */
+    private fun tapStrip(x: Float, y: Float) {
+        val a = aimed
+        stripDown = -1
+        aimed = null
+        invalidate()
+        // Sliding off takes the tap back.
+        if (a == null || y > strip || x < a.place.left - dp(SLACK) || x > a.place.right + dp(SLACK)) return
+        if (a.act()) feedback.tap()
     }
 
     private fun tapTool(t: Tool) {
@@ -1308,6 +1323,8 @@ class KeyboardView(
     companion object {
         /** The room of one tool on the strip, in dp. */
         private const val TOOL = 42f
+        /** How far beside a word in the strip the finger may lift. */
+        private const val SLACK = 12f
         private const val BARS = 5
         /** How long the strip tells why it stopped listening. */
         private const val NOTICE = 3500L

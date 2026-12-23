@@ -58,6 +58,7 @@ pub enum Event {
         field: Field,
         /// Incognito: no suggestions, no learning.
         private: bool,
+        capitals: Capitals,
         before: String,
     },
     Layout(Layout),
@@ -74,6 +75,18 @@ pub enum Event {
     Restore,
     /// What came of a [`Job::Suggest`].
     Suggested(Reply),
+}
+
+/// Where a field wants capitals. Only English has them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Capitals {
+    None = 0,
+    #[default]
+    Sentences = 1,
+    /// Names.
+    Words = 2,
+    /// Codes.
+    Letters = 3,
 }
 
 /// How much help the user wants. Without the engine it is all off.
@@ -129,6 +142,7 @@ struct State {
     chosen: Layout,
     field: Field,
     private: bool,
+    capitals: Capitals,
     digits: Digits,
     /// Latin keys of the word being composed.
     keys: String,
@@ -167,6 +181,12 @@ struct Undo {
     before: Option<String>,
 }
 
+/// Would a letter after `before` begin a word? An opening quote or bracket belongs to it.
+fn starts_word(before: &str) -> bool {
+    let t = before.trim_end_matches(['(', '[', '{', '"', '\'', '“', '‘']);
+    t.is_empty() || t.ends_with(char::is_whitespace)
+}
+
 impl PartialEq for Session {
     fn eq(&self, o: &Self) -> bool {
         self.st == o.st
@@ -195,6 +215,7 @@ impl Session {
                 chosen: Layout::Phonetic,
                 field: Field::Text,
                 private: false,
+                capitals: Capitals::default(),
                 digits: Digits::Auto,
                 keys: String::new(),
                 composing: String::new(),
@@ -235,13 +256,20 @@ impl Session {
     }
 
     pub fn wants_capital(&self) -> bool {
-        self.layout() == Layout::English && self.st.field == Field::Text && {
-            let b = &self.st.before;
-            let t = b.trim_end_matches(' ');
-            t.is_empty()
-                || t.ends_with('\n')
-                || (t.len() < b.len() && t.ends_with(['.', '!', '?', '।']))
-        }
+        self.layout() == Layout::English
+            && self.st.field == Field::Text
+            && match self.st.capitals {
+                Capitals::None => false,
+                Capitals::Sentences => {
+                    let b = &self.st.before;
+                    let t = b.trim_end_matches(' ');
+                    t.is_empty()
+                        || t.ends_with('\n')
+                        || (t.len() < b.len() && t.ends_with(['.', '!', '?', '।']))
+                }
+                Capitals::Words => starts_word(&self.st.before),
+                Capitals::Letters => true,
+            }
     }
 
     /// What the strip shows: the engine's words, or the strict result and the keys as typed.
@@ -361,12 +389,14 @@ impl Session {
             Event::Field {
                 field,
                 private,
+                capitals,
                 before,
             } => {
                 // The old field already owns whatever was composing in it.
                 self.clear();
                 self.st.field = field;
                 self.st.private = private || field == Field::Password;
+                self.st.capitals = capitals;
                 self.remember(before);
                 self.st.after = None;
                 self.st.held.clear();
@@ -765,9 +795,14 @@ impl Session {
             said.push(' ');
         }
         let capital = self.wants_capital();
+        let names = self.st.capitals == Capitals::Words;
+        let codes = self.st.capitals == Capitals::Letters;
+        let mut space = false;
         for (i, c) in text.chars().enumerate() {
+            let big = i == 0 && capital || space && names || codes;
+            space = c.is_whitespace();
             match self.layout() {
-                Layout::English if i == 0 && capital => said.extend(c.to_uppercase()),
+                Layout::English if big => said.extend(c.to_uppercase()),
                 Layout::English => said.push(c),
                 _ => said.push(self.digit(Layout::Phonetic, c)),
             }

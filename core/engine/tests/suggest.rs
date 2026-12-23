@@ -1,7 +1,7 @@
 //! The session and the engine together, with the word files the app ships.
 use obboy_core::dict::Dict;
 use obboy_core::user::User;
-use obboy_core::{Assist, Digits, Engine, Event, Field, Job, Layout, Output, Session};
+use obboy_core::{Assist, Capitals, Digits, Engine, Event, Field, Job, Layout, Output, Session};
 use std::sync::OnceLock;
 
 fn file(name: &str) -> Dict {
@@ -331,6 +331,7 @@ fn nothing_in_private_fields() {
             p.ev(Event::Field {
                 field,
                 private,
+                capitals: Capitals::Sentences,
                 before: "আমি".into(),
             });
             p.waiting.clear();

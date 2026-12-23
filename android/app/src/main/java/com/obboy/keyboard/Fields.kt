@@ -38,9 +38,14 @@ object Fields {
         info.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
         info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS == 0
 
-    fun wantsCapitals(info: EditorInfo): Boolean =
-        info.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
-            info.inputType and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES != 0
+    /** Where the app wants capitals, as [Core.field] takes it. More than one may be set. */
+    fun capitals(info: EditorInfo): Int = when {
+        info.inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT -> 0
+        info.inputType and InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS != 0 -> 3
+        info.inputType and InputType.TYPE_TEXT_FLAG_CAP_WORDS != 0 -> 2
+        info.inputType and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES != 0 -> 1
+        else -> 0
+    }
 
     fun action(info: EditorInfo): KeyboardView.Action {
         if (info.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) return KeyboardView.Action.NEW_LINE
