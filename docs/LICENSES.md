@@ -17,6 +17,7 @@ Everything we use that we did not write. Add a line here **before** adding the t
 
 The logo, the app icon and all other icons are our own drawings. The logo comes from `scripts/logo.py`.
 MIT and Apache ask for their notices to be shown. They are in `android/app/src/main/assets/licences.txt`, shown by "Open source licences" in the app.
+The website (`site/`) uses the same two fonts, packed as WOFF2, with their licence texts in `fonts.txt` beside them.
 
 ## Used only to build or test, never shipped
 | What | Licence |
@@ -24,6 +25,7 @@ MIT and Apache ask for their notices to be shown. They are in `android/app/src/m
 | rupantor 0.3.0 (second Avro parser, for cross-checking) | MPL-2.0 |
 | stringplus | MIT |
 | serde, serde_json, serde_derive, itoa, syn, quote, proc-macro2, zmij | MIT or Apache-2.0, or MIT |
+| Pillow (MIT-CMU), fonttools (MIT), brotli (MIT): make the pictures and fonts of the store and the website | see left |
 | memchr | Unlicense or MIT |
 | unicode-ident | (MIT or Apache-2.0) and Unicode-3.0 |
 | jni-sys-macros | MIT or Apache-2.0 |

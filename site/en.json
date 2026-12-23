@@ -1,0 +1,28 @@
+{
+"name":"Obboy","title":"Obboy: Bangla keyboard for Android","description":"Type amra and get আমরা. A free Bangla and English keyboard for Android, with phonetic and Probhat typing. What you type stays on your phone.",
+"skip":"Skip to the text","menu":"On this page","nav_feel":"Typing","nav_themes":"Themes","nav_privacy":"Privacy","nav_faq":"Questions","other_name":"বাংলা",
+"h1":"Type amra, get <span lang=\"bn\">আমরা</span>","intro":"Obboy is a keyboard for Bangla and English. Write Bangla with English letters, as loosely as you already do, and it finds the word you meant.",
+"get":"Get it on Google Play","soon":"Coming to Google Play","facts":"Free, with no ads and no account. Android 8 or newer.",
+"stop":"Pause","start":"Play","demo_label":"The keyboard at work: the letters amra bangla likhi become the Bangla sentence আমরা বাংলা লিখি",
+"loose_h":"You need not spell carefully","loose_p":"Strict phonetic rules give you exactly what you typed. Obboy also knows which word you were after, and offers both.",
+"col_typed":"You type","col_exact":"Strict rules","col_obboy":"Obboy",
+"exact_h":"Exact rules, if you prefer","exact_p":"Used to strict phonetic typing on a computer? One switch, and nothing is guessed.",
+"english_h":"English, one slide away","english_p":"Slide along the space bar to change language. English has suggestions and spelling help too.",
+"learn_h":"It learns your words","learn_p":"Names and words you use come first next time. They are kept on your phone, and you can delete them.",
+"probhat_h":"Probhat, with every letter where you expect it","probhat_p":"If your fingers know Probhat, they already know this keyboard. The second letter of each key is drawn above the first.","probhat_alt":"The Probhat layout in a dark theme",
+"feel_h":"Made for thumbs","feel_p":"Fewer trips to Shift, and quicker ways to fix a slip.",
+"g1_h":"Pull a key up","g1_p":"for its second letter.","g2_h":"Hold a letter","g2_p":"to pick a joined letter.","g3_h":"Slide from the erase key","g3_p":"to mark whole words. Slide back to keep them.","g4_h":"Hold the space bar, then slide","g4_p":"to move the cursor, one whole letter at a time.",
+"themes_h":"36 themes, easy on the eyes","themes_p":"Quiet ones for long writing, and drawn scenes of Bangladesh. Follow your phone's light and dark, or make a theme from your own colours or photo.","t1":"Muslin","t2":"Kohl","t3":"Dew","t4":"Still night",
+"more_h":"Also inside","more_p":"One-handed mode, a number row, larger letters, and voice typing through your phone's own speech service.","s1_h":"Emoji","s1_p":"Search in Bangla or English.","s1_alt":"The emoji page of the keyboard","s2_h":"Clipboard","s2_p":"What you copied, for 24 hours. Pin it to keep it.","s2_alt":"The clipboard page with three copied texts","s3_h":"Practice","s3_p":"Short lessons for phonetic and Probhat.","s3_alt":"A lesson on joined letters","s4_h":"The next word","s4_p":"Offered before you start typing it.","s4_alt":"A Bangla message being typed",
+"private_h":"Your words stay on your phone","private_p":"Obboy does not have Android's internet permission, so it cannot send what you type. There are no ads and there is no tracking.","private_link":"Privacy policy",
+"p1_h":"Internet: never asked for","p1_p":"You can check this in the app's permissions on Google Play.","p2_h":"Passwords and incognito: nothing learnt","p2_p":"No suggestions there, and nothing is kept.","p3_h":"Microphone: only if you use voice typing","p3_p":"Your phone's speech service, usually Google's, turns speech into text and may use the internet. Obboy keeps no recording.","p4_h":"One button deletes it all","p4_p":"Learnt words, copied text, recent emoji and your own themes.",
+"steps_h":"Ready in three steps","st1_h":"Turn it on","st1_p":"Open Obboy. It takes you to your phone's keyboard list, and you switch it on.","st2_h":"Choose it","st2_p":"Pick Obboy Keyboard in the small list that opens.","st3_h":"Say how you type now","st3_p":"Obboy sets itself up to match, and you write your first word: <span lang=\"bn\">অব্যয়</span>.",
+"faq_h":"Questions","faq":[
+["Why does Android warn me when I turn it on?","Android shows the same warning for every keyboard you add, because a keyboard sees what you type. Obboy has no internet permission, so what you type goes nowhere."],
+["Does it work without internet?","Yes. All typing and suggestions happen on your phone. Only voice typing may need the internet, because your phone's speech service does that part."],
+["Is it really free?","Yes. No ads, no account and nothing to buy."],
+["Is there an iPhone version?","Not yet. Obboy is for Android 8 and newer."],
+["Can I use it with TalkBack?","Yes. TalkBack reads out the Bangla name of each key. You can also make the letters larger."],
+["How do I delete what it has learnt?","Open Obboy, go to Privacy and choose \"Delete all of this\". Removing the app deletes everything too."]],
+"foot":"A calm keyboard for Bangla and English.","made_by":"Published by","fonts":"The letters on this page are Figtree and Noto Sans Bengali, under the","google":"Google Play is a trademark of Google LLC."
+}

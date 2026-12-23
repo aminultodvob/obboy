@@ -87,3 +87,6 @@ Newest last. Each has the choice and the reason.
 | 81 | A copied text to paste hides ↕ for its five minutes | On a narrow phone there is no room for both, and pasting is what one wants just then |
 | 82 | "Larger letters" starts switched on where the phone's own letters are at 130% or more | Someone who needs large letters has said so once already |
 | 83 | Vibration and key sound run on a thread of their own, and late ones are dropped | Android 8 and 11 keep the app waiting for each, up to 29 ms for the slowest twentieth on a virtual Android 11 phone. Nothing may stand between touch and letter |
+| 84 | The website is plain files built by one small script: one layout, one text file for each language, and the privacy policy taken from `docs/store/` | Two pages kept by hand drift apart, and a policy in two places will one day say two things |
+| 85 | The website is published only by hand, and never with an empty name, email or date | Google reads that page. A half-filled policy must not get out |
+| 86 | The website's keyboard plays back recorded answers of the engine | Rule 3: no typing rules outside `core/` |

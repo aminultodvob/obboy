@@ -3,7 +3,12 @@
 ## Only you can do these
 1. **Developer account.** play.google.com/console, a one-time fee, and your identity papers. For Bangladesh Google lists a government photo ID and proof of address.
 2. **The label "অভ্র" stays: decided by the owner, December 2026.** It is the name of someone else's keyboard, and it is on the space bar and in the screenshots. Ask its owners (OmicronLab) for leave in writing, and keep the answer: Google may ask for it if someone complains. If it ever has to go, "ফনেটিক" is a small change in the two `strings.xml` files, `KeyboardView.kt` and `ThemeCard.kt`.
-3. **Put `privacy.html` on the web**, after filling in `RELEASE_DATE`, `DEVELOPER_NAME` and `CONTACT_EMAIL`. It must open for anyone without a login: GitHub Pages or Google Sites will do.
+3. **Put the website on the web.** It holds the privacy policy Google asks for.
+   - Fill in `site/details.json`: your name as on Google Play, an email anyone may see, and the date the policy starts.
+   - On GitHub: Settings, Pages, Source: "GitHub Actions". Once only.
+   - Actions, "website", Run workflow. It refuses while a detail is empty, and never runs by itself.
+   - In Play Console, the website is `https://aminultodvob.github.io/obboy/` and the privacy policy is `https://aminultodvob.github.io/obboy/privacy.html`.
+   - When the app is public, set `on_google_play` to `true` and run it again: "Coming to Google Play" becomes a link.
 4. **Create the app** in Play Console: name and texts from `listing.md`, app, free. An app published as free can never become a paid one. The ID `com.obboy.keyboard` can never change after the first upload.
 5. **Answer the forms** with `declarations.md`.
 6. **Upload the `.aab`** to Internal testing first, and install it on your own phone from there. Remove the copy you installed by hand first: it has another signature. Its learnt words and themes go with it.
