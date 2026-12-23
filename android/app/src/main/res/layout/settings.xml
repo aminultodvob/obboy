@@ -49,6 +49,20 @@
                     android:id="@+id/height"
                     android:layout_width="match_parent"
                     android:layout_height="44dp" />
+
+                <TextView
+                    android:id="@+id/height_side_label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="18dp"
+                    android:paddingTop="10dp"
+                    android:paddingEnd="18dp"
+                    android:textSize="17sp" />
+
+                <SeekBar
+                    android:id="@+id/height_side"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp" />
             </LinearLayout>
 
             <TextView
@@ -141,6 +155,10 @@
 
             <Switch
                 android:id="@+id/number_row"
+                style="@style/Option" />
+
+            <Switch
+                android:id="@+id/large"
                 style="@style/Option" />
 
             <Switch

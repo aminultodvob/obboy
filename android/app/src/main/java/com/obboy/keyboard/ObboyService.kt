@@ -73,7 +73,8 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     private fun settings(it: KeyboardView) {
         it.numberRow = prefs.numberRow
         it.languageKey = prefs.languageKey
-        it.tallness = prefs.height / 100f
+        it.tallness = prefs.heightNow / 100f
+        it.large = prefs.large
         it.living = prefs.hints
         it.signs = prefs.signs
         it.hand = prefs.hand
@@ -328,6 +329,16 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
 
     override fun closeSheet() {
         panel?.run { show(keys) }
+    }
+
+    override fun openSize() {
+        speech.stop()
+        panel?.run { show(size) }
+    }
+
+    override fun resize(percent: Int, settled: Boolean) {
+        view?.tallness = percent / 100f
+        if (settled) prefs.heightNow = percent
     }
 
     // ---- Themes ----

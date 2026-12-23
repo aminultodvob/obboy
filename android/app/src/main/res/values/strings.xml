@@ -54,6 +54,14 @@
     <string name="theme_jamdani">Jamdani</string>
     <string name="theme_slate">Slate</string>
     <string name="height">Keyboard height: %s</string>
+    <string name="height_side">Height with the phone on its side: %s</string>
+    <string name="large">Larger letters</string>
+    <string name="large_note">On the same keys, and in the suggestions</string>
+    <string name="size">Keyboard height</string>
+    <string name="size_note">Drag up or down</string>
+    <string name="size_usual">As usual</string>
+    <string name="size_less">Lower</string>
+    <string name="size_more">Higher</string>
     <string name="number_row_note">One more row, for quick digits</string>
     <string name="language_key">Extra key to change language</string>
     <string name="language_key_note">Sliding the space bar always works too. Hold the space bar, then slide, to move the cursor.</string>

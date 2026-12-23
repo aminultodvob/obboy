@@ -42,6 +42,8 @@ class KeyboardView(
         fun openEmoji()
         fun openClips()
         fun openThemes()
+        /** Lets the height be dragged. */
+        fun openSize() = Unit
         fun pasteFresh()
         fun closeSearch()
         /** A layout from the core's list, or [Menu.SETTINGS]. */
@@ -122,7 +124,7 @@ class KeyboardView(
     /** The tools were asked for while guesses were in their place. */
     private var tools = false
 
-    private enum class Tool { MORE, CLIPS, HAND, THEMES, SETTINGS, VOICE, GLOBE }
+    private enum class Tool { MORE, CLIPS, HAND, SIZE, THEMES, SETTINGS, VOICE, GLOBE }
 
     /** What stands on the strip now, and where its middle is. */
     private var shown: List<Pair<Tool, Float>> = emptyList()
@@ -164,10 +166,24 @@ class KeyboardView(
             field = v
             requestLayout()
         }
+    /** The keys' height in pixels at 100 percent, and the most percent this screen has room for. */
+    var usual = 1f
+        private set
+    val tallest get() = (room / usual * 100).toInt().coerceIn(100, SizeView.TALLEST)
+    private var room = 1f
+    /** For eyes that need it. */
+    var large = false
+        set(v) {
+            field = v
+            layOut()
+            invalidate()
+        }
+    private val wordSize get() = dp(if (large) WORD * 1.15f else WORD)
     /** Something copied a moment ago, offered for pasting with one tap. */
     var fresh: String? = null
         set(v) {
             field = v?.take(60)?.replace('\n', ' ')?.trim()
+            layOut()
             invalidate()
         }
     private val chip = RectF()
@@ -347,10 +363,12 @@ class KeyboardView(
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         val m = resources.displayMetrics
         // Never more than about 47% of the screen, 55% when it is on its side.
-        val room = m.heightPixels * (if (landscape) .55f else .47f) - strip
+        val most = m.heightPixels * (if (landscape) .55f else .47f) - strip
         val lines = if (numberRow) 4 + NUMBER_ROW else 4f
         // The owner of the phone may go beyond that, but the app must stay visible.
-        area = min(min(dp(54f) * lines, room) * tallness, m.heightPixels * .62f - strip)
+        usual = min(dp(54f) * lines, most)
+        room = m.heightPixels * .62f - strip
+        area = min(usual * tallness, room)
         val height = strip + area + dp(4f) + foot
         setMeasuredDimension(MeasureSpec.getSize(widthSpec), height.toInt())
     }
@@ -483,6 +501,7 @@ class KeyboardView(
         Tool.MORE -> R.string.tools
         Tool.CLIPS -> R.string.clips
         Tool.HAND -> if (hand == 0) R.string.hand_one else R.string.hand_both
+        Tool.SIZE -> R.string.size
         Tool.THEMES -> R.string.themes
         Tool.SETTINGS -> R.string.settings
         Tool.VOICE -> R.string.voice
@@ -872,6 +891,7 @@ class KeyboardView(
             }
             Tool.CLIPS -> listener.openClips()
             Tool.HAND -> listener.hand(if (hand == 0) 2 else 0)
+            Tool.SIZE -> listener.openSize()
             Tool.THEMES -> listener.openThemes()
             Tool.SETTINGS -> listener.menu(Menu.SETTINGS)
             Tool.VOICE -> listener.voice()
@@ -893,7 +913,8 @@ class KeyboardView(
         val cell = dp(TOOL)
         val tools = tooling
         val leading = when {
-            tools -> if (landscape) listOf(Tool.CLIPS) else listOf(Tool.CLIPS, Tool.HAND)
+            // Something to paste needs the room more.
+            tools -> listOfNotNull(Tool.CLIPS, Tool.HAND.takeIf { !landscape }, Tool.SIZE.takeIf { fresh == null })
             guessing -> listOf(Tool.MORE)
             else -> emptyList()
         }
@@ -909,7 +930,7 @@ class KeyboardView(
         middle.set(left, 0f, right, strip)
         val wide = candidates.mapIndexed { i, s ->
             face(s, i == 0 && !guessing).run {
-                textSize = dp(WORD)
+                textSize = wordSize
                 max(measureText(s), dp(18f)) + dp(18f)
             }
         }
@@ -962,7 +983,7 @@ class KeyboardView(
         if (!tooling) candidates.forEachIndexed { i, s ->
             val first = i == 0 && !guessing
             val x = (edges[i] + edges[i + 1]) / 2
-            word(c, s, x, y, dp(WORD), if (first) above.accent else above.quiet, first, edges[i + 1] - edges[i] - dp(10f))
+            word(c, s, x, y, wordSize, if (first) above.accent else above.quiet, first, edges[i + 1] - edges[i] - dp(10f))
             if (i > 0) {
                 fill.shader = null
                 fill.color = above.hint
@@ -975,6 +996,7 @@ class KeyboardView(
                 Tool.MORE -> Icons.more
                 Tool.CLIPS -> Icons.clipboard
                 Tool.HAND -> Icons.hand
+                Tool.SIZE -> Icons.height
                 Tool.THEMES -> Icons.palette
                 Tool.SETTINGS -> Icons.sliders
                 Tool.VOICE -> Icons.microphone
@@ -1195,8 +1217,12 @@ class KeyboardView(
         val tall = b.height()
         val room = b.width() - dp(4f)
         val number = rows.size == 5 && k.hit.top == strip
-        val size = if (number) min(tall * .5f, dp(19f)) else min(tall * .5f, dp(if (k.shifts) 24f else 22f) * tallness.coerceIn(1f, 1.15f))
-        val small = min(tall * .27f, dp(12f))
+        // Bangla letters need room above and below, and Probhat has a second one over each.
+        val latin = k.label.all { it < '\u0100' }
+        val most = tall * if (!large) .5f else if (latin) .68f else .58f
+        val more = if (large) 1.25f else 1f
+        val size = if (number) min(most, dp(19f) * more) else min(most, dp(if (k.shifts) 24f else 22f) * tallness.coerceIn(1f, 1.15f) * more)
+        val small = min(tall * .27f, dp(12f)) * if (large) 1.15f else 1f
         val ink = faded(if (number) palette.quiet else palette.ink)
         if (living && layout == Core.PHONETIC && page == Page.LETTERS && k.shifts) {
             word(c, k.hint, b.centerX(), b.top + tall * .24f, small * 1.2f, palette.accent, true, room)
@@ -1205,7 +1231,7 @@ class KeyboardView(
         }
         // Letters without a hint keep the same baseline as their neighbours.
         val low = k.hint.isNotEmpty() || k.shifts && !clean
-        word(c, k.label, b.centerX(), b.top + tall * if (low) .58f else .5f, size, ink, false, room)
+        word(c, k.label, b.centerX(), b.top + tall * if (low) (if (large && !latin) .63f else .58f) else .5f, size, ink, false, room)
         val second = small * if (layout == Core.PROBHAT && k.shifts) 1.15f else 1f
         val y = b.top + tall * .2f
         val sign = if (number) palette.numberHint else palette.hint

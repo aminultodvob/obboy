@@ -149,6 +149,11 @@ class Icons(private val density: Float) {
             lines(17.8f, 10.4f, 17.9f, 10.4f)
             lines(12.8f, 14.2f, 17.2f, 14.2f)
         }
+        val height: Path.() -> Unit = {
+            lines(12f, 4f, 12f, 20f)
+            lines(8f, 8f, 12f, 4f, 16f, 8f)
+            lines(8f, 16f, 12f, 20f, 16f, 16f)
+        }
         val expand: Path.() -> Unit = {
             lines(14f, 5f, 19f, 5f, 19f, 10f)
             lines(10f, 19f, 5f, 19f, 5f, 14f)

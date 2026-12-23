@@ -44,7 +44,8 @@ class Preview(context: Context, attrs: AttributeSet?) : FrameLayout(context, att
             signs = prefs.signs
             hand = prefs.hand
             hears = prefs.voice
-            tallness = prefs.height / 100f
+            tallness = prefs.heightNow / 100f
+            large = prefs.large
             startField(prefs.layout, Core.TEXT, KeyboardView.Action.SEND, false)
         }
     }

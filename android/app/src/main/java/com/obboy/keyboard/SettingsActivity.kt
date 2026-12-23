@@ -75,11 +75,13 @@ class SettingsActivity : PageActivity() {
     }
 
     private fun keys(prefs: Prefs, page: ScrollView) {
-        showHeight(prefs)
+        height(R.id.height, R.id.height_label, R.string.height, prefs.height) { prefs.height = it }
+        height(R.id.height_side, R.id.height_side_label, R.string.height_side, prefs.heightSide) { prefs.heightSide = it }
         choice(R.id.hand, listOf(R.id.hand_wide, R.id.hand_left, R.id.hand_right), prefs.hand) { prefs.hand = it }
         choice(R.id.digits, listOf(R.id.digits_auto, R.id.digits_bangla, R.id.digits_english), prefs.digits) { prefs.digits = it }
         choice(R.id.signs, listOf(R.id.signs_theme, R.id.signs_always, R.id.signs_never), prefs.signs) { prefs.signs = it }
         switch(R.id.number_row, R.string.number_row, R.string.number_row_note, prefs.numberRow) { prefs.numberRow = it }
+        switch(R.id.large, R.string.large, R.string.large_note, prefs.large) { prefs.large = it }
         switch(R.id.key_shapes, R.string.key_shapes, R.string.key_shapes_note, prefs.keyShapes) { prefs.keyShapes = it }
         switch(R.id.language_key, R.string.language_key, R.string.language_key_note, prefs.languageKey) { prefs.languageKey = it }
         switch(R.id.hints, R.string.hints, R.string.hints_note, prefs.hints) { prefs.hints = it }
@@ -158,22 +160,12 @@ class SettingsActivity : PageActivity() {
         override fun onStopTrackingTouch(bar: SeekBar) = Unit
     }
 
-    private fun showHeight(prefs: Prefs) {
-        val label = findViewById<TextView>(R.id.height_label)
-        fun name() {
-            label.text = getString(R.string.height, percent(prefs.height))
-            findViewById<SeekBar>(R.id.height).contentDescription = label.text
-        }
-        findViewById<SeekBar>(R.id.height).run {
-            max = (TALLEST - LOWEST) / STEP
-            progress = (prefs.height - LOWEST) / STEP
-            setOnSeekBarChangeListener(slid {
-                prefs.height = LOWEST + it * STEP
-                name()
-                preview.refresh()
-            })
-        }
-        name()
+    private fun height(id: Int, label: Int, name: Int, now: Int, set: (Int) -> Unit) = level(
+        id, label, (SizeView.TALLEST - SizeView.LOWEST) / SizeView.STEP, (now - SizeView.LOWEST) / SizeView.STEP,
+        { getString(name, percent(SizeView.LOWEST + it * SizeView.STEP)) },
+    ) {
+        set(SizeView.LOWEST + it * SizeView.STEP)
+        preview.refresh()
     }
 
     /** What was copied, to copy again, keep or remove. */
@@ -230,9 +222,6 @@ class SettingsActivity : PageActivity() {
 
     companion object {
         const val PART = "part"
-        private const val LOWEST = 80
-        private const val TALLEST = 130
-        private const val STEP = 5
         private val BUZZ = listOf(R.string.off, R.string.buzz_light, R.string.buzz_phone, R.string.buzz_strong)
     }
 }

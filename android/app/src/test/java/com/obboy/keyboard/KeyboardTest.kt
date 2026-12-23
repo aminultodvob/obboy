@@ -661,7 +661,7 @@ class KeyboardTest {
             assertEquals(p, panel.palette)
             assertEquals(View.VISIBLE, panel.themes.visibility)
             assertEquals(View.INVISIBLE, panel.keys.visibility)
-            assertEquals("the old look has gone", 4, panel.childCount)
+            assertEquals("the old look has gone", 5, panel.childCount)
         }
     }
 
@@ -894,6 +894,7 @@ internal object NoHost : Panel.Host {
     override fun choose(p: Palette) = Unit
     override fun follow(on: Boolean) = Unit
     override fun makeTheme() = Unit
+    override fun resize(percent: Int, settled: Boolean) = Unit
     override fun emoji(s: String) = Unit
     override fun closeEmoji() = Unit
     override fun searchEmoji() = Unit

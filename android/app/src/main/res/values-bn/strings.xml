@@ -54,6 +54,14 @@
     <string name="theme_jamdani">জামদানি</string>
     <string name="theme_slate">স্লেট</string>
     <string name="height">কিবোর্ডের উচ্চতা: %s</string>
+    <string name="height_side">ফোন আড়াআড়ি ধরলে উচ্চতা: %s</string>
+    <string name="large">বড় অক্ষর</string>
+    <string name="large_note">কি-র মাপ একই থাকে, অক্ষর আর সাজেশন বড় হয়</string>
+    <string name="size">কিবোর্ডের উচ্চতা বদলান</string>
+    <string name="size_note">উপরে বা নিচে টানুন</string>
+    <string name="size_usual">আগের মতো</string>
+    <string name="size_less">নিচু করুন</string>
+    <string name="size_more">উঁচু করুন</string>
     <string name="number_row_note">দ্রুত সংখ্যা লেখার জন্য একটি বাড়তি সারি</string>
     <string name="language_key">ভাষা বদলের অতিরিক্ত বাটন</string>
     <string name="language_key_note">স্পেস বারে স্লাইড করেও ভাষা বদলানো যায়। স্পেস বার চেপে ধরে ডানে-বামে টানলে কার্সর নড়ে।</string>

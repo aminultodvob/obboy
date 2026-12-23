@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 
 /** Settings only, never typed text. Readable before the first unlock after a restart. */
-class Prefs(context: Context) {
+class Prefs(private val context: Context) {
     val store: SharedPreferences =
         context.createDeviceProtectedStorageContext().getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -69,6 +69,23 @@ class Prefs(context: Context) {
     var height: Int
         get() = store.getInt("height", 100)
         set(v) = store.edit().putInt("height", v).apply()
+
+    /** The same with the phone on its side. As upright until it is changed there. */
+    var heightSide: Int
+        get() = store.getInt("heightSide", height)
+        set(v) = store.edit().putInt("heightSide", v).apply()
+
+    /** The one for how the phone is held now. */
+    var heightNow: Int
+        get() = if (onItsSide) heightSide else height
+        set(v) = if (onItsSide) heightSide = v else height = v
+
+    private val onItsSide get() = context.resources.displayMetrics.run { widthPixels > heightPixels }
+
+    /** Larger letters on the same keys. On from the start where the phone's own letters are. */
+    var large: Boolean
+        get() = store.getBoolean("large", context.resources.configuration.fontScale >= 1.3f)
+        set(v) = store.edit().putBoolean("large", v).apply()
 
     /** Phonetic keys show the Bangla they would produce next, in place of their symbol. */
     var hints: Boolean

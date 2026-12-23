@@ -17,12 +17,12 @@ December 2026, Android. Ordered by harm to the person typing. The owner read the
 - Erasing after 24 hours may come up to an hour late, or when the phone next wakes. If the phone was restarted, it comes when Obboy next starts. For someone who has gone back to another keyboard and restarted the phone, that is when they next open the app. A permission to start with the phone would close this gap; we chose not to ask for one.
 - The label "অভ্র" is somebody else's name. The owner has decided that it stays. See `docs/store/RELEASE.md`.
 
-## Promised in the SPEC, missing or partly done
+## Promised in the SPEC, and missing at the review
 | Promise | State |
 |---|---|
-| 5.8 Drag to resize height | A slider instead |
-| 5.8 Separate sizes upright and on its side | Missing: one height for both |
-| Large-key option | Partly: keys up to 130% high, letters do not grow |
+| 5.8 Drag to resize height | **Done since the review.** ↕ in the strip, then drag, or tap − and + |
+| 5.8 Separate sizes upright and on its side | **Done since the review** |
+| Large-key option | **Done since the review.** Keys up to 130% high, and "Larger letters" |
 | iPhone | Not started, needs a Mac |
 
 ## Checked and in order
@@ -33,7 +33,9 @@ December 2026, Android. Ordered by harm to the person typing. The owner read the
 - **Licences:** everything in the APK is in `docs/LICENSES.md` and on the app's licences page. No GPL.
 
 ## On virtual phones
-See below, filled in from the GitHub run.
+A small phone with Android 11 (Nexus 4) and a large one with Android 16 (Pixel 7 Pro), on GitHub's computers, with the debug build. They tell whether something breaks, and only roughly how fast it is.
+
+@@
 
 ## Not measured
 Speed, first opening after a restart, vibration and sound on a real low-cost phone. The phone's own speech service. TalkBack used by someone who needs it. A phone call while typing.

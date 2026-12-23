@@ -89,7 +89,7 @@ Simulated taps scattered around the middle of each key on a 360 dp wide screen. 
 | 11 dp | 87.8% | 91.7% | 88.1% | 92.2% |
 | 13 dp | 79.9% | 84.9% | 80.7% | 85.8% |
 
-Not done: dragging the keyboard's edge to change its height (there is a slider), a separate height for a phone on its side, larger letters on keys.
+Since December 23: the height by dragging (↕ in the strip), a separate height for a phone on its side, and larger letters.
 **Not tested:** voice with a real speech service (the tests use a stand-in), TalkBack by a person who uses it, vibration, sound and speed on a real phone.
 
 ### Try by hand

@@ -199,9 +199,10 @@ class ReviewTest {
         SystemClock.sleep(500)
         for (c in "obboyi") { tap(c); SystemClock.sleep(120) }
         SystemClock.sleep(1000)
-        assertEquals("obboyish", main {
+        // At the start of a sentence, so with a capital.
+        assertEquals("Obboyish", main {
             val offered = KeyboardView::class.java.getDeclaredField("candidates").apply { isAccessible = true }.get(panel()!!.keys) as List<*>
-            offered.firstOrNull { it == "obboyish" }
+            offered.firstOrNull { it == "Obboyish" }
         })
         say("a learnt word was still there after an update and a restart")
     }

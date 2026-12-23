@@ -83,3 +83,6 @@ Newest last. Each has the choice and the reason.
 | 77 | An ordinary alarm erases copied text after a day, late by up to an hour | Android gives exact alarms only by special permission, and starting with the phone needs one too. Fewer permissions matter more here than an hour |
 | 78 | A word that leaves the strip under the finger is not typed at all | Nothing is better than the wrong word: a second tap costs less than finding the mistake |
 | 79 | Where capitals go is decided in the core, from what the field asks for | Rule 3. The Android side only knew one of the three kinds |
+| 80 | The height is dragged after a tap on ↕ in the strip, not by the keyboard's edge itself | An edge that always drags would be caught by thumbs reaching for a word |
+| 81 | A copied text to paste hides ↕ for its five minutes | On a narrow phone there is no room for both, and pasting is what one wants just then |
+| 82 | "Larger letters" starts switched on where the phone's own letters are at 130% or more | Someone who needs large letters has said so once already |
