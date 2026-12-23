@@ -119,6 +119,13 @@ Done: a signed App Bundle, with the key outside this repository; the bundle is c
 Tried with a throwaway key: the bundle builds and signs, and on an English phone Bangla is still inside.
 Not done: nothing is uploaded. The privacy policy needs a name, an address, a date and a web page. The owner has decided to keep the label "অভ্র"; asking its owners for leave is on the list in `docs/store/RELEASE.md`.
 
+## Website. Done, live on Vercel
+One page in Bangla (`/`) and English (`/en/`), and the privacy policy. Words in `site/bn.json` and `site/en.json`, layout in `site/page.html`.
+The look is black, white and the red of Ekushey. The middle of the page remembers 21 February 1952 and sells nothing there. Sources disagree on the day Abdus Salam died (7 or 25 April), so the page gives no date for him.
+It loads nothing from other sites and counts nobody. The moving keyboard plays back answers recorded from the real engine; it converts nothing itself.
+Try it: `python3 scripts/site.py`, then open `build/site/index.html`. New store pictures: `python3 scripts/site_art.py`.
+Main address: https://obboy.shovon.bd/. Checked at https://obboy.vercel.app/: both languages and the privacy policy open without a login. See `docs/store/RELEASE.md`, step 3.
+
 ## Phase 7: trying to break it. Reviewed, and the five faults fixed
 The list, with a test for each fix: `docs/REVIEW.md`. `scripts/phone_test.sh` now also gives the virtual phones 10,000 random touches, turns them, changes light and dark, updates the app, restarts the phone, and measures times and memory.
 
@@ -130,6 +137,7 @@ Not done: a real low-cost phone, a phone call while typing, TalkBack with someon
 3. Type fast and tap words in the strip: always the word you touched.
 
 ## Later
+- The real engine on the website, so people can type there before installing. The word files make it a 4 MB download.
 - Voice: offering to download Bangla speech to the phone, and saying "comma" or "new line".
 - English words in Bangla letters by how they sound (`scholarship` for স্কলারশিপ). They need a pronunciation list.
 - Stickers. They need their own drawings by an artist, and an app-side way to send pictures. No borrowed art.

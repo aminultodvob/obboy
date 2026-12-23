@@ -1,0 +1,28 @@
+{
+"name":"Obboy","title":"Obboy: your mother's language, in its own letters","description":"A Bangla keyboard for Android. Type kemon acho and it arrives as কেমন আছো. Free, and what you write stays on your phone.",
+"skip":"Skip to the text","menu":"On this page","nav_1952":"1952","nav_themes":"Themes","nav_privacy":"Privacy","nav_faq":"Questions","other_name":"বাংলা",
+"h1":"Your mother’s language, in its own letters","intro":"In a hurry, we all write <em>kemon acho</em>. Keep writing it that way. Your mother will read <span lang=\"bn\">কেমন আছো</span>.",
+"get":"Get it on Google Play","soon":"Coming to Google Play","facts":"A Bangla keyboard for Android 8 and newer. Free.",
+"stop":"Pause","start":"Play again","demo_label":"A message to Ma: ma kemon acho becomes মা কেমন আছো, how are you, Ma. She answers: I'm well. Have you eaten?",
+"loose_h":"Spell it roughly. It knows the word.","loose_p":"By strict phonetic rules, bhasha comes out as <span lang=\"bn\">ভাশা</span>, which is no word at all. Obboy knows you meant <span lang=\"bn\">ভাষা</span>, language.","exact_p":"If years at a computer taught you the strict rules and you like them, there is a switch for that. Then it changes nothing on its own.",
+"col_typed":"You typed","col_exact":"Strict rules","col_obboy":"Obboy",
+"e_date":"21 February 1952, Dhaka","e_h":"They went out to ask for their language, and did not come home","e_p":"Students defied a ban on gatherings to demand that Bangla be a state language of Pakistan. Police opened fire near Dhaka Medical College, and again the next day.",
+"names":["Rafiquddin Ahmed","Abdul Jabbar","Abul Barkat","Shafiur Rahman","Abdus Salam"],"e_unknown":"And those whose names we do not know.","e_alt":"The Shaheed Minar, the martyrs' monument in Dhaka, with a red sun behind it",
+"e_debt":"Writing home in Bangla is an easy thing today. They are the reason it is.","e_unesco":"On 17 November 1999 UNESCO proclaimed 21 February International Mother Language Day. It now belongs to every mother’s language.",
+"m1_h":"In grammar","m1_p":"Obboy: a word that never changes its form, whatever the gender, number or tense around it.","m2_h":"Taken literally","m2_p":"That which is not spent and does not wear away. We named the keyboard after it.",
+"join_h":"There is no Bangla without its joined letters","join_p":"You should not lose your sentence while hunting for one. Hold <span lang=\"bn\">ক</span> on the k key, and <span lang=\"bn\">ক্ষ ক্ত ক্র</span> come to your thumb.",
+"g1_h":"Pull t upwards for <span lang=\"bn\">ট</span>","g1_p":"Every key gives its second letter this way, without a trip to Shift.","g2_h":"Slide left from the erase key to delete by the word","g2_p":"Gone too far? Slide back before you lift your finger.","g3_h":"Hold the space bar and slide to move the cursor","g3_p":"It never lands in the middle of a joined letter.","g4_h":"A short slide on the space bar brings English","g4_p":"One more brings Probhat. The names and words you use are remembered in all of them.",
+"probhat_h":"For hands that know Probhat","probhat_p":"You have written this way for years, and there is nothing new to learn. Every letter is where you left it, with the second one drawn small above it.","probhat_alt":"The Probhat layout in the Kohl theme",
+"themes_h":"Muslin, kohl, dew, still night","themes_p":"The themes are named after things we grew up with. There are 36, some with drawn scenes of Bangladesh, and you can make one from a photo of your own.","t1":"Muslin","t2":"Kohl","t3":"Dew","t4":"Still night",
+"s1_h":"Search hasi, find a smile","s1_p":"Emoji can be searched in Bangla as well as English.","s2_h":"The address you copied is still there","s2_p":"For 24 hours, or for as long as you keep it pinned.",
+"private_h":"What you write to your mother, Obboy tells no one","private_p":"It has no way to. The app does not have the internet permission, so it cannot send what you type anywhere.","private_link":"Privacy policy",
+"p2_h":"Passwords and incognito","p2_p":"It learns nothing from those fields, and keeps nothing.","p3_h":"Voice typing","p3_p":"Your phone’s own speech service, usually Google’s, turns speech into text and may use the internet. Until you tap the microphone, nothing listens.","p4_h":"It forgets everything at one tap","p4_p":"Learnt words, copied text, recent emoji and the themes you made.",
+"steps_h":"To begin","st1_h":"Open Obboy and turn the keyboard on","st1_p":"The app takes you to the right page of your phone’s settings.","st2_h":"Choose Obboy Keyboard in the small list","st2_p":"Your old keyboard stays, and you can go back whenever you like.","st3_h":"Say how you type now","st3_p":"The keyboard arranges itself to match. Your first word will be <span lang=\"bn\">অব্যয়</span>.",
+"faq_h":"You may wonder","faq":[
+["Why does my phone warn me when I turn it on?","Android shows that warning for every new keyboard, because a keyboard sees what you type. Obboy has no internet permission, so it cannot send it anywhere."],
+["Will it work without internet?","Yes. Even the suggestions are made on your phone. Only voice typing may need a connection, for your phone’s speech service."],
+["Does it cost anything?","No. There are no ads to sit through and no account to open."],
+["Is it coming to iPhone?","It is not there yet. For now it needs Android 8 or newer."],
+["Can I use it if I don’t see well?","You can make the letters larger. With TalkBack on, each key says its Bangla name."]],
+"foot":"May Bangla never wear away.","made_by":"Published by","fonts":"This page is set in Tiro Bangla, Noto Sans Bengali and Figtree, under the","google":"Google Play is a trademark of Google LLC."
+}

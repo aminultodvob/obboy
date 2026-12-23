@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Every check, in one command. Needs Rust, a JDK and ANDROID_HOME.
 set -euo pipefail
-cd "$(dirname "$0")/core"
+cd "$(dirname "$0")"
+python3 scripts/site.py
+cd core
 cargo fmt --all --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked --quiet
