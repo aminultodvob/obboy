@@ -20,21 +20,7 @@ ON=com.obboy.keyboard.test/androidx.test.runner.AndroidJUnitRunner
 $RUN -e class com.obboy.keyboard.TypingTest $ON | tee phone-test.txt
 rm -rf phone-shots
 adb pull /sdcard/Android/data/com.obboy.keyboard/files/shots phone-shots || true
-if ! grep -q "^OK (" phone-test.txt || exit 1
-
-# Trying to break it, and measuring. Update and restart in between: what was learnt must stay.
-REVIEW=com.obboy.keyboard.ReviewTest
-$RUN -e class "$REVIEW#tenThousandTouches,$REVIEW#timesAndMemory,$REVIEW#teach" $ON | tee phone-review.txt
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb reboot
-adb wait-for-device
-for _ in $(seq 90); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
-sleep 15
-adb shell input keyevent KEYCODE_WAKEUP
-adb shell wm dismiss-keyguard
-$RUN -e class "$REVIEW#remember" $ON | tee -a phone-review.txt
-if adb logcat -d -b crash | grep -q com.obboy.keyboard; then adb logcat -d -b crash | tail -60; exit 1; fi
-[ "$(grep -c "^OK (" phone-review.txt)" = 2 ]; then
+if ! grep -q "^OK (" phone-test.txt; then
     # What the system says about the failure. The app itself logs nothing.
     adb logcat -d -b crash | tail -60
     adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp|isKeyguardShowing" || true
@@ -49,12 +35,15 @@ grep -q "^OK (" phone-test.txt || exit 1
 REVIEW=com.obboy.keyboard.ReviewTest
 $RUN -e class "$REVIEW#tenThousandTouches,$REVIEW#timesAndMemory,$REVIEW#teach" $ON | tee phone-review.txt
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+crashed() { adb logcat -d -b crash | grep -q com.obboy.keyboard && adb logcat -d -b crash | tail -60; }
+if crashed; then exit 1; fi
 adb reboot
+timeout 60 adb wait-for-disconnect || true
 adb wait-for-device
 for _ in $(seq 90); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
 sleep 15
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 $RUN -e class "$REVIEW#remember" $ON | tee -a phone-review.txt
-if adb logcat -d -b crash | grep -q com.obboy.keyboard; then adb logcat -d -b crash | tail -60; exit 1; fi
+if crashed; then exit 1; fi
 [ "$(grep -c "^OK (" phone-review.txt)" = 2 ]
