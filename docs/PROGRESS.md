@@ -123,7 +123,7 @@ Not done: nothing is uploaded. The privacy policy needs a name, an address, a da
 One page in Bangla (`/`) and English (`/en/`), and the privacy policy. Words in `site/bn.json` and `site/en.json`, layout in `site/page.html`.
 It loads nothing from other sites and counts nobody. The moving keyboard plays back answers recorded from the real engine; it converts nothing itself.
 Try it: `python3 scripts/site.py`, then open `build/site/index.html`. New store pictures: `python3 scripts/site_art.py`.
-Live at https://obboy.vercel.app/ and checked: both languages and the privacy policy open without a login. See `docs/store/RELEASE.md`, step 3.
+Main address: https://obboy.shovon.bd/. Checked at https://obboy.vercel.app/: both languages and the privacy policy open without a login. See `docs/store/RELEASE.md`, step 3.
 
 ## Phase 7: trying to break it. Reviewed, and the five faults fixed
 The list, with a test for each fix: `docs/REVIEW.md`. `scripts/phone_test.sh` now also gives the virtual phones 10,000 random touches, turns them, changes light and dark, updates the app, restarts the phone, and measures times and memory.

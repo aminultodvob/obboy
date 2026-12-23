@@ -7,7 +7,7 @@
    - `site/details.json` holds your name as on Google Play, an email anyone may see, the date the policy starts, and the site's address. Check that the address is the one Vercel gave.
    - Vercel builds it at every push to the main branch: preset Other, build command `python3 scripts/site.py release`, output `build/site`. It refuses while a detail is empty.
    - GitHub Pages is ready as a second way: Settings, Pages, Source "GitHub Actions", then Actions, "website", Run workflow. Change the address first.
-   - In Play Console, the website is `https://obboy.vercel.app/` and the privacy policy is `https://obboy.vercel.app/privacy.html`.
+   - In Play Console, the website is `https://obboy.shovon.bd/` and the privacy policy is `https://obboy.shovon.bd/privacy.html`.
    - When the app is public, set `on_google_play` to `true` and push: "Coming to Google Play" becomes a link.
 4. **Create the app** in Play Console: name and texts from `listing.md`, app, free. An app published as free can never become a paid one. The ID `com.obboy.keyboard` can never change after the first upload.
 5. **Answer the forms** with `declarations.md`.

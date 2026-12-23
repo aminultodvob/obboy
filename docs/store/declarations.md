@@ -6,7 +6,7 @@ Read each question once more before you press Submit. You are the one who signs 
 ## App content
 | Question | Answer | Why |
 |---|---|---|
-| Privacy policy | `https://obboy.vercel.app/privacy.html`, once the website is up | Needed even though nothing is collected. The app shows the same facts under Privacy |
+| Privacy policy | `https://obboy.shovon.bd/privacy.html`, once the website is up | Needed even though nothing is collected. The app shows the same facts under Privacy |
 | Ads | No | There are none |
 | App access | All of it works without a login | No account. Tell the reviewer: "Open Obboy and follow the three steps. Nothing needs a login." |
 | Content rating | Category: utility. No to violence, sex, drugs, gambling, and to people talking to or sharing with each other in the app | The keyboard types; it has no way to send anything itself |
