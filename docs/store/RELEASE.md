@@ -1,0 +1,34 @@
+# Releasing on Google Play
+
+## Only you can do these
+1. **Developer account.** play.google.com/console, a one-time fee, and your identity papers. For Bangladesh Google lists a government photo ID and proof of address.
+2. **Decide the label "অভ্র".** It is the name of someone else's keyboard. It is on the space bar and in the screenshots. Get the owners' leave, or let us change it to "ফনেটিক", a small change in the two `strings.xml` files, `KeyboardView.kt` and `ThemeCard.kt`. A complaint can take an app off the store.
+3. **Put `privacy.html` on the web**, after filling in `RELEASE_DATE`, `DEVELOPER_NAME` and `CONTACT_EMAIL`. It must open for anyone without a login: GitHub Pages or Google Sites will do.
+4. **Create the app** in Play Console: name and texts from `listing.md`, app, free. An app published as free can never become a paid one. The ID `com.obboy.keyboard` can never change after the first upload.
+5. **Answer the forms** with `declarations.md`.
+6. **Upload the `.aab`** to Internal testing first, and install it on your own phone from there. Remove the copy you installed by hand first: it has another signature. Its learnt words and themes go with it.
+7. **Closed test.** A personal account made after 13 November 2023 needs at least 12 people opted in for 14 days in a row before Google lets you ask for production. Invite 15 to 18, as some will leave.
+8. **Ask for production access**, then publish.
+
+## The upload key
+The key signs what you send to Google. Google keeps the key that signs what people install (Play App Signing).
+- It is **never** in this repository. Keep `obboy-upload.jks` and `signing.properties` together in two safe places.
+- Lost it? Play Console, App integrity, ask for an upload key reset. It takes time, but the app is not lost.
+
+Make it once, on your own computer (it asks for a password; write that down too):
+```
+keytool -genkeypair -v -keystore obboy-upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
+```
+`signing.properties`, beside the key:
+```
+keystore=obboy-upload.jks
+alias=upload
+password=...
+```
+
+## Building
+1. Raise `versionCode` in `android/app/build.gradle.kts`. Every upload needs a higher one.
+2. `./check.sh`
+3. `cd android && OBBOY_SIGNING=/safe/place/signing.properties ./gradlew bundleRelease`
+4. `python3 scripts/check_apk.py android/app/build/outputs/bundle/release/app-release.aab`
+5. Upload `app-release.aab`. Google takes the file that explains crash reports out of it by itself.

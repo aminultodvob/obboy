@@ -68,3 +68,10 @@ Newest last. Each has the choice and the reason.
 | 62 | Eight calm themes, first in the gallery: earth colours, no pure white or black, one accent, flat keys, no boxes behind the side keys | Owner's request: premium, minimal, easy on the eyes. Letters keep a contrast of about 12:1, small text at least 4.5:1, so they are soft but readable in the sun |
 | 63 | In calm themes the small corner signs and the arrows on the space bar are not drawn. Holding a key still offers them. A setting shows or hides the signs in any theme. Probhat keeps its second letters | The signs were most of the clutter. In Probhat they are half of the alphabet, not decoration |
 | 64 | Muslin by day and Kohl by night are the default themes, instead of Monsoon (row 1). Monsoon stays in the gallery | Owner's choice. A theme someone has picked is kept; only those who never picked one see the change |
+| 65 | The answer to "How do you type now?" sets three things: loose = Avro, Smart; a computer's Avro = Avro, Classic; Probhat = Probhat; new = Avro, Smart, with Bangla hints on the keys | One question instead of three settings. Only new people need the hints |
+| 66 | While the first steps are open, the app looks every 0.4 seconds, for at most two minutes, whether the keyboard is on, and then comes back by itself | People get lost in the phone's settings. Android sends no message when a keyboard is turned on |
+| 67 | "Delete all of this" keeps the settings | They hold no words. Losing the layout would feel like a fault |
+| 68 | Nothing is copied to a new phone either | The page promises that everything stays on this phone |
+| 69 | Bundles are not split by language | On an English phone Google would leave Bangla out, and the app's own language switch would fail |
+| 70 | The release key is read from a file named in `OBBOY_SIGNING`. Without it the release is unsigned | The key can never reach the repository, and everyone can still build |
+| 71 | The store name says "Bangla Keyboard" and names no other keyboard | Google's rules on names, and rule 8 |

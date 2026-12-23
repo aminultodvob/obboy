@@ -101,9 +101,27 @@ Not done: dragging the keyboard's edge to change its height (there is a slider),
 6. Turn TalkBack on and type a word.
 7. If a gesture feels wrong, tap the name Obboy seven times and tell us which numbers feel right.
 
+## Phase 5: first run, practice, privacy. Built, waiting for a person to try it
+Done: three first steps with a live tick (turn on, choose, "how do you type now?"), then the first sentence with the keys to press shown above it. The app comes back by itself when the keyboard is turned on.
+Seven Avro and seven Probhat lessons; a test types every one with the real core. A privacy page with one button that deletes learnt words, copied text, recent emoji and own themes.
+The app's language can be changed inside the app. Every text is in `values/strings.xml` and `values-bn/strings.xml`.
+Gone through on a small screen with large letters. Fixed: long notes that pushed step 2 off the screen, wordy answers, key hints that hid the field, a word broken in two, and "শব্দ" meaning both word and sound.
+
+**Not tested:** a real person's first 60 seconds. The virtual phones do the whole first run, but a script is not a person.
+
+### Try by hand
+1. Give the phone to someone who has never changed a keyboard. Say nothing, and time them until "দারুণ হয়েছে!".
+2. Open Practice and do one Probhat lesson.
+3. Change the app to the other language from its first page.
+
+## Phase 8, Android half: ready for closed testing on Google Play
+Done: a signed App Bundle, with the key outside this repository; the bundle is checked like the APK. Store text, pictures, privacy policy, answers for the forms, and the owner's list of steps, all in `docs/store/`.
+Tried with a throwaway key: the bundle builds and signs, and on an English phone Bangla is still inside.
+Not done: nothing is uploaded. The privacy policy needs a name, an address, a date and a web page. The label "অভ্র" needs the owner's decision about rights.
+**Phase 7, the strict review, has not been done.** Do it during the closed test, before production.
+
 ## Later
 - Voice: offering to download Bangla speech to the phone, and saying "comma" or "new line".
-- A practice page with the gestures (Phase 6).
 - English words in Bangla letters by how they sound (`scholarship` for স্কলারশিপ). They need a pronunciation list.
 - Stickers. They need their own drawings by an artist, and an app-side way to send pictures. No borrowed art.
 - Moving a photo inside its frame in the theme maker. More drawn scenes.

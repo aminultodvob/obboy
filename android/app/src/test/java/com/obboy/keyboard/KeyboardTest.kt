@@ -838,7 +838,7 @@ private fun loaded() {
     }
 }
 
-private object NoHost : Panel.Host {
+internal object NoHost : Panel.Host {
     override fun paste(c: Clip) = Unit
     override fun closeSheet() = Unit
     override fun backspace() = Unit

@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -7,6 +8,11 @@ plugins {
 
 val ndk = "28.2.13676358"
 val oldestAndroid = 26
+
+/** The upload key lives outside this repository. Without it a release is built unsigned. See docs/store/RELEASE.md. */
+val signing = System.getenv("OBBOY_SIGNING")?.let(::file)?.takeIf { it.exists() }?.let { f ->
+    Properties().apply { f.inputStream().use(::load) }.also { it["file"] = f.resolveSibling(it.getProperty("keystore")).path }
+}
 
 android {
     namespace = "com.obboy.keyboard"
@@ -18,11 +24,20 @@ android {
         minSdk = oldestAndroid
         targetSdk = 36
         versionCode = 1
-        versionName = "0.1"
+        versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    signingConfigs {
+        if (signing != null) create("upload") {
+            storeFile = file(signing.getProperty("file"))
+            storePassword = signing.getProperty("password")
+            keyAlias = signing.getProperty("alias")
+            keyPassword = signing.getProperty("password")
+        }
     }
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("upload")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -32,6 +47,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    // Play would leave out Bangla on a phone set to English, but the app can be switched to it.
+    bundle.language.enableSplit = false
     // The word files are read in place, straight from the package.
     androidResources.noCompress += "dict"
     testOptions.unitTests {

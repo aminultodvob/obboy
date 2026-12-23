@@ -46,4 +46,5 @@ Needs Rust with the targets `aarch64-linux-android armv7-linux-androideabi x86_6
 | Install on a phone | `cd android && ./gradlew installDebug` |
 | Android tests and screenshots, no phone (`android/app/build/shots`) | `cd android && ./gradlew testDebugUnitTest` |
 | Android tests on a phone or emulator | `./scripts/phone_test.sh` |
+| Build for Google Play, signed (see `docs/store/RELEASE.md`) | `cd android && OBBOY_SIGNING=/outside/signing.properties ./gradlew bundleRelease` |
 | Build iOS, iOS tests | not started, needs a Mac |
