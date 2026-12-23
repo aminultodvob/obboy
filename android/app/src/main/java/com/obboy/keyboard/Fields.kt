@@ -33,6 +33,11 @@ object Fields {
     fun isPrivate(info: EditorInfo): Boolean =
         isSecret(info) || info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
 
+    /** False where the app asks for no suggestions, or would show its own. */
+    fun wantsWords(info: EditorInfo): Boolean = !isPrivate(info) &&
+        info.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
+        info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS == 0
+
     fun wantsCapitals(info: EditorInfo): Boolean =
         info.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
             info.inputType and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES != 0

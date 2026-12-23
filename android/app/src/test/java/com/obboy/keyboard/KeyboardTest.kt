@@ -763,7 +763,7 @@ private object NoHost : Panel.Host {
     override fun searchEmoji() = Unit
 }
 
-private object Rig0 : KeyboardView.Listener {
+internal object Rig0 : KeyboardView.Listener {
     override fun key(code: Char) = Unit
     override fun text(s: String) = Unit
     override fun space() = Unit

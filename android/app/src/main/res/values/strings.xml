@@ -115,4 +115,16 @@
     <string name="colour_n">Colour %d</string>
     <string name="colour_any">Any other colour</string>
     <string name="colour_use">Use it</string>
+    <string name="words">Words</string>
+    <string name="suggest">Suggest words</string>
+    <string name="suggest_note">Above the keys, while you type</string>
+    <string name="smart">Smart spelling</string>
+    <string name="smart_note">The space bar takes the best word: amra gives আমরা. Turn off to keep exactly what the Avro rules give</string>
+    <string name="learn">Learn my words</string>
+    <string name="learn_note">Your words come first. They stay on this phone. Never from passwords or incognito</string>
+    <string name="forget">Forget what was learnt</string>
+    <string name="forget_ask">Forget every word learnt from you?</string>
+    <string name="forget_yes">Forget</string>
+    <string name="forgotten">Forgotten</string>
+    <string name="licences">Open source licences</string>
 </resources>

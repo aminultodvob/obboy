@@ -13,8 +13,11 @@
 //! u16 length + UTF-8   each candidate
 //! ```
 
-use obboy_core::{Digits, Event, Field, Layout, Output, Session};
+use obboy_core::dict::Dict;
+use obboy_core::user::User;
+use obboy_core::{Assist, Digits, Engine, Event, Field, Job, Layout, Output, Reply, Session};
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 pub mod jni;
 
@@ -22,11 +25,54 @@ pub const FLAG_FINISH: u8 = 1;
 pub const FLAG_REPLACE_SELECTION: u8 = 2;
 pub const FLAG_DELETE_KEY: u8 = 4;
 pub const FLAG_CAPITAL: u8 = 8;
+/// The candidates guess at the next word.
+pub const FLAG_NEXT: u8 = 16;
+/// There is work: call [`ob_work`] on the other thread.
+pub const FLAG_WORK: u8 = 32;
+
+/// What the two threads share. The main thread only ever waits for the two short lists,
+/// never for the engine.
+#[derive(Default)]
+pub struct Worker {
+    jobs: Mutex<Vec<Job>>,
+    reply: Mutex<Option<Reply>>,
+    engine: Mutex<Engine>,
+}
+
+fn open<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+impl Worker {
+    /// Does what is waiting. Only the last question still matters. True if there is a reply.
+    pub fn work(&self) -> bool {
+        let mut jobs = std::mem::take(&mut *open(&self.jobs));
+        let last = jobs.iter().rposition(|j| matches!(j, Job::Suggest(..)));
+        let ask = last.map(|i| jobs.remove(i));
+        let mut e = open(&self.engine);
+        let mut run = |job| {
+            catch_unwind(AssertUnwindSafe(|| e.work(job)))
+                .ok()
+                .flatten()
+        };
+        for j in jobs {
+            if !matches!(j, Job::Suggest(..)) {
+                run(j);
+            }
+        }
+        let Some(reply) = ask.and_then(run) else {
+            return false;
+        };
+        *open(&self.reply) = Some(reply);
+        true
+    }
+}
 
 pub struct ObSession {
     session: Session,
     generation: u32,
     last: Vec<u8>,
+    worker: Arc<Worker>,
 }
 
 impl ObSession {
@@ -35,22 +81,30 @@ impl ObSession {
             session: Session::new(),
             generation: 0,
             last: Vec::with_capacity(1024),
+            worker: Arc::default(),
         }
     }
 
     /// `None` if the event makes no sense. The session is then unchanged.
     pub fn event(&mut self, kind: u32, arg: u32, text: &[u8]) -> Option<&[u8]> {
-        let event = decode(kind, arg, text)?;
+        let event = match kind {
+            // What the worker found.
+            11 => Event::Suggested(open(&self.worker.reply).take()?),
+            _ => decode(kind, arg, text)?,
+        };
         let result = catch_unwind(AssertUnwindSafe(|| self.session.apply(event)));
-        let Ok(out) = result else {
+        let Ok(mut out) = result else {
             let layout = self.session.layout();
             self.session = Session::new();
             self.session.apply(Event::Layout(layout));
             return None;
         };
         self.generation = self.generation.wrapping_add(1);
+        let work = !out.jobs.is_empty();
+        open(&self.worker.jobs).append(&mut out.jobs);
         encode(
             &out,
+            work,
             self.generation,
             self.session.wants_capital(),
             &mut self.last,
@@ -101,7 +155,10 @@ fn decode(kind: u32, arg: u32, text: &[u8]) -> Option<Event> {
         4 => Event::Backspace {
             selection: arg == 1,
         },
-        5 => Event::CursorMoved { before: text() },
+        5 => Event::CursorMoved {
+            before: text(),
+            after: char::from_u32(arg).filter(|&c| c != '\0'),
+        },
         6 => Event::Field {
             field: match arg & 0xff {
                 0 => Field::Text,
@@ -122,11 +179,16 @@ fn decode(kind: u32, arg: u32, text: &[u8]) -> Option<Event> {
             _ => return None,
         }),
         9 => Event::Pick(arg),
+        10 => Event::Assist(Assist {
+            suggest: arg & 1 != 0,
+            smart: arg & 2 != 0,
+            learn: arg & 4 != 0,
+        }),
         _ => return None,
     })
 }
 
-fn encode(o: &Output, generation: u32, capital: bool, b: &mut Vec<u8>) -> Option<()> {
+fn encode(o: &Output, work: bool, generation: u32, capital: bool, b: &mut Vec<u8>) -> Option<()> {
     b.clear();
     b.extend(generation.to_le_bytes());
     let flag = |on: bool, f: u8| if on { f } else { 0 };
@@ -134,7 +196,9 @@ fn encode(o: &Output, generation: u32, capital: bool, b: &mut Vec<u8>) -> Option
         flag(o.finish, FLAG_FINISH)
             | flag(o.replace_selection, FLAG_REPLACE_SELECTION)
             | flag(o.delete_key, FLAG_DELETE_KEY)
-            | flag(capital, FLAG_CAPITAL),
+            | flag(capital, FLAG_CAPITAL)
+            | flag(o.next, FLAG_NEXT)
+            | flag(work, FLAG_WORK),
     );
     b.push(o.layout as u8);
     b.extend((o.candidates.len() as u16).to_le_bytes());
@@ -219,6 +283,68 @@ pub unsafe extern "C" fn ob_event(
 #[no_mangle]
 pub unsafe extern "C" fn ob_last(s: *const ObSession, out: *mut u8, cap: usize) -> usize {
     s.as_ref().map_or(0, |s| copy_out(&s.last, out, cap))
+}
+
+/// The half of `s` that works on another thread.
+///
+/// # Safety
+/// `s` from [`ob_new`]. The result lives until the process ends.
+#[no_mangle]
+pub unsafe extern "C" fn ob_worker(s: *const ObSession) -> *const Worker {
+    s.as_ref()
+        .map_or(std::ptr::null(), |s| Arc::into_raw(s.worker.clone()))
+}
+
+/// Answers the last question. True if event 11 now has something to tell.
+///
+/// # Safety
+/// `w` from [`ob_worker`]. Any thread.
+#[no_mangle]
+pub unsafe extern "C" fn ob_work(w: *const Worker) -> bool {
+    w.as_ref().is_some_and(Worker::work)
+}
+
+/// Gives the engine a word file: 0 Bangla, 1 English. False if it is damaged.
+///
+/// # Safety
+/// `data` stays readable, for `len` bytes, until the process ends.
+#[no_mangle]
+pub unsafe extern "C" fn ob_words(
+    w: *const Worker,
+    which: u32,
+    data: *const u8,
+    len: usize,
+) -> bool {
+    let Some(w) = w.as_ref() else { return false };
+    let dict = Dict::new(bytes(data, len));
+    let fine = dict.is_some();
+    let mut e = open(&w.engine);
+    if which == 0 {
+        e.bangla = dict;
+    } else {
+        e.english = dict;
+    }
+    fine
+}
+
+/// Replaces what was learnt with what an earlier [`Worker`] saved. Empty bytes forget everything.
+///
+/// # Safety
+/// `data` is readable for `len` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn ob_learnt(w: *const Worker, data: *const u8, len: usize) {
+    if let Some(w) = w.as_ref() {
+        let user = catch_unwind(|| User::load(bytes(data, len))).unwrap_or_default();
+        open(&w.engine).user = user;
+    }
+}
+
+/// What was learnt, if that changed since the last call.
+pub fn learnt(w: &Worker) -> Option<Vec<u8>> {
+    let mut e = open(&w.engine);
+    catch_unwind(AssertUnwindSafe(|| e.user.save()))
+        .ok()
+        .flatten()
 }
 
 /// What each key in `keys` shows in `layout`, or its hint if `layout` is 255.
@@ -365,6 +491,38 @@ mod tests {
             s.labels(None, b"k1"),
             [&[3][..], "ক".as_bytes(), &[0]].concat()
         );
+    }
+
+    #[test]
+    fn suggestions_go_round_by_the_other_thread() {
+        let words = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../android/app/src/main/assets/bn.dict"
+        );
+        let words: &'static [u8] = std::fs::read(words).unwrap().leak();
+        let mut s = ObSession::new();
+        unsafe {
+            let w = ob_worker(&s);
+            assert!(!ob_words(w, 0, words.as_ptr(), 100));
+            assert!(ob_words(w, 0, words.as_ptr(), words.len()));
+            assert!(!ob_work(w), "nothing to do yet");
+            assert!(s.event(11, 0, &[]).is_none(), "nothing to tell yet");
+            s.event(10, 7, &[]).unwrap();
+            for k in "amra".chars() {
+                assert_ne!(s.event(0, k as u32, &[]).unwrap()[4] & FLAG_WORK, 0);
+            }
+            assert!(ob_work(w));
+            let r = String::from_utf8_lossy(s.event(11, 0, &[]).unwrap()).into_owned();
+            assert!(r.contains("আমরা"));
+            assert!(learnt(&*w).is_none());
+            s.event(2, 0, &[]).unwrap();
+            ob_work(w);
+            let kept = learnt(&*w).unwrap();
+            ob_learnt(w, kept.as_ptr(), kept.len());
+            assert!(!open(&(*w).engine).user.is_empty());
+            ob_learnt(w, std::ptr::null(), 0);
+            assert!(open(&(*w).engine).user.is_empty());
+        }
     }
 
     #[test]

@@ -47,3 +47,11 @@ Newest last. Each has the choice and the reason.
 | 41 | "Boxes around the letters" is one switch for every theme | Owner asked to keep the opposite of each look, so each person has it their way |
 | 42 | App pages wear the theme's colours without its picture | Names and settings on top of a moon or a boat were hard to read |
 | 43 | Every theme is free. No store, no account, no download | Owner's decision, and there is no internet permission |
+| 44 | Word counts come from Mozilla Common Voice (CC0) instead of the Leipzig corpora | Leipzig's site did not answer even after it was allowed. Owner approved the change. The licence is freer too |
+| 45 | Suggestions walk the word tree and pay for each difference in spelling, instead of parsing first and then guessing | Only real words can come out, and one table of habits covers every spelling. No word is named in it |
+| 46 | The exact Avro result shows while typing. The best word is lit up above and goes in with space | Changing the text under the finger at every key would flicker |
+| 47 | If space comes before the suggestion is ready, the exact word goes in and is put right a moment later, unless something else was typed | Nothing may wait between touch and letter |
+| 48 | Capitals mean the person knows the Avro rules, so then a real word they spelt exactly is kept | Avro users' habits must keep working |
+| 49 | Sentences in the old written language (করিয়া, তাহার) are left out of the counts | They come from old books and pushed modern words down |
+| 50 | Rude words are not offered unless typed in full | Nobody wants them by surprise. Typing them is never blocked |
+| 51 | A new word is learnt after it was used twice, or picked once | A slip should not become a suggestion |

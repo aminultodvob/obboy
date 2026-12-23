@@ -196,11 +196,51 @@
         </RadioGroup>
 
         <TextView
+            style="@style/Head"
+            android:text="@string/words" />
+
+        <Switch
+            android:id="@+id/suggest"
+            style="@style/Option" />
+
+        <Switch
+            android:id="@+id/smart"
+            style="@style/Option" />
+
+        <Switch
+            android:id="@+id/learn"
+            style="@style/Option" />
+
+        <TextView
+            android:id="@+id/forget"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:gravity="center_vertical"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
+            android:tag="link"
+            android:text="@string/forget"
+            android:textSize="16sp" />
+
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp"
             android:text="@string/privacy"
             android:textColor="@color/soft"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/licences"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:gravity="center_vertical"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
+            android:tag="link"
+            android:text="@string/licences"
             android:textSize="15sp" />
     </LinearLayout>
 </ScrollView>

@@ -224,6 +224,17 @@ class TypingTest {
         return p ?: error("$s is not on screen")
     }
 
+    @Test fun suggestions() {
+        type("amra")
+        SystemClock.sleep(500)
+        shot("suggestions")
+        type(" taka obboy")
+        SystemClock.sleep(500)
+        type(" ")
+        shows("আমরা টাকা অব্যয় ".replace("য\u09bc", "\u09df"))
+        shot("next-word")
+    }
+
     @Test fun movingTheCursorWhileComposing() {
         type("bangla")
         shows("বাংলা")

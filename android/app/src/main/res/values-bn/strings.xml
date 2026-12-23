@@ -115,4 +115,16 @@
     <string name="colour_n">রঙ %d</string>
     <string name="colour_any">অন্য যেকোনো রঙ</string>
     <string name="colour_use">এটাই নিন</string>
+    <string name="words">শব্দ</string>
+    <string name="suggest">শব্দের পরামর্শ</string>
+    <string name="suggest_note">লেখার সময় কিবোর্ডের উপরে</string>
+    <string name="smart">স্মার্ট বানান</string>
+    <string name="smart_note">স্পেস চাপলে সবচেয়ে মানানসই শব্দ বসে: amra লিখলে আমরা। বন্ধ করলে অভ্রর নিয়মে হুবহু যা হয় তা-ই থাকে</string>
+    <string name="learn">আমার শব্দ শেখো</string>
+    <string name="learn_note">আপনার শব্দ আগে আসে। এগুলো এই ফোনেই থাকে। পাসওয়ার্ড বা ইনকগনিটো থেকে কখনো শেখে না</string>
+    <string name="forget">শেখা শব্দ ভুলে যাও</string>
+    <string name="forget_ask">আপনার কাছ থেকে শেখা সব শব্দ ভুলে যাবে?</string>
+    <string name="forget_yes">ভুলে যাও</string>
+    <string name="forgotten">ভুলে গেছে</string>
+    <string name="licences">ওপেন সোর্স লাইসেন্স</string>
 </resources>

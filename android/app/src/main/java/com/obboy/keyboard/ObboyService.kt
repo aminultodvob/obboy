@@ -17,6 +17,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
     private var view: KeyboardView? = null
     private var info = EditorInfo()
     private var switcher = false
+    private val words by lazy { Words(this, core, ::apply) }
     private val clips by lazy { ClipStore(this) }
     private val clipboard by lazy { getSystemService(ClipboardManager::class.java) }
     private val copied = ClipboardManager.OnPrimaryClipChangedListener(::lookAtClipboard)
@@ -31,6 +32,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
 
     override fun onDestroy() {
         clipboard.removePrimaryClipChangedListener(copied)
+        words.close()
         super.onDestroy()
     }
 
@@ -98,6 +100,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
         currentInputConnection?.finishComposingText()
         editor.begin(attribute.initialSelStart, attribute.initialSelEnd)
         core.digits(prefs.digits)
+        core.assist(prefs.suggest && Fields.wantsWords(attribute), prefs.smart, prefs.learn)
         // Leave any forced layout first, so the user's own choice is what gets set.
         core.field(Core.TEXT, false, "")
         core.layout(prefs.layout)
@@ -113,6 +116,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
             panel?.palette?.let(::colourSystemBar)
             view?.let(::settings)
             clips.load()
+            words.load()
             // Copied while the keyboard was not running.
             lookAtClipboard()
             showClips()
@@ -135,18 +139,20 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         if (!editor.selectionChanged(oldSelStart, oldSelEnd, newSelStart, newSelEnd)) return
         val before = if (Fields.isSecret(info) || newSelStart != newSelEnd) "" else editor.textBefore()
-        apply(core.cursorMoved(before))
+        apply(core.cursorMoved(before, if (before.isEmpty()) 0 else editor.after()))
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
         view?.cancelAll()
+        words.save()
         super.onFinishInputView(finishingInput)
     }
 
     private fun apply(r: Core.Result?) {
         r ?: return
         editor.apply(r)
-        if (search == null) view?.update(r.layout, r.capital && Fields.wantsCapitals(info), r.candidates)
+        if (r.work) words.ask()
+        if (search == null) view?.update(r.layout, r.capital && Fields.wantsCapitals(info), r.candidates, r.next)
     }
 
     // ---- From the keys ----
@@ -196,7 +202,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
         // The text of password fields is never read, so there is no telling where to stop.
         if (Fields.isSecret(info)) return false
         if (!editor.step(forward) { core.step(it, back = !forward) }) return false
-        apply(core.cursorMoved(editor.textBefore()))
+        apply(core.cursorMoved(editor.textBefore(), editor.after()))
         return true
     }
 
@@ -211,7 +217,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
     private fun switchTo(layout: Int) {
         prefs.layout = layout
         apply(core.layout(layout))
-        search?.let { view?.update(it.core.layout(layout)!!.layout, false, emptyList()) }
+        search?.let { view?.update(it.core.layout(layout)!!.layout, false, emptyList(), false) }
     }
 
     // ---- Clipboard ----

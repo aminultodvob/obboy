@@ -32,6 +32,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    // The word files are read in place, straight from the package.
+    androidResources.noCompress += "dict"
     testOptions.unitTests {
         isIncludeAndroidResources = true
         all {

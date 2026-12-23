@@ -36,23 +36,42 @@ Also worth a try: tap the smile, hold 👋 for skin tones, tap search and type `
 Tap the palette above the keys and try each theme. Tap + there to make your own, once with a photo of yours. Turn "Boxes around the letters" off and on.
 Copy something in WhatsApp, open the keyboard and tap the text offered above the keys.
 
-## Next: Phase 3, suggestions
-Waiting for approval of these word lists. Nothing has been downloaded.
+## Phase 3: words and suggestions. Done for Android, waiting for a day of real use
+- 194,571 Bangla and 124,730 English words with how common they are and what follows what.
+- Loose spelling (`amra`, `taka`, `porikkha`), endings on known words, the word before, the next word before anything is typed.
+- Smart (default) and Classic, a switch in the app. The exact Avro result and the typed letters are offered too.
+- English: spelling, apostrophes and capitals are put right only when it is clear.
+- Backspace right after a correction brings back what was typed.
+- Learns this person's words on the phone. They can be forgotten in the app. Never in password, incognito, number, email or address fields, or where an app asks for no suggestions.
+- An "Open source licences" page.
 
-| Use | Source | Licence | Still to check |
-|---|---|---|---|
-| Which Bangla words are common, and which follow which | Leipzig Corpora Collection, Bengali | CC BY for downloaded corpora, CC BY-NC for the rest of the site | The licence shown on the Bengali download itself |
-| Which Bangla words exist | riti, about 159,000 words | MPL-2.0, in its own folder | Where riti got the list from |
-| English words | SCOWL | Permissive, MIT-like | The notice in the release we take |
-| English frequency | Leipzig, English | As above | As above |
-| Measuring only, never shipped: how people spell Bangla in English letters | Dakshina, Google | CC BY-SA 4.0 according to a paper | Its own licence file |
+| Measured on the build machine | Target | Result |
+|---|---|---|
+| `golden_casual.tsv`, right word first / in the first three | 85% / 95% | 94.5% / 98.2% |
+| 300 other words, never tuned on | 75% / 90% | 79.7% / 92.0% |
+| Time for suggestions, 95th percentile | 30 ms on a phone | 0.35 ms here. **Not measured on a phone** |
 
-Left out: FrequencyWords (share-alike, and the rights to the subtitles behind it are unclear).
+The 300 words are spellings that at least two people gave in Google's Dakshina list, for words seen at least 10 times
+in everyday sentences. Costs were chosen on a different part of that list. The first run on the 300 gave 79.3% / 87.7%;
+the rules added after it came from the other part.
+
+Not done: joining the parts of a word when the cursor is inside it, two-word context, Bangla autocorrect in Probhat (it only offers).
+
+### Try by hand
+1. Type `amra apni taka obboy`. Expect আমরা আপনি টাকা অব্যয়.
+2. Type `amra`, space, then Backspace once: আম্রা comes back, and stays if you press space.
+3. In English type `teh`, `dont`, `i`. Expect the, don't, I.
+4. Type a name three times with capitals (`jhonTu`), then `jhontu`: your spelling comes first.
+5. Turn "Smart spelling" off and try 1 again: exact Avro.
+
+### Make the word files again
+Put the sources named in `docs/LICENSES.md` in one folder, then `python3 data/build_dict.py FOLDER bn` and `en`.
+Measure: `cd core && cargo run --release --example measure -- ../android/app/src/main/assets/bn.dict ../testdata/golden_casual.tsv show`.
 
 ## Later
+- English words in Bangla letters by how they sound (`scholarship` for স্কলারশিপ). They need a pronunciation list.
 - Stickers. They need their own drawings by an artist, and an app-side way to send pictures. No borrowed art.
 - Moving a photo inside its frame in the theme maker. More drawn scenes.
 - Phase 4: a gesture for moving the cursor, backspace slide to select, one-handed mode, height, TalkBack, sound and haptic settings.
 - Pictures in the clipboard. A sideways scroll through emoji search results. More Bangla search words (ঈদ finds no moon yet).
-- An "Open source licences" page before release.
 - Memory and speed on a real low-cost phone.

@@ -122,3 +122,86 @@ pub unsafe extern "system" fn Java_com_obboy_keyboard_Core_nativeStep(
 ) -> jint {
     crate::ob_step(buf as *const u8, len.max(0) as usize, back != 0) as jint
 }
+
+/// # Safety
+/// Called by the JVM. Main thread.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_obboy_keyboard_Core_nativeWorker(
+    _: *mut JNIEnv,
+    _: jclass,
+    s: jlong,
+) -> jlong {
+    ob_worker(s as *const ObSession) as jlong
+}
+
+/// # Safety
+/// Called by the JVM. Any thread.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_obboy_keyboard_Core_nativeWork(
+    _: *mut JNIEnv,
+    _: jclass,
+    w: jlong,
+) -> jint {
+    ob_work(w as *const Worker) as jint
+}
+
+/// # Safety
+/// Called by the JVM. The app keeps the file mapped for as long as it runs.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_obboy_keyboard_Core_nativeWords(
+    _: *mut JNIEnv,
+    _: jclass,
+    w: jlong,
+    which: jint,
+    data: jlong,
+    len: jint,
+) -> jint {
+    ob_words(
+        w as *const Worker,
+        which as u32,
+        data as *const u8,
+        len.max(0) as usize,
+    ) as jint
+}
+
+/// # Safety
+/// Called by the JVM. `data` is a byte array.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_obboy_keyboard_Core_nativeLearnt(
+    env: *mut JNIEnv,
+    _: jclass,
+    w: jlong,
+    data: jbyteArray,
+) {
+    let e = &**env;
+    if let (Some(length), Some(get)) = (e.GetArrayLength, e.GetByteArrayRegion) {
+        let mut b = vec![0u8; length(env, data) as usize];
+        get(env, data, 0, b.len() as jint, b.as_mut_ptr().cast());
+        ob_learnt(w as *const Worker, b.as_ptr(), b.len());
+    }
+}
+
+/// # Safety
+/// Called by the JVM. Null if nothing changed.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_obboy_keyboard_Core_nativeSave(
+    env: *mut JNIEnv,
+    _: jclass,
+    w: jlong,
+) -> jbyteArray {
+    let none = std::ptr::null_mut();
+    let e = &**env;
+    let (Some(new), Some(set), Some(w)) = (
+        e.NewByteArray,
+        e.SetByteArrayRegion,
+        (w as *const Worker).as_ref(),
+    ) else {
+        return none;
+    };
+    let Some(b) = learnt(w) else { return none };
+    let out = new(env, b.len() as jint);
+    if !out.is_null() {
+        set(env, out, 0, b.len() as jint, b.as_ptr().cast());
+    }
+    out
+}

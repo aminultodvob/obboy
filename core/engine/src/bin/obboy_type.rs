@@ -1,6 +1,6 @@
 //! Try the core in a terminal: type keys, press Enter, see every step.
 //! `cargo run --bin obboy-type`. Add `probhat` or `english` for those layouts.
-use obboy_core::{Event, Layout, Session};
+use obboy_core::{dict::Dict, Assist, Engine, Event, Layout, Session};
 use std::io::{self, BufRead, Write};
 
 fn main() -> io::Result<()> {
@@ -14,6 +14,23 @@ fn main() -> io::Result<()> {
     );
     let mut s = Session::new();
     s.apply(Event::Layout(layout));
+    let words = |name: &str| {
+        let folder = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../android/app/src/main/assets/"
+        );
+        Dict::new(std::fs::read(format!("{folder}{name}.dict")).ok()?.leak())
+    };
+    let mut engine = Engine {
+        bangla: words("bn"),
+        english: words("en"),
+        ..Engine::default()
+    };
+    s.apply(Event::Assist(Assist {
+        suggest: true,
+        smart: true,
+        learn: true,
+    }));
     let mut done = String::new();
     for line in io::stdin().lock().lines() {
         let line = line?;
@@ -25,11 +42,16 @@ fn main() -> io::Result<()> {
                 c => Event::Key(c),
             }));
         for e in events {
-            let r = s.apply(e);
+            let mut r = s.apply(e);
             for _ in 0..r.delete {
                 done.pop();
             }
             done.push_str(&r.commit);
+            for job in std::mem::take(&mut r.jobs) {
+                if let Some(reply) = engine.work(job) {
+                    r.candidates = s.apply(Event::Suggested(reply)).candidates;
+                }
+            }
             println!("  {done}[{}]  {}", r.composing, r.candidates.join(" | "));
         }
         io::stdout().flush()?;

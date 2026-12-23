@@ -1,5 +1,7 @@
 use unicode_segmentation::UnicodeSegmentation;
 
+use crate::engine::{is_letter, Ask, Job, Reply};
+use crate::suggest::Script;
 use crate::{avro::Avro, probhat};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,6 +51,8 @@ pub enum Event {
     /// The user or the app moved the cursor. `before` is the text left of it.
     CursorMoved {
         before: String,
+        /// The character right of it, if there is one.
+        after: Option<char>,
     },
     Field {
         field: Field,
@@ -60,6 +64,18 @@ pub enum Event {
     Digits(Digits),
     /// A tap on the suggestion strip.
     Pick(u32),
+    Assist(Assist),
+    /// What came of a [`Job::Suggest`].
+    Suggested(Reply),
+}
+
+/// How much help the user wants. Without the engine it is all off.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Assist {
+    pub suggest: bool,
+    /// Space takes the best word rather than the exact one.
+    pub smart: bool,
+    pub learn: bool,
 }
 
 /// What the phone must do, in this order: finish, replace selection, delete,
@@ -77,8 +93,12 @@ pub struct Output {
     pub commit: String,
     pub composing: String,
     pub candidates: Vec<String>,
+    /// The candidates are guesses at the next word. Nothing was typed yet.
+    pub next: bool,
     /// The layout to show now. A field can force one.
     pub layout: Layout,
+    /// Work for the engine, on another thread. It holds typed text, so it is never logged.
+    pub jobs: Vec<Job>,
 }
 
 /// Longest word kept as composing text. Nobody types this; a stuck key might.
@@ -105,8 +125,34 @@ struct State {
     composing: String,
     /// Finished text just left of the cursor, as far as we know it.
     before: String,
+    /// The character right of the cursor.
+    after: Option<char>,
     /// The last event was a space the user typed.
     typed_space: bool,
+    assist: Assist,
+    /// Counts what was asked of the engine, so that a late answer is recognised.
+    serial: u32,
+    /// What the strip shows. The first is what Space takes, if `answered` is `serial`.
+    offers: Vec<String>,
+    answered: u32,
+    next: bool,
+    /// Typed letters the user insisted on by undoing a correction.
+    held: String,
+    undo: Option<Undo>,
+    late: Option<Undo>,
+    /// The last space came with a picked word, so a full stop takes its place.
+    own_space: bool,
+}
+
+/// A word that was put in for another.
+#[derive(Clone, Debug, PartialEq)]
+struct Undo {
+    /// The letters as typed.
+    keys: String,
+    /// What stands in the text now, with the space after it.
+    put: String,
+    word: String,
+    before: Option<String>,
 }
 
 impl PartialEq for Session {
@@ -140,13 +186,29 @@ impl Session {
                 keys: String::new(),
                 composing: String::new(),
                 before: String::new(),
+                after: None,
                 typed_space: false,
+                assist: Assist::default(),
+                serial: 0,
+                offers: Vec::new(),
+                answered: 0,
+                next: false,
+                held: String::new(),
+                undo: None,
+                late: None,
+                own_space: false,
             },
         }
     }
 
     pub fn composing(&self) -> &str {
         &self.st.composing
+    }
+
+    /// Finished text left of the cursor, as far as it is known. For tests.
+    #[doc(hidden)]
+    pub fn before(&self) -> &str {
+        &self.st.before
     }
 
     /// The layout in force: a field may override the user's choice.
@@ -168,9 +230,12 @@ impl Session {
         }
     }
 
-    /// The strict result, then the keys as typed.
+    /// What the strip shows: the engine's words, or the strict result and the keys as typed.
     pub fn candidates(&self) -> Vec<String> {
         let st = &self.st;
+        if self.helps() {
+            return st.offers.clone();
+        }
         if st.keys.is_empty() {
             return Vec::new();
         }
@@ -179,6 +244,11 @@ impl Session {
             c.push(st.keys.clone());
         }
         c
+    }
+
+    /// Never in password, incognito, number, email and address fields.
+    fn helps(&self) -> bool {
+        self.st.assist.suggest && self.st.field == Field::Text && !self.st.private
     }
 
     /// The small Bangla hint on a phonetic key: what it would produce next.
@@ -208,27 +278,49 @@ impl Session {
             commit: String::new(),
             composing: String::new(),
             candidates: Vec::new(),
+            next: false,
             layout: Layout::Phonetic,
+            jobs: Vec::new(),
         };
+        if let Event::Suggested(r) = event {
+            self.suggested(r, &mut out);
+            return self.finish(out);
+        }
+        let undo = self.st.undo.take();
+        let own_space = std::mem::take(&mut self.st.own_space);
+        self.st.late = None;
         let space_before = std::mem::take(&mut self.st.typed_space);
+        let mut quiet = false;
         match event {
-            Event::Key(c) => self.key(c, &mut out),
+            Event::Key(c) => {
+                if own_space {
+                    self.close_up(c, &mut out);
+                }
+                self.key(c, &mut out);
+            }
             Event::Text(t) => {
-                self.flush(&mut out);
+                if let (true, Some(c)) = (own_space, t.chars().next()) {
+                    self.close_up(c, &mut out);
+                }
+                self.settle(&mut out);
                 self.write(&t, &mut out);
             }
             Event::Space => self.space(space_before, &mut out),
             Event::Enter { newline } => {
-                self.flush(&mut out);
+                self.settle(&mut out);
                 if newline {
                     self.write("\n", &mut out);
                 }
             }
-            Event::Backspace { selection } => self.backspace(selection, &mut out),
-            Event::CursorMoved { before } => {
+            Event::Backspace { selection } => match undo {
+                Some(u) if !selection => self.take_back(u, &mut out),
+                _ => self.backspace(selection, &mut out),
+            },
+            Event::CursorMoved { before, after } => {
                 out.finish = !self.st.composing.is_empty();
                 self.clear();
                 self.remember(before);
+                self.st.after = after;
             }
             Event::Field {
                 field,
@@ -240,9 +332,13 @@ impl Session {
                 self.st.field = field;
                 self.st.private = private || field == Field::Password;
                 self.remember(before);
+                self.st.after = None;
+                self.st.held.clear();
+                self.st.offers.clear();
+                quiet = true;
             }
             Event::Layout(l) => {
-                self.flush(&mut out);
+                self.settle(&mut out);
                 if self.st.field == Field::Text && l != Layout::Number {
                     self.st.chosen = l;
                 }
@@ -251,18 +347,276 @@ impl Session {
                 self.flush(&mut out);
                 self.st.digits = d;
             }
-            Event::Pick(i) => {
-                if let Some(word) = self.candidates().get(i as usize) {
-                    self.clear();
-                    self.write(&format!("{word} "), &mut out);
-                }
+            Event::Pick(i) => self.pick(i as usize, &mut out),
+            Event::Assist(a) => {
+                self.st.assist = a;
+                quiet = true;
+            }
+            Event::Suggested(_) => {}
+        }
+        // Only a space can still be reached over. After Enter the text may be gone already.
+        self.st.late = self.st.late.take().filter(|u| u.put.ends_with(' '));
+        if self.helps() {
+            if quiet {
+                self.st.serial += 1;
+            } else if self.st.late.is_none() {
+                self.ask(&mut out);
             }
         }
+        self.finish(out)
+    }
+
+    fn finish(&self, mut out: Output) -> Output {
         out.composing.clone_from(&self.st.composing);
         out.candidates = self.candidates();
+        out.next = self.helps() && self.st.next;
         out.layout = self.layout();
         out
     }
+
+    // ---- Suggestions ----
+
+    /// The finished word that ends at the cursor, if the cursor is not inside it.
+    fn fragment(&self) -> &str {
+        let b = &self.st.before;
+        if !self.st.keys.is_empty() || self.st.after.is_some_and(is_letter) {
+            return "";
+        }
+        let bangla = b.chars().next_back().is_some_and(|c| !c.is_ascii());
+        let word = last_word(b, |c| is_letter(c) && c.is_ascii() != bangla);
+        // Part of an address, a file name or a number is not a word.
+        let glued = b[..b.len() - word.len()].chars().next_back();
+        match glued {
+            Some(c)
+                if c.is_alphanumeric() || matches!(c, '@' | '.' | '_' | '#' | '\\' | '&' | '=') =>
+            {
+                ""
+            }
+            _ if word.ends_with('\'') => "",
+            _ => word.trim_start_matches('\''),
+        }
+    }
+
+    /// The word before the one being typed, if they are in one sentence.
+    fn previous(&self, fragment: usize) -> Option<String> {
+        let b = &self.st.before;
+        let b = b[..b.len() - fragment].trim_end_matches(' ');
+        let w = last_word(b, is_letter);
+        (!w.is_empty()).then(|| w.to_lowercase())
+    }
+
+    fn script(&self, word: &str) -> Script {
+        match word.chars().next() {
+            Some(c) if !c.is_ascii() => Script::Bangla,
+            Some(_) => Script::English,
+            None if self.layout() == Layout::English => Script::English,
+            None => Script::Bangla,
+        }
+    }
+
+    fn ask(&mut self, out: &mut Output) {
+        self.st.serial += 1;
+        let serial = self.st.serial;
+        let smart = self.st.assist.smart;
+        let ask = if self.st.keys.is_empty() {
+            let word = self.fragment().to_owned();
+            let before = self.previous(word.len());
+            if word.is_empty() && (before.is_none() || !self.st.before.ends_with(' ')) {
+                return self.offer(Vec::new(), false);
+            }
+            Ask {
+                script: self.script(&word),
+                // An old word is offered help, but never changed behind the user's back.
+                smart: smart && self.layout() == Layout::English && self.st.held != word,
+                exact: word.clone(),
+                keys: word,
+                before,
+                head: String::new(),
+                tail: String::new(),
+            }
+        } else {
+            let keys = &self.st.keys;
+            let of_word = |c: char| c.is_ascii_alphabetic() || matches!(c, '`' | '^');
+            let start = keys.find(of_word);
+            let end = keys.rfind(of_word).map(|i| i + 1);
+            let (Some(start), Some(end)) = (start, end) else {
+                return self.offer(self.plain(), false);
+            };
+            let core = &keys[start..end];
+            if !core.chars().all(|c| of_word(c) || matches!(c, ',' | ':')) {
+                return self.offer(self.plain(), false);
+            }
+            Ask {
+                script: Script::Latin,
+                smart: smart && self.st.held != *keys,
+                exact: self.avro.convert(core),
+                before: self.previous(0),
+                head: self.convert(&keys[..start]),
+                tail: self.convert(&keys[end..]),
+                keys: core.to_owned(),
+            }
+        };
+        out.jobs.push(Job::Suggest(serial, ask));
+    }
+
+    fn plain(&self) -> Vec<String> {
+        vec![self.st.composing.clone(), self.st.keys.clone()]
+    }
+
+    fn offer(&mut self, offers: Vec<String>, next: bool) {
+        self.st.offers = offers;
+        self.st.next = next;
+        self.st.answered = self.st.serial;
+    }
+
+    fn suggested(&mut self, r: Reply, out: &mut Output) {
+        if r.serial != self.st.serial || !self.helps() {
+            return;
+        }
+        self.offer(r.offers, r.next);
+        // The user was quicker than the engine. Nothing was typed since, so it is not too late.
+        if let Some(mut late) = self.st.late.take() {
+            let word = self.st.offers.first().cloned();
+            if let (Some(word), true) = (word, self.st.before.ends_with(&late.put)) {
+                if word.clone() + " " != late.put {
+                    self.erase(late.put.len(), out);
+                    self.learnt(Job::Unlearn(late.before.clone(), late.word), out);
+                    self.learn(late.before.clone(), &word, false, out);
+                    late.put = word.clone() + " ";
+                    late.word = word;
+                    let put = late.put.clone();
+                    self.write(&put, out);
+                    self.st.undo = Some(late);
+                }
+            }
+            self.ask(out);
+        }
+    }
+
+    /// The word is done: put in the best one, and learn it.
+    fn settle(&mut self, out: &mut Output) {
+        if !self.helps() {
+            return self.flush(out);
+        }
+        self.st.held.clear();
+        let ready = self.st.answered == self.st.serial && !self.st.next;
+        let best = self.st.offers.first().filter(|_| ready).cloned();
+        if self.st.keys.is_empty() {
+            let word = self.fragment().to_owned();
+            if word.is_empty() {
+                return;
+            }
+            let before = self.previous(word.len());
+            match best {
+                Some(b) if b != word && self.layout() == Layout::English => {
+                    self.erase(word.len(), out);
+                    self.write(&b, out);
+                    self.learn(before.clone(), &b, false, out);
+                    self.st.undo = Some(Undo {
+                        keys: word,
+                        put: b.clone(),
+                        word: b,
+                        before,
+                    });
+                }
+                _ => {
+                    self.learn(before.clone(), &word, false, out);
+                    if !ready && self.layout() == Layout::English {
+                        self.st.late = Some(Undo {
+                            keys: word.clone(),
+                            put: word.clone(),
+                            word,
+                            before,
+                        });
+                    }
+                }
+            }
+            return;
+        }
+        let before = self.previous(0);
+        let keys = std::mem::take(&mut self.st.keys);
+        let exact = std::mem::take(&mut self.st.composing);
+        let put = best.unwrap_or_else(|| exact.clone());
+        self.write(&put, out);
+        self.learn(before.clone(), &put, false, out);
+        let undo = Undo {
+            keys,
+            put: put.clone(),
+            word: put.clone(),
+            before,
+        };
+        if !ready {
+            self.st.late = Some(undo);
+        } else if put != exact {
+            self.st.undo = Some(undo);
+        }
+    }
+
+    fn pick(&mut self, i: usize, out: &mut Output) {
+        let Some(word) = self.candidates().get(i).cloned() else {
+            return;
+        };
+        if self.helps() {
+            let old = self.fragment().len();
+            let before = self.previous(old);
+            self.clear();
+            self.erase(old, out);
+            self.learn(before, &word, true, out);
+        }
+        self.clear();
+        self.write(&word, out);
+        if self.st.after != Some(' ') {
+            self.write(" ", out);
+            self.st.own_space = self.helps();
+        }
+    }
+
+    /// Backspace right after a correction brings back what was typed.
+    fn take_back(&mut self, u: Undo, out: &mut Output) {
+        if !self.st.before.ends_with(&u.put) {
+            return self.backspace(false, out);
+        }
+        self.erase(u.put.len(), out);
+        self.learnt(Job::Unlearn(u.before, u.word), out);
+        self.st.held.clone_from(&u.keys);
+        if self.layout() == Layout::Phonetic {
+            self.st.keys = u.keys;
+            self.compose();
+        } else {
+            self.write(&u.keys, out);
+        }
+    }
+
+    /// After a picked word, a full stop goes before the space, not after it.
+    fn close_up(&mut self, c: char, out: &mut Output) {
+        let mark = matches!(c, '.' | ',' | '?' | '!' | ';' | ':' | '।' | ')');
+        if mark && self.st.before.ends_with(' ') {
+            self.erase(1, out);
+        }
+    }
+
+    fn learn(&mut self, before: Option<String>, word: &str, sure: bool, out: &mut Output) {
+        let word = word.trim_matches(|c| !is_letter(c) || c == '\'');
+        if !word.is_empty() && word.chars().all(is_letter) {
+            self.learnt(Job::Learn(before, word.to_owned(), sure), out);
+        }
+    }
+
+    fn learnt(&self, job: Job, out: &mut Output) {
+        if self.st.assist.learn && self.helps() {
+            out.jobs.push(job);
+        }
+    }
+
+    /// Deletes `n` bytes of finished text.
+    fn erase(&mut self, n: usize, out: &mut Output) {
+        // Only what was there before this event has to be deleted by the phone.
+        let at = self.st.before.len() - n;
+        out.delete += self.st.before[at..].encode_utf16().count() as u32;
+        self.st.before.truncate(at);
+    }
+
+    // ---- Keys ----
 
     fn key(&mut self, c: char, out: &mut Output) {
         if c == ' ' {
@@ -287,13 +641,16 @@ impl Session {
                         return self.write(&format!(".{c}"), out);
                     }
                 }
+                if !is_letter(c) {
+                    self.settle(out);
+                }
                 self.write(c.encode_utf8(&mut [0; 4]), out);
             }
         }
     }
 
     fn space(&mut self, space_before: bool, out: &mut Output) {
-        self.flush(out);
+        self.settle(out);
         if space_before && self.layout() == Layout::English && self.st.field == Field::Text {
             let mut b = self.st.before.chars().rev();
             if b.next() == Some(' ') && b.next().is_some_and(char::is_alphanumeric) {
@@ -304,6 +661,9 @@ impl Session {
         }
         self.write(" ", out);
         self.st.typed_space = true;
+        for u in [&mut self.st.undo, &mut self.st.late].into_iter().flatten() {
+            u.put.push(' ');
+        }
     }
 
     fn backspace(&mut self, selection: bool, out: &mut Output) {
@@ -334,11 +694,15 @@ impl Session {
     }
 
     fn compose(&mut self) {
-        let s = self.avro.convert(&self.st.keys);
-        self.st.composing = match self.st.digits {
+        self.st.composing = self.convert(&self.st.keys);
+    }
+
+    fn convert(&self, keys: &str) -> String {
+        let s = self.avro.convert(keys);
+        match self.st.digits {
             Digits::English => s.chars().map(probhat::english_digit).collect(),
             _ => s,
-        };
+        }
     }
 
     fn clear(&mut self) {
@@ -379,6 +743,14 @@ impl Session {
             _ => c,
         }
     }
+}
+
+fn last_word(s: &str, part: impl Fn(char) -> bool) -> &str {
+    &s[s.char_indices()
+        .rev()
+        .take_while(|&(_, c)| part(c))
+        .last()
+        .map_or(s.len(), |(i, _)| i)..]
 }
 
 fn is_bangla(c: char) -> bool {

@@ -60,6 +60,21 @@ class Prefs(context: Context) {
         get() = store.getBoolean("hints", false)
         set(v) = store.edit().putBoolean("hints", v).apply()
 
+    /** Offer words above the keys. */
+    var suggest: Boolean
+        get() = store.getBoolean("suggest", true)
+        set(v) = store.edit().putBoolean("suggest", v).apply()
+
+    /** The space bar takes the best word, not the exact spelling. */
+    var smart: Boolean
+        get() = store.getBoolean("smart", true)
+        set(v) = store.edit().putBoolean("smart", v).apply()
+
+    /** Remember the words this person uses. */
+    var learn: Boolean
+        get() = store.getBoolean("learn", true)
+        set(v) = store.edit().putBoolean("learn", v).apply()
+
     /** Keep what is copied for a day. */
     var clips: Boolean
         get() = store.getBoolean("clips", true)

@@ -1,5 +1,6 @@
 package com.obboy.keyboard
 
+import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
@@ -15,6 +16,7 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 import java.text.NumberFormat
 
 /** Turning the keyboard on, and the few settings that exist so far. */
@@ -44,6 +46,11 @@ class MainActivity : PageActivity() {
         switch(R.id.language_key, R.string.language_key, R.string.language_key_note, prefs.languageKey) { prefs.languageKey = it }
         switch(R.id.hints, R.string.hints, R.string.hints_note, prefs.hints) { prefs.hints = it }
         switch(R.id.clips, R.string.clips_keep, R.string.clips_keep_note, prefs.clips) { prefs.clips = it }
+        switch(R.id.suggest, R.string.suggest, R.string.suggest_note, prefs.suggest) { prefs.suggest = it }
+        switch(R.id.smart, R.string.smart, R.string.smart_note, prefs.smart) { prefs.smart = it }
+        switch(R.id.learn, R.string.learn, R.string.learn_note, prefs.learn) { prefs.learn = it }
+        findViewById<View>(R.id.forget).setOnClickListener { askToForget() }
+        findViewById<View>(R.id.licences).setOnClickListener { showLicences() }
         showHeight(prefs)
         stickPreview(root as ScrollView)
         val digits = listOf(R.id.digits_auto, R.id.digits_bangla, R.id.digits_english)
@@ -70,6 +77,22 @@ class MainActivity : PageActivity() {
             preview.refresh()
             dress()
         }
+    }
+
+    private fun askToForget() {
+        AlertDialog.Builder(this)
+            .setMessage(R.string.forget_ask)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.forget_yes) { _, _ ->
+                Words.forget(this)
+                Toast.makeText(this, R.string.forgotten, Toast.LENGTH_SHORT).show()
+            }
+            .show()
+    }
+
+    private fun showLicences() {
+        val text = assets.open("licences.txt").bufferedReader().use { it.readText() }
+        AlertDialog.Builder(this).setTitle(R.string.licences).setMessage(text).setPositiveButton(android.R.string.ok, null).show()
     }
 
     private fun showHeight(prefs: Prefs) {

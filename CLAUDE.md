@@ -39,6 +39,7 @@ Needs Rust with the targets `aarch64-linux-android armv7-linux-androideabi x86_6
 | Build core | `cd core && cargo build --release` |
 | Test core | `cd core && cargo test` |
 | Bench core | `cd core && cargo run --release --example bench` |
+| Measure suggestions | `cd core && cargo run --release --example measure -- ../android/app/src/main/assets/bn.dict ../testdata/golden_casual.tsv show` |
 | Try typing in a terminal | `cd core && cargo run --bin obboy-type` (add `probhat` or `english`) |
 | Build Android (builds the core too) | `cd android && ./gradlew assembleDebug` |
 | Install on a phone | `cd android && ./gradlew installDebug` |

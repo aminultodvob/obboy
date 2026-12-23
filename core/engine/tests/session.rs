@@ -23,7 +23,10 @@ impl Screen {
         if r.delete_key && !self.done.is_empty() {
             // The phone looks at the real text and asks again.
             let before = self.done.clone();
-            self.s.apply(Event::CursorMoved { before });
+            self.s.apply(Event::CursorMoved {
+                before,
+                after: None,
+            });
             r = self.s.apply(e);
         }
         if r.finish {
@@ -114,7 +117,8 @@ fn backspace_with_nothing_known_asks_the_phone_to_delete() {
 fn moving_the_cursor_finishes_the_word_where_it_is() {
     let mut t = Screen::new(Layout::Phonetic);
     t.keys("ami").ev(Event::CursorMoved {
-        before: "আ".into()
+        after: None,
+        before: "আ".into(),
     });
     assert_eq!((t.done.as_str(), t.comp.as_str()), ("আমি", ""));
     t.keys("k");
@@ -270,6 +274,7 @@ fn double_space_only_when_the_user_typed_both() {
     let mut t = Screen::new(Layout::English);
     t.done = "Hi ".into();
     t.ev(Event::CursorMoved {
+        after: None,
         before: "Hi ".into(),
     })
     .keys(" ");

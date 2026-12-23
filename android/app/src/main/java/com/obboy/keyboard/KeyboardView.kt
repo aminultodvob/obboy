@@ -105,6 +105,12 @@ class KeyboardView(
     private var shift = Shift.OFF
     private var action = Action.NEW_LINE
     private var candidates: List<String> = emptyList()
+
+    /** The candidates are guesses at the next word: they share the strip with the tools. */
+    private var guessing = false
+
+    /** Where each candidate ends, and where the first begins. */
+    private var edges = FloatArray(1)
     private var switcher = false
     /** There is no room for it when the phone is on its side. */
     var numberRow = false
@@ -174,13 +180,16 @@ class KeyboardView(
         page = Page.LETTERS
         shift = if (capital) Shift.AUTO else Shift.OFF
         candidates = emptyList()
+        guessing = false
         rebuild()
     }
 
-    fun update(layout: Int, capital: Boolean, candidates: List<String>) {
+    fun update(layout: Int, capital: Boolean, candidates: List<String>, next: Boolean = false) {
         val auto = if (capital) Shift.AUTO else Shift.OFF
         val newShift = if (shift == Shift.OFF || shift == Shift.AUTO) auto else shift
         this.candidates = candidates
+        guessing = next && candidates.isNotEmpty()
+        layOut()
         if (layout != this.layout || newShift != shift) {
             if (layout != this.layout) {
                 page = Page.LETTERS
@@ -197,6 +206,7 @@ class KeyboardView(
 
     fun showSwitcher(visible: Boolean) {
         switcher = visible
+        layOut()
         invalidate()
     }
 
@@ -283,6 +293,7 @@ class KeyboardView(
     }
 
     private fun place() {
+        layOut()
         if (width == 0 || area == 0f) return
         skin.size(width, height, strip, strip + area)
         val left = side + dp(4f)
@@ -569,24 +580,41 @@ class KeyboardView(
             }
             return
         }
-        if (candidates.isEmpty()) {
+        if (candidates.isEmpty() || guessing) {
             if (abs(x - gearX()) < strip / 2) return listener.menu(Menu.SETTINGS)
             if (abs(x - brushX()) < strip / 2) return listener.openThemes()
             if (x < side + strip) return listener.openClips()
-            if (fresh != null && chip.contains(x, y)) {
+            if (!guessing && fresh != null && chip.contains(x, y)) {
                 performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 return listener.pasteFresh()
             }
         }
         if (switcher && x > width - side - strip) return listener.nextKeyboard()
-        val i = ((x - side) / stripCell()).toInt()
+        val i = edges.indexOfFirst { x < it } - 1
         if (i in candidates.indices) {
             performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             listener.pick(i)
         }
     }
 
-    private fun stripCell() = (width - 2 * side - if (switcher) strip else 0f) / max(candidates.size, 1)
+    /** Longer words get more room, so that nothing is squeezed while there is space to spare. */
+    private fun layOut() {
+        val left = side + if (guessing) strip else 0f
+        val right = if (guessing) brushX() - strip / 2 else width - side - if (switcher) strip else 0f
+        val wide = candidates.mapIndexed { i, s ->
+            face(s, i == 0 && !guessing).run {
+                textSize = dp(WORD)
+                max(measureText(s), dp(18f)) + dp(18f)
+            }
+        }
+        val room = right - left
+        val sum = wide.sum()
+        edges = FloatArray(candidates.size + 1)
+        edges[0] = left
+        wide.forEachIndexed { i, w ->
+            edges[i + 1] = edges[i] + if (sum > room) w * room / sum else w + (room - sum) / wide.size
+        }
+    }
 
     // ---- Drawing ----
 
@@ -623,23 +651,22 @@ class KeyboardView(
     private fun drawStrip(c: Canvas) {
         val y = strip / 2 + dp(2f)
         search?.let { return drawSearch(c, y, it) }
-        if (candidates.isNotEmpty()) {
-            val cell = stripCell()
-            candidates.forEachIndexed { i, s ->
-                val x = side + cell * (i + .5f)
-                word(c, s, x, y, dp(19f), if (i == 0) above.accent else above.quiet, i == 0, cell - dp(16f))
-                if (i > 0) {
-                    fill.shader = null
-                    fill.color = above.hint
-                    fill.alpha = 70
-                    c.drawRect(side + cell * i - density / 2, y - dp(9f), side + cell * i + density / 2, y + dp(9f), fill)
-                }
+        candidates.forEachIndexed { i, s ->
+            val first = i == 0 && !guessing
+            val x = (edges[i] + edges[i + 1]) / 2
+            word(c, s, x, y, dp(WORD), if (first) above.accent else above.quiet, first, edges[i + 1] - edges[i] - dp(10f))
+            if (i > 0) {
+                fill.shader = null
+                fill.color = above.hint
+                fill.alpha = 70
+                c.drawRect(edges[i] - density / 2, y - dp(9f), edges[i] + density / 2, y + dp(9f), fill)
             }
-        } else {
+        }
+        if (candidates.isEmpty() || guessing) {
             icons.draw(c, side + strip / 2, y, above.quiet, build = Icons.clipboard)
             icons.draw(c, brushX(), y, above.quiet, build = Icons.palette)
             icons.draw(c, gearX(), y, above.quiet, build = Icons.sliders)
-            fresh?.let { drawChip(c, y, it) }
+            if (!guessing) fresh?.let { drawChip(c, y, it) }
         }
         if (switcher) {
             val x = width - side - strip / 2
@@ -915,6 +942,8 @@ class KeyboardView(
         /** How far up a finger moves, in dp, to mean the second letter. */
         const val FLICK = 16f
         private const val NUMBER_ROW = .8f
+        /** The size of a word on the strip, in dp. */
+        private const val WORD = 18f
         private const val HOLD = 340L
         private const val REPEAT_AFTER = 380L
         private const val REPEAT_SLOW = 70L

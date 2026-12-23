@@ -11,9 +11,12 @@ Everything we use that we did not write. Add a line here **before** adding the t
 | Kotlin standard library | 2.2.21 | Apache-2.0 | https://github.com/JetBrains/kotlin | |
 | Noto Sans Bengali | from google/fonts | SIL OFL 1.1 | https://github.com/notofonts/bengali | **Modified**: fixed at normal width, weights 500 to 700. Licence text ships beside the font. No reserved font name is declared. |
 | Figtree (English letters on keys) | from google/fonts | SIL OFL 1.1 | https://github.com/erikdkennedy/figtree | **Modified**: Latin letters and symbols only, weights 400 to 600. Licence text ships beside the font. |
+| Bangla and English word counts and word pairs | Common Voice `server/data`, commit 01974e7: `sentence-collector.txt`, `wiki.bn.txt`, `wiki.en.txt`, `wiki.en.rerun-2021-11.txt` | CC0 1.0 | https://github.com/common-voice/common-voice | We ship only words and how often they occur, no sentences |
+| Bangla word list (about 159,000 words) | riti `data/dictionary.json`, December 2026 | MPL-2.0 | https://github.com/OpenBangla/riti | **Unmodified source**, packed into `bn.dict` by `data/build_dict.py`. The licence asks us to say where the source is: the link here, and later in the app's licences page. riti does not say where it got the list |
+| English word list | SCOWL 2020.12.07, sizes up to 60 | Own permissive licence, notice must be shown | http://wordlist.aspell.net | Its notice is in the app's licences page |
 
 The app icon uses the outline of the letter অ from Noto Sans Bengali. The other icons are our own drawings.
-MIT and Apache ask for their notices to be shown. An "Open source licences" page is still to do before release.
+MIT and Apache ask for their notices to be shown. They are in `android/app/src/main/assets/licences.txt`, shown by "Open source licences" in the app.
 
 ## Used only to build or test, never shipped
 | What | Licence |
@@ -36,3 +39,4 @@ MIT and Apache ask for their notices to be shown. An "Open source licences" page
 
 The emoji pictures are the phone's own. We ship none.
 Phase 3 needs word lists, and each needs approval before it is downloaded.
+| Dakshina 1.0 Bangla romanisation lexicon (measuring only, downloaded when needed, not in this repository) | CC BY-SA 4.0, Google |

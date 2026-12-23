@@ -22,6 +22,12 @@ class Core {
         val replaceSelection = flags and 2 != 0
         val deleteKey = flags and 4 != 0
         val capital = flags and 8 != 0
+
+        /** The candidates guess at the next word. */
+        val next = flags and 16 != 0
+
+        /** The other thread has something to do, see [Words]. */
+        val work = flags and 32 != 0
     }
 
     fun key(c: Char) = event(0, c.code)
@@ -29,12 +35,21 @@ class Core {
     fun space() = event(2)
     fun enter(newline: Boolean) = event(3, if (newline) 1 else 0)
     fun backspace(selection: Boolean) = event(4, if (selection) 1 else 0)
-    fun cursorMoved(before: CharSequence) = event(5, 0, before)
+    /** [after] is the character right of the cursor, 0 if there is none. */
+    fun cursorMoved(before: CharSequence, after: Int = 0) = event(5, after, before)
     fun field(kind: Int, private: Boolean, before: CharSequence) =
         event(6, kind or if (private) 0x100 else 0, before)
     fun layout(l: Int) = event(7, l)
     fun digits(d: Int) = event(8, d)
     fun pick(i: Int) = event(9, i)
+    fun assist(suggest: Boolean, smart: Boolean, learn: Boolean) =
+        event(10, (if (suggest) 1 else 0) or (if (smart) 2 else 0) or if (learn) 4 else 0)
+
+    /** What the other thread found, null if it is out of date. */
+    fun suggested() = event(11)
+
+    /** For [Words], which may use it on its own thread. */
+    val worker: Long by lazy { nativeWorker(session) }
 
     /** How far the cursor goes to pass one letter at the end of [text], or at its start. */
     fun step(text: CharSequence, back: Boolean): Int = nativeStep(address, put(text), if (back) 1 else 0)
@@ -116,6 +131,24 @@ class Core {
         fun emoji(group: Int, query: String): String =
             nativeEmoji(group, query.toByteArray())?.let { String(it) }.orEmpty()
 
+        /** Everything below may run on any thread. */
+        fun work(worker: Long) = nativeWork(worker) != 0
+
+        /** [file] must never be released: the core keeps reading it. */
+        fun words(worker: Long, which: Int, file: ByteBuffer) =
+            nativeWords(worker, which, nativeAddress(file), file.capacity()) != 0
+
+        /** What was learnt before; nothing to forget it all. */
+        fun learnt(worker: Long, saved: ByteArray) = nativeLearnt(worker, saved)
+
+        /** What was learnt, or null if that has not changed. */
+        fun save(worker: Long): ByteArray? = nativeSave(worker)
+
+        @JvmStatic private external fun nativeWorker(s: Long): Long
+        @JvmStatic private external fun nativeWork(w: Long): Int
+        @JvmStatic private external fun nativeWords(w: Long, which: Int, data: Long, len: Int): Int
+        @JvmStatic private external fun nativeLearnt(w: Long, saved: ByteArray)
+        @JvmStatic private external fun nativeSave(w: Long): ByteArray?
         @JvmStatic private external fun nativeEmoji(group: Int, query: ByteArray): ByteArray?
         @JvmStatic private external fun nativeNew(): Long
         @JvmStatic private external fun nativeAddress(buffer: ByteBuffer): Long

@@ -100,6 +100,9 @@ class Editor(private val connection: () -> InputConnection?) {
 
     fun textBefore(): CharSequence = connection()?.getTextBeforeCursor(CONTEXT, 0) ?: ""
 
+    /** The character right of the cursor, 0 if there is none. */
+    fun after(): Int = connection()?.getTextAfterCursor(2, 0)?.takeIf { it.isNotEmpty() }?.let { Character.codePointAt(it, 0) } ?: 0
+
     fun sendKey(code: Int) {
         val ic = connection() ?: return
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))

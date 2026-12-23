@@ -5,8 +5,14 @@
 
 pub mod avro;
 pub mod cursor;
+pub mod dict;
 pub mod emoji;
+pub mod engine;
 pub mod probhat;
 mod session;
+pub mod spell;
+pub mod suggest;
+pub mod user;
 
-pub use session::{Digits, Event, Field, Layout, Output, Session};
+pub use engine::{Ask, Engine, Job, Reply};
+pub use session::{Assist, Digits, Event, Field, Layout, Output, Session};
