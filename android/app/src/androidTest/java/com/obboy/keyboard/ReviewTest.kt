@@ -1,0 +1,198 @@
+package com.obboy.keyboard
+
+import android.content.Intent
+import android.os.Build
+import android.os.Debug
+import android.os.SystemClock
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.View
+import android.view.inspector.WindowInspector
+import android.widget.EditText
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.Random
+
+/** Tries to break the installed keyboard, and measures it. Numbers from a virtual phone are not a real phone's. */
+@RunWith(AndroidJUnit4::class)
+@SdkSuppress(minSdkVersion = Build.VERSION_CODES.Q)
+class ReviewTest {
+    private val test = InstrumentationRegistry.getInstrumentation()
+    private val device = UiDevice.getInstance(test)
+    private val app = test.targetContext
+
+    @Before fun open() {
+        val id = "${app.packageName}/.ObboyService"
+        device.executeShellCommand("ime enable $id")
+        device.executeShellCommand("ime set $id")
+        Prefs(app).run { layout = Core.PHONETIC; hand = 0; welcome = Prefs.DONE; smart = true; hints = false }
+        start()
+    }
+
+    private fun start() {
+        app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        device.wait(Until.findObject(By.res(app.packageName, "try_here")), 20_000)!!.click()
+        until("the keyboard did not open") { panel()?.isShown == true && panel()!!.height > 0 }
+        SystemClock.sleep(800)
+    }
+
+    private fun say(s: String) = test.sendStatus(0, android.os.Bundle().apply { putString("stream", "\nREVIEW $s\n") })
+    private fun <T> main(f: () -> T): T {
+        var r: Result<T>? = null
+        test.runOnMainSync { r = runCatching(f) }
+        return r!!.getOrThrow()
+    }
+    private fun until(why: String, ok: () -> Boolean) {
+        val end = SystemClock.uptimeMillis() + 20_000
+        while (SystemClock.uptimeMillis() < end) { if (main(ok)) return; SystemClock.sleep(50) }
+        error(why)
+    }
+
+    private inline fun <reified T : View> seek(v: View): T? = find(v) { it is T } as T?
+    private fun find(v: View, ok: (View) -> Boolean): View? = when {
+        v is Preview -> null
+        ok(v) -> v
+        v is android.view.ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { find(v.getChildAt(it), ok) }
+        else -> null
+    }
+    private fun panel() = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { seek<Panel>(it) }
+    private fun field() = WindowInspector.getGlobalWindowViews().firstNotNullOf { it.findViewById<EditText>(R.id.try_here) }
+
+    private fun send(v: View, action: Int, down: Long, vararg at: Pair<Float, Float>) {
+        val p = Array(at.size) { i -> MotionEvent.PointerProperties().apply { id = i; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+        val c = Array(at.size) { i -> MotionEvent.PointerCoords().apply { x = at[i].first; y = at[i].second; pressure = 1f; size = 1f } }
+        val e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, at.size, p, c, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+        v.dispatchTouchEvent(e)
+        e.recycle()
+    }
+
+    /** Taps, slides and two fingers at once, anywhere on the keyboard, on every layout and page it wanders into. */
+    @Test fun tenThousandTouches() {
+        val r = Random(7)
+        var away = 0
+        for (round in 0 until 200) {
+            if (round % 50 == 25) device.setOrientationLeft() else if (round % 50 == 40) device.setOrientationNatural()
+            if (round % 40 == 39) device.executeShellCommand("cmd uimode night ${if (round % 80 == 39) "yes" else "no"}")
+            val there = runCatching { main { panel()?.isShown == true } }.getOrDefault(false)
+            if (!there) { away++; start() }
+            main {
+                val v = panel() ?: return@main
+                repeat(50) {
+                    fun spot() = r.nextFloat() * v.width to r.nextFloat() * v.height
+                    val now = SystemClock.uptimeMillis()
+                    val (a, b) = spot() to spot()
+                    send(v, MotionEvent.ACTION_DOWN, now, a)
+                    when (r.nextInt(4)) {
+                        0 -> send(v, MotionEvent.ACTION_MOVE, now, b)
+                        1 -> {
+                            send(v, MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), now, a, b)
+                            send(v, MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), now, a, b)
+                        }
+                    }
+                    send(v, if (r.nextInt(50) == 0) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP, now, a)
+                }
+            }
+        }
+        device.setOrientationNatural()
+        device.executeShellCommand("cmd uimode night no")
+        SystemClock.sleep(1000)
+        Prefs(app).layout = Core.PHONETIC
+        start()
+        main { field().setText("") }
+        SystemClock.sleep(500)
+        for (c in "amar ") tap(c)
+        until("typing is broken after the touches: ${main { field().text.toString() }}") { field().text.toString().trim() == "আমার" }
+        say("10,000 random touches, 8 turns of the phone, 5 changes of light and dark: still typing. Left the keyboard $away times")
+    }
+
+    private fun spot(ok: (Key) -> Boolean) = main {
+        val v = panel()!!.keys
+        val xy = IntArray(2).also(v::getLocationOnScreen)
+        v.findKey(ok)!!.let { xy[0] + it.box.centerX() to xy[1] + it.box.centerY() }
+    }
+    private fun tap(c: Char): Long = tap(spot { if (c == ' ') it.kind == Kind.SPACE else it.kind == Kind.CHAR && it.code == c })
+    private fun tap(at: Pair<Float, Float>): Long {
+        val now = SystemClock.uptimeMillis()
+        for (a in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val e = MotionEvent.obtain(now, SystemClock.uptimeMillis(), a, at.first, at.second, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+            test.uiAutomation.injectInputEvent(e, true)
+            e.recycle()
+        }
+        return now
+    }
+
+    @Test fun timesAndMemory() {
+        val at = ArrayList<Long>()
+        main {
+            field().setText("")
+            field().addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence, a: Int, b: Int, c: Int) = Unit
+                override fun onTextChanged(s: CharSequence, a: Int, b: Int, c: Int) = Unit
+                override fun afterTextChanged(s: Editable) { at += SystemClock.uptimeMillis() }
+            })
+        }
+        val waits = ArrayList<Long>()
+        repeat(12) {
+            for (c in "amra bangla likhi ") {
+                val n = main { at.size }
+                val began = tap(c)
+                until("no letter came") { at.size > n }
+                waits += main { at[n] } - began
+                SystemClock.sleep(60)
+            }
+        }
+        waits.sort()
+        say("touch to letter, ${waits.size} keys: half within ${waits[waits.size / 2]} ms, 95% within ${waits[waits.size * 95 / 100]} ms, worst ${waits.last()} ms")
+
+        val shows = List(8) {
+            device.pressBack()
+            until("did not close") { panel()?.isShown != true }
+            SystemClock.sleep(500)
+            val began = SystemClock.uptimeMillis()
+            main { app.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(field(), 0) }
+            until("did not open") { panel()?.isShown == true }
+            SystemClock.uptimeMillis() - began
+        }.sorted()
+        say("keyboard shown again: half within ${shows[4]} ms, worst ${shows.last()} ms (looked at every 50 ms)")
+
+        main { panel()!!.run { show(emoji) } }
+        SystemClock.sleep(3000)
+        val m = Debug.MemoryInfo().also(Debug::getMemoryInfo)
+        say("memory with the app's page, the keyboard and emoji open: ${m.totalPss / 1024} MB in all, own ${m.totalPrivateDirty / 1024} MB")
+    }
+
+    /** First of two runs. Between them the app is updated and the phone restarted. */
+    @Test fun teach() {
+        Prefs(app).layout = Core.ENGLISH
+        start()
+        repeat(3) { for (c in "obboyish ") { tap(c); SystemClock.sleep(80) } }
+        device.pressBack()
+        SystemClock.sleep(1500)
+        assertTrue("nothing was kept", java.io.File(app.filesDir, "words").length() > 20)
+    }
+
+    @Test fun remember() {
+        Prefs(app).layout = Core.ENGLISH
+        start()
+        main { field().setText("") }
+        SystemClock.sleep(500)
+        for (c in "obboyi") { tap(c); SystemClock.sleep(120) }
+        SystemClock.sleep(1000)
+        assertEquals("obboyish", main {
+            val offered = KeyboardView::class.java.getDeclaredField("candidates").apply { isAccessible = true }.get(panel()!!.keys) as List<*>
+            offered.firstOrNull { it == "obboyish" }
+        })
+        say("a learnt word was still there after an update and a restart")
+    }
+}
