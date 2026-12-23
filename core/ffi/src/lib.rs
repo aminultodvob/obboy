@@ -8,9 +8,9 @@
 //! ```text
 //! u32 generation | u8 flags | u8 layout | u16 count of candidates
 //! u32 UTF-16 units to delete
-//! u16 length + UTF-8   commit
-//! u16 length + UTF-8   composing
-//! u16 length + UTF-8   each candidate
+//! u32 length + UTF-8   commit
+//! u32 length + UTF-8   composing
+//! u32 length + UTF-8   each candidate
 //! ```
 
 use obboy_core::dict::Dict;
@@ -227,7 +227,7 @@ fn encode(o: &Output, work: bool, generation: u32, capital: bool, b: &mut Vec<u8
     b.extend((o.candidates.len() as u16).to_le_bytes());
     b.extend(o.delete.to_le_bytes());
     for s in [&o.commit, &o.composing].into_iter().chain(&o.candidates) {
-        b.extend(u16::try_from(s.len()).ok()?.to_le_bytes());
+        b.extend(u32::try_from(s.len()).ok()?.to_le_bytes());
         b.extend(s.as_bytes());
     }
     Some(())
@@ -472,11 +472,11 @@ mod tests {
         assert_eq!(
             r[12..],
             [
-                &[0, 0, 3, 0][..],
+                &[0, 0, 0, 0, 3, 0, 0, 0][..],
                 "ক".as_bytes(),
-                &[3, 0],
+                &[3, 0, 0, 0],
                 "ক".as_bytes(),
-                &[1, 0],
+                &[1, 0, 0, 0],
                 b"k"
             ]
             .concat()
@@ -491,8 +491,20 @@ mod tests {
             let need = ob_event(s, 0, 'k' as u32, std::ptr::null(), 0, b.as_mut_ptr(), 4);
             assert!(need > 4 && b == [0; 64]);
             assert_eq!(ob_last(s, b.as_mut_ptr(), 64), need);
-            assert_eq!(&b[16..19], "ক".as_bytes());
+            assert_eq!(&b[20..23], "ক".as_bytes());
             ob_free(s);
+        }
+    }
+
+    #[test]
+    fn long_speech_comes_back_whole() {
+        let mut s = ObSession::new();
+        let said = "কথা ".repeat(20_000);
+        let said = said.trim_end();
+        for done in [0, 1] {
+            let r = s.event(12, done, said.as_bytes()).expect("lost");
+            let found = r.windows(said.len()).any(|w| w == said.as_bytes());
+            assert!(found, "done: {done}");
         }
     }
 

@@ -5,8 +5,9 @@ import java.nio.ByteOrder
 
 /** The Rust core. Every typing rule lives there; this only passes messages. Main thread only. */
 class Core {
-    private val buffer = ByteBuffer.allocateDirect(SIZE).order(ByteOrder.LITTLE_ENDIAN)
-    private val address = nativeAddress(buffer)
+    /** Grows for long speech, and then stays that long: the core may still give it all back. */
+    private var buffer = direct(SIZE)
+    private var address = nativeAddress(buffer)
     private val session = nativeNew()
 
     /** What the phone must do, in this order: finish, replace selection, delete, commit, compose. */
@@ -31,7 +32,7 @@ class Core {
     }
 
     fun key(c: Char) = event(0, c.code)
-    fun text(s: String) = event(1, 0, s)
+    fun text(s: String) = event(1, 0, s, whole = true)
     fun space() = event(2)
     fun enter(newline: Boolean) = event(3, if (newline) 1 else 0)
     fun backspace(selection: Boolean) = event(4, if (selection) 1 else 0)
@@ -49,7 +50,7 @@ class Core {
     fun suggested() = event(11)
 
     /** What the phone heard so far; [done] when that is final. */
-    fun heard(text: String, done: Boolean) = event(12, if (done) 1 else 0, text)
+    fun heard(text: String, done: Boolean) = event(12, if (done) 1 else 0, text, whole = true)
 
     /** Takes back the last backspace. */
     fun restore() = event(13)
@@ -86,13 +87,14 @@ class Core {
         }
     }
 
-    private fun event(kind: Int, arg: Int = 0, text: CharSequence = ""): Result? {
-        val size = nativeEvent(session, kind, arg, address, put(text), SIZE)
-        if (size !in 1..SIZE) return null
+    private fun event(kind: Int, arg: Int = 0, text: CharSequence = "", whole: Boolean = false): Result? {
+        val given = put(text, whole)
+        val size = nativeEvent(session, kind, arg, address, given, buffer.capacity())
+        if (size !in 1..buffer.capacity()) return null
         var at = 12
         fun next(): String {
-            val len = buffer.getShort(at).toInt() and 0xffff
-            return string(at + 2, len).also { at += 2 + len }
+            val len = buffer.getInt(at)
+            return string(at + 4, len).also { at += 4 + len }
         }
         val count = buffer.getShort(6).toInt()
         val delete = buffer.getInt(8)
@@ -101,11 +103,16 @@ class Core {
         return Result(flags, layout, delete, next(), next(), List(count) { next() })
     }
 
-    private fun put(s: CharSequence): Int {
+    /** Not [whole] keeps the end: for text before the cursor, that is the part that matters. */
+    private fun put(s: CharSequence, whole: Boolean = false): Int {
         val b = s.toString().toByteArray()
-        val n = minOf(b.size, SIZE / 4)
+        val n = if (whole) b.size else minOf(b.size, SIZE / 4)
+        // What comes back can hold it more than once, as text and as candidates.
+        if (n > buffer.capacity() / 4) {
+            buffer = direct(n * 4)
+            address = nativeAddress(buffer)
+        }
         buffer.clear()
-        // Keep the end: for text before the cursor, that is the part that matters.
         buffer.put(b, b.size - n, n)
         return n
     }
@@ -119,6 +126,8 @@ class Core {
     }
 
     companion object {
+        private fun direct(size: Int) = ByteBuffer.allocateDirect(size).order(ByteOrder.LITTLE_ENDIAN)
+
         const val PHONETIC = 0
         const val PROBHAT = 1
         const val ENGLISH = 2

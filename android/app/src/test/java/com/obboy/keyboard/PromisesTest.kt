@@ -104,4 +104,19 @@ class PromisesTest {
         copy("from a page")
         assertEquals(listOf("from a page"), kept)
     }
+
+    @Test fun longSpeechIsWrittenWhole() {
+        // Far more than anyone says without a pause.
+        val said = "শুরু " + "অনেক কথা ".repeat(3000) + "শেষ"
+        val c = Core()
+        c.field(Core.TEXT, false, "")
+        assertEquals(said, c.heard(said, false)!!.composing)
+        assertEquals("$said ", c.heard(said, true)!!.commit)
+
+        // Ended by typing instead: nothing said is written twice or lost.
+        c.field(Core.TEXT, false, "")
+        c.heard(said, false)
+        val r = c.space()!!
+        assertEquals(said + " ", (if (r.finish) said else "") + r.commit)
+    }
 }
