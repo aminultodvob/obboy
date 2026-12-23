@@ -23,8 +23,7 @@ class Preview(context: Context, attrs: AttributeSet?) : FrameLayout(context, att
         }
     }
 
-    fun refresh() {
-        val p = Themes.current(context)
+    fun refresh(p: Palette = Themes.current(context)) {
         if (p !== worn) {
             worn = p
             removeAllViews()

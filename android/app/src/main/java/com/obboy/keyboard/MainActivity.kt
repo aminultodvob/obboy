@@ -1,25 +1,15 @@
 package com.obboy.keyboard
 
-import android.app.Activity
 import android.content.Intent
-import android.content.res.ColorStateList
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
-import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.SpannableString
 import android.text.style.RelativeSizeSpan
 import android.view.View
-import android.view.ViewGroup
-import android.view.WindowInsets
-import android.view.WindowInsetsController
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
-import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -28,7 +18,7 @@ import android.widget.TextView
 import java.text.NumberFormat
 
 /** Turning the keyboard on, and the few settings that exist so far. */
-class MainActivity : Activity() {
+class MainActivity : PageActivity() {
     private val input by lazy { getSystemService(InputMethodManager::class.java) }
 
     override fun onCreate(state: Bundle?) {
@@ -36,27 +26,7 @@ class MainActivity : Activity() {
         setContentView(R.layout.main)
         val root = findViewById<View>(R.id.root)
         val pad = root.paddingLeft
-        root.setOnApplyWindowInsetsListener { v, insets ->
-            if (Build.VERSION.SDK_INT >= 30) {
-                val types = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime()
-                val i = insets.getInsets(types)
-                v.setPadding(pad + i.left, pad + i.top, pad + i.right, pad + i.bottom)
-            } else {
-                @Suppress("DEPRECATION")
-                v.setPadding(pad, pad + insets.systemWindowInsetTop, pad, pad + insets.systemWindowInsetBottom)
-            }
-            // Taken care of here, so the preview below does not make room for the system's bars again.
-            if (Build.VERSION.SDK_INT >= 30) WindowInsets.CONSUMED
-            else @Suppress("DEPRECATION") insets.consumeSystemWindowInsets()
-        }
-        if (Build.VERSION.SDK_INT in 30..34) {
-            @Suppress("DEPRECATION") // From 35 on this is always so.
-            window.setDecorFitsSystemWindows(false)
-        }
-        if (Build.VERSION.SDK_INT < 35) {
-            @Suppress("DEPRECATION")
-            window.statusBarColor = Color.TRANSPARENT
-        }
+        spread { l, t, r, b -> root.setPadding(pad + l, pad + t, pad + r, pad + b) }
 
         findViewById<Button>(R.id.enable).setOnClickListener {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
@@ -64,7 +34,12 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.choose).setOnClickListener { input.showInputMethodPicker() }
 
         val prefs = Prefs(this)
-        showThemes()
+        findViewById<View>(R.id.themes_all).setOnClickListener { startActivity(Intent(this, ThemesActivity::class.java)) }
+        findViewById<Switch>(R.id.theme_auto).setOnCheckedChangeListener { _, on ->
+            if (on != Prefs(this).autoTheme) Themes.follow(this, on)
+            dress()
+        }
+        switch(R.id.key_shapes, R.string.key_shapes, R.string.key_shapes_note, prefs.keyShapes) { prefs.keyShapes = it }
         switch(R.id.number_row, R.string.number_row, R.string.number_row_note, prefs.numberRow) { prefs.numberRow = it }
         switch(R.id.language_key, R.string.language_key, R.string.language_key_note, prefs.languageKey) { prefs.languageKey = it }
         switch(R.id.hints, R.string.hints, R.string.hints_note, prefs.hints) { prefs.hints = it }
@@ -79,7 +54,6 @@ class MainActivity : Activity() {
                 preview.refresh()
             }
         }
-        showSteps()
     }
 
     private val preview by lazy { findViewById<Preview>(R.id.preview) }
@@ -94,6 +68,7 @@ class MainActivity : Activity() {
         setOnCheckedChangeListener { _, now ->
             set(now)
             preview.refresh()
+            dress()
         }
     }
 
@@ -128,85 +103,52 @@ class MainActivity : Activity() {
         }
     }
 
+    /** One to make, and then every theme in a row. */
     private fun showThemes() {
+        val own = Recipes.own(this)
+        if (shown === own) return
+        shown = own
         val row = findViewById<LinearLayout>(R.id.themes)
-        val density = resources.displayMetrics.density
-        cards = Themes.ALL.map { theme ->
+        row.removeAllViews()
+        cards = Themes.all(this).map { theme ->
             ThemeCard(this).apply {
                 this.theme = theme
                 setOnClickListener {
                     Themes.choose(context, theme)
-                    wear()
+                    dress()
                 }
             }
         }
-        cards.forEach { row.addView(it, LinearLayout.LayoutParams((132 * density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)) }
-        findViewById<Switch>(R.id.theme_auto).setOnCheckedChangeListener { _, on ->
-            if (on != Prefs(this).autoTheme) Themes.follow(this, on)
-            wear()
-        }
-        wear()
-        // The one in use may be further along.
-        val strip = row.parent as HorizontalScrollView
+        val views = listOf(newCard { startActivity(Intent(this, MakerActivity::class.java)) }) + cards
+        views.forEach { row.addView(it, LinearLayout.LayoutParams(dp(132), LinearLayout.LayoutParams.WRAP_CONTENT)) }
+        cards.forEach { it.on(worn ?: Themes.current(this).page) }
+    }
+
+    /** The one in use may be further along. */
+    private fun findChosen() {
+        val strip = findViewById<HorizontalScrollView>(R.id.themes_strip)
         strip.post { cards.firstOrNull { it.chosen }?.let { strip.scrollTo(it.left - (strip.width - it.width) / 2, 0) } }
     }
 
+    private var shown: List<Recipe>? = null
     private var cards: List<ThemeCard> = emptyList()
 
     /** The page wears the keyboard's theme. */
-    private fun wear() {
-        val p = Themes.current(this)
+    private fun dress() {
         findViewById<Switch>(R.id.theme_auto).isChecked = Prefs(this).autoTheme
-        if (p === worn) return
-        worn = p
-        val density = resources.displayMetrics.density
-        window.setBackgroundDrawable(Skin(p, density).drawable())
-        barIcons(dark = !p.dark)
-        cards.forEach { it.on(p) }
+        if (!wear()) return
+        cards.forEach { it.on(worn!!) }
+        findViewById<View>(R.id.themes).let { (it as LinearLayout).getChildAt(0)?.let { v -> (v as android.view.ViewGroup).getChildAt(0).invalidate() } }
         preview.refresh()
-        colour(findViewById(R.id.root), p, density)
         showSteps()
     }
 
-    private var worn: Palette? = null
-
-    private fun colour(v: View, p: Palette, density: Float) {
-        if (v is Preview) return
-        if (v is ViewGroup) for (i in 0 until v.childCount) colour(v.getChildAt(i), p, density)
-        if (v is ThemeCard) return
-        if (v is SeekBar) {
-            v.thumbTintList = ColorStateList.valueOf(p.accent)
-            v.progressTintList = ColorStateList.valueOf(p.accent)
-            v.progressBackgroundTintList = ColorStateList.valueOf(p.hint)
-        }
-        if (v.background != null && v.tag == CARD) v.background = card(p.chosen, p, density)
-        if (v is TextView) {
-            v.setTextColor(p.ink)
-            v.setHintTextColor(p.hint)
-        }
-        val ticks = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(p.accent, p.hint))
-        if (v is RadioButton) v.buttonTintList = ticks
-        if (v is Switch) {
-            v.thumbTintList = ticks
-            v.trackTintList = ticks.withAlpha(90)
-        }
-    }
-
-    private fun card(color: Int, p: Palette, density: Float) = RippleDrawable(
-        ColorStateList.valueOf(p.pressed),
-        GradientDrawable().apply { setColor(color); cornerRadius = 18 * density }, null,
-    )
-
-    private fun barIcons(dark: Boolean) {
-        val w = window
-        if (Build.VERSION.SDK_INT >= 30) {
-            val bits = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            w.insetsController?.setSystemBarsAppearance(if (dark) bits else 0, bits)
-        } else {
-            @Suppress("DEPRECATION")
-            w.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                if (dark) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0
-        }
+    override fun onResume() {
+        super.onResume()
+        showThemes()
+        dress()
+        findChosen()
+        showSteps()
     }
 
     /** The system's keyboard chooser is a window over ours, so this runs when it closes. */
@@ -215,7 +157,7 @@ class MainActivity : Activity() {
         if (focused) {
             showSteps()
             // It may have been changed from the keyboard.
-            wear()
+            dress()
         }
     }
 
@@ -223,7 +165,13 @@ class MainActivity : Activity() {
         val enabled = input.enabledInputMethodList.any { it.packageName == packageName }
         val current = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
         val chosen = current?.startsWith("$packageName/") == true
-        findViewById<Button>(R.id.choose).isEnabled = enabled
+        // Once it is on there is nothing left to do here.
+        val on = enabled && chosen
+        for (id in listOf(R.id.enable, R.id.choose)) findViewById<Button>(id).run {
+            visibility = if (on) View.GONE else View.VISIBLE
+            isEnabled = id == R.id.enable || enabled
+        }
+        findViewById<View>(R.id.active).visibility = if (on) View.VISIBLE else View.GONE
         step(R.id.enable, R.string.step_enable, enabled)
         step(R.id.choose, R.string.step_choose, chosen)
     }
@@ -234,14 +182,13 @@ class MainActivity : Activity() {
         val next = !done && isEnabled
         setText(text)
         setTextColor(if (next) p.onAction else if (done) p.ink else p.hint)
-        background = card(if (next) p.action else p.chosen, p, resources.displayMetrics.density)
+        background = card(if (next) p.action else p.chosen)
         val tick = if (done) getDrawable(R.drawable.tick)!!.mutate().apply { setTint(p.accent) } else null
         setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, tick, null)
         contentDescription = if (done) "${getString(text)}. ${getString(R.string.done)}" else getString(text)
     }
 
     private companion object {
-        const val CARD = "card"
         const val LOWEST = 80
         const val TALLEST = 130
         const val STEP = 5

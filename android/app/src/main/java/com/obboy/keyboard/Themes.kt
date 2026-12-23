@@ -2,6 +2,7 @@ package com.obboy.keyboard
 
 import android.content.Context
 import android.content.res.Configuration
+import java.io.File
 
 /** A soft light on the ground. Place and size are parts of the keyboard's width and height. */
 class Glow(val x: Float, val y: Float, val r: Float, val color: Int)
@@ -10,10 +11,10 @@ class Glow(val x: Float, val y: Float, val r: Float, val color: Int)
  * One theme. Light falls from above, so most surfaces have a top and a bottom colour. Colours may
  * be see-through: on the glass themes the ground shines through the keys.
  */
-class Palette(
+data class Palette(
     /** Saved in the settings, so never change one. */
     val id: String,
-    val name: Int,
+    val name: Int = 0,
     val dark: Boolean,
     val groundTop: Int,
     /** Solid: the system's bar under the keyboard takes it too. */
@@ -44,7 +45,44 @@ class Palette(
     val halo: Int = 0,
     val popup: Int,
     val onPopup: Int,
-)
+    /** A picture under the keys: one we drew, or the owner's own. */
+    val scene: Scene? = null,
+    val photo: File? = null,
+    /** Laid over the picture, and once more behind the suggestions. */
+    val veil: Int = 0,
+    val stripVeil: Int = 0,
+    /** Small signs on the number row, where they need their own colour. */
+    val numberHint: Int = hint,
+    /** Its own name, for a theme the owner made. */
+    val label: String = "",
+    private val onGround: Palette? = null,
+) {
+    /** The colours for writing on the ground itself, for themes whose keys are nothing like it. */
+    val page: Palette get() = onGround ?: this
+
+    /** For the pages of the app, where names stand on the ground itself: its colours without the picture. */
+    val wall: Palette get() = when {
+        photo != null -> copy(photo = null, ground = groundTop, veil = 0, stripVeil = 0)
+        scene != null -> copy(scene = null)
+        else -> this
+    }
+
+    fun title(context: Context): String = if (name != 0) context.getString(name) else label
+
+    /** The same theme without boxes around the letters. */
+    val bare: Palette by lazy {
+        val on = page
+        // With no key under a letter the picture has to step back.
+        val calm = if (scene != null || photo != null) Shade.alpha(ground, 0x59) else 0
+        val small = if (scene != null) on.quiet else Shade.readable(on.hint, listOf(groundTop, ground), 4.9f)
+        copy(
+            keyTop = 0, key = 0, edge = 0, shadow = 0, soft = 0, quietKey = 0, numberKey = 0,
+            ink = on.ink, hint = small, quiet = on.quiet, accent = on.accent,
+            numberHint = small,
+            veil = if (calm == 0) veil else calm.let { if (veil == 0) it else Shade.stack(it, veil) },
+        )
+    }
+}
 
 object Themes {
     private fun c(v: Long) = v.toInt()
@@ -192,17 +230,216 @@ object Themes {
         popup = c(0xFF3A424B), onPopup = c(0xFFFFFFFF),
     )
 
-    val ALL = listOf(MOONLIGHT, NEW_MOON, DUSK, JAMDANI, RICKSHAW, AUTUMN, LILY, SLATE, MONSOON, MONSOON_NIGHT)
+    private val RIVER = Palette(
+        "river", R.string.theme_river, true, scene = Scene.RIVER,
+        groundTop = c(0xFF0A1330),
+        ground = c(0xFF0A1228),
+        keyTop = c(0x660B1636),
+        key = c(0x800B1636),
+        edge = c(0x4DBBD0F0),
+        radius = 11f,
+        quietKey = c(0x99060D22),
+        numberKey = c(0x59060D22),
+        ink = c(0xFFFFFFFF),
+        hint = c(0xFFD6E0F4),
+        quiet = c(0xFFE6EDFB),
+        accent = c(0xFFFFE0A3),
+        chosen = c(0x33FFFFFF),
+        actionTop = c(0xFFFBE7B5),
+        action = c(0xFFF1D58F),
+        onAction = c(0xFF141B33),
+        pressed = c(0x80F1DDA4),
+        halo = c(0x66F1DDA4),
+        popup = c(0xFF2B3D6B),
+        onPopup = c(0xFFFFFFFF),
+    )
 
-    private fun byId(id: String, dark: Boolean) =
-        ALL.firstOrNull { it.id == id && it.dark == dark } ?: if (dark) MONSOON_NIGHT else MONSOON
+    private val CRESCENT = Palette(
+        "eid", R.string.theme_eid, true, scene = Scene.CRESCENT,
+        groundTop = c(0xFF071B2B),
+        ground = c(0xFF0D3338),
+        keyTop = c(0x73062029),
+        key = c(0x73062029),
+        edge = c(0x59EFD9A0),
+        radius = 13f,
+        quietKey = c(0xA6041820),
+        numberKey = c(0x66041820),
+        ink = c(0xFFFFFFFF),
+        hint = c(0xFFE9EFE6),
+        quiet = c(0xFFF1EBD8),
+        accent = c(0xFFFFE3A0),
+        chosen = c(0x33FFFFFF),
+        actionTop = c(0xFFFFE0A0),
+        action = c(0xFFEDBB5C),
+        onAction = c(0xFF0B2730),
+        pressed = c(0x80EDBB5C),
+        halo = c(0x80FFC66B),
+        popup = c(0xFF17545A),
+        onPopup = c(0xFFFFFFFF),
+    )
+
+    private val ALPONA = Palette(
+        "alpona", R.string.theme_alpona, true, scene = Scene.ALPONA,
+        groundTop = c(0xFF7E1420),
+        ground = c(0xFF5A0C18),
+        keyTop = c(0x66480610),
+        key = c(0x73480610),
+        edge = c(0x4DF6E3CF),
+        radius = 9f,
+        quietKey = c(0x99360409),
+        numberKey = c(0x73360409),
+        ink = c(0xFFFFFFFF),
+        hint = c(0xFFFFE9DC),
+        quiet = c(0xFFFFEEE0),
+        accent = c(0xFFFFDF9E),
+        chosen = c(0x2EFFFFFF),
+        actionTop = c(0xFFFFF4E4),
+        action = c(0xFFF6E3CF),
+        onAction = c(0xFF6B0F1B),
+        pressed = c(0x80F6D9B0),
+        halo = c(0x59FFD9A0),
+        popup = c(0xFF9E2430),
+        onPopup = c(0xFFFFFFFF),
+    )
+
+    private val PADDY = Palette(
+        "paddy", R.string.theme_paddy, true, scene = Scene.PADDY,
+        groundTop = c(0xFF073B2C),
+        ground = c(0xFF052A1D),
+        keyTop = c(0x66032418),
+        key = c(0x80032418),
+        edge = c(0x40CFF5DD),
+        radius = 10f,
+        quietKey = c(0xA6021A11),
+        numberKey = c(0x66021A11),
+        ink = c(0xFFFFFFFF),
+        hint = c(0xFFDDF2E5),
+        quiet = c(0xFFE3F5EA),
+        accent = c(0xFFFFE08A),
+        chosen = c(0x2EFFFFFF),
+        actionTop = c(0xFFE8424F),
+        action = c(0xFFC5202F),
+        onAction = c(0xFFFFFFFF),
+        pressed = c(0x99C5202F),
+        halo = c(0x80E8424F),
+        popup = c(0xFF12613F),
+        onPopup = c(0xFFFFFFFF),
+    )
+
+    private val PITCH = Palette(
+        "pitch", R.string.theme_pitch, true, scene = Scene.PITCH,
+        groundTop = c(0xFF0D4A2B),
+        ground = c(0xFF0B4125),
+        keyTop = c(0x59042513),
+        key = c(0x66042513),
+        edge = c(0x40EFFBE6),
+        radius = 8f,
+        quietKey = c(0x99031C0E),
+        numberKey = c(0x73031C0E),
+        ink = c(0xFFFFFFFF),
+        hint = c(0xFFE8F7E6),
+        quiet = c(0xFFEEFAEA),
+        accent = c(0xFFF6FF9E),
+        chosen = c(0x33FFFFFF),
+        actionTop = c(0xFFFFFFFF),
+        action = c(0xFFEAF2E4),
+        onAction = c(0xFF0B3A20),
+        pressed = c(0x80FFFFFF),
+        popup = c(0xFF1D7A49),
+        onPopup = c(0xFFFFFFFF),
+    )
+
+    private val FLAME_TREE = Palette(
+        "flame_tree", R.string.theme_flame_tree, false, scene = Scene.FLAME_TREE,
+        groundTop = c(0xFFFFF3DF),
+        ground = c(0xFFFBD6B4),
+        keyTop = c(0xCCFFFFFF),
+        key = c(0xBFFFFFFF),
+        edge = c(0xFFFFFFFF),
+        shadow = c(0x1F7A2A10),
+        radius = 12f,
+        quietKey = c(0x99FFE3C9),
+        numberKey = c(0x99FFF3E4),
+        ink = c(0xFF3A1408),
+        hint = c(0xFF6B3A26),
+        quiet = c(0xFF4E1D0D),
+        accent = c(0xFF9A2410),
+        chosen = c(0xCCFFFFFF),
+        actionTop = c(0xFFEE5A34),
+        action = c(0xFFCF3319),
+        onAction = c(0xFFFFFFFF),
+        pressed = c(0xFFFFC4A8),
+        popup = c(0xFF6A1F10),
+        onPopup = c(0xFFFFFFFF),
+    )
+
+    private val KASH = Palette(
+        "kash", R.string.theme_kash, false, scene = Scene.KASH,
+        groundTop = c(0xFFDCEBF7),
+        ground = c(0xFFD9D9BC),
+        keyTop = c(0xC7FFFFFF),
+        key = c(0xB8FFFFFF),
+        edge = c(0xFFFFFFFF),
+        shadow = c(0x1F4A4A2A),
+        radius = 14f,
+        quietKey = c(0x99E3E6D2),
+        numberKey = c(0x80FFFFFF),
+        ink = c(0xFF23291A),
+        hint = c(0xFF4F573F),
+        quiet = c(0xFF343C27),
+        accent = c(0xFF2F5A7A),
+        chosen = c(0xCCFFFFFF),
+        actionTop = c(0xFF4C83A8),
+        action = c(0xFF2F6489),
+        onAction = c(0xFFFFFFFF),
+        pressed = c(0xFFFFE7B8),
+        popup = c(0xFF38422A),
+        onPopup = c(0xFFFFFFFF),
+    )
+
+    private val HILLS = Palette(
+        "hills", R.string.theme_hills, false, scene = Scene.HILLS,
+        groundTop = c(0xFFF7E3D7),
+        ground = c(0xFFC9D6E2),
+        keyTop = c(0xBFFFFFFF),
+        key = c(0xB3FFFFFF),
+        edge = c(0xFFFFFFFF),
+        shadow = c(0x1F1C3550),
+        radius = 11f,
+        quietKey = c(0x8CD9E4EE),
+        numberKey = c(0x80FFFFFF),
+        ink = c(0xFF14263A),
+        hint = c(0xFF3D5268),
+        quiet = c(0xFF21384F),
+        accent = c(0xFF8A3B12),
+        chosen = c(0xCCFFFFFF),
+        actionTop = c(0xFFF0995C),
+        action = c(0xFFD9772F),
+        onAction = c(0xFF23100A),
+        pressed = c(0xFFFFDDC0),
+        popup = c(0xFF22405C),
+        onPopup = c(0xFFFFFFFF),
+    )
+
+    val SCENES = listOf(RIVER, FLAME_TREE, CRESCENT, KASH, PADDY, HILLS, ALPONA, PITCH)
+    val LIGHTS = listOf(MOONLIGHT, NEW_MOON, DUSK, JAMDANI, RICKSHAW, AUTUMN, LILY, SLATE, MONSOON, MONSOON_NIGHT)
+    val COLOURS = Recipe.COLOURS.map { it.palette }
+    val ALL = SCENES + LIGHTS + COLOURS
+
+    /** Those the owner made come first. */
+    fun all(context: Context) = Recipes.own(context).map { it.palette } + ALL
+
+    private fun byId(context: Context, id: String, dark: Boolean) =
+        ALL.firstOrNull { it.id == id && it.dark == dark }
+            ?: Recipes.own(context).firstOrNull { it.id == id && it.palette.dark == dark }?.palette
+            ?: if (dark) MONSOON_NIGHT else MONSOON
 
     private fun night(context: Context) = context.resources.configuration.uiMode and
         Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
     fun current(context: Context): Palette = Prefs(context).run {
         val dark = if (autoTheme) night(context) else darkTheme
-        byId(if (dark) nightTheme else dayTheme, dark)
+        byId(context, if (dark) nightTheme else dayTheme, dark).let { if (keyShapes) it else it.bare }
     }
 
     /**

@@ -23,6 +23,14 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ThemesActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".MakerActivity"
+            android:exported="false" />
+
         <!-- Direct boot: people must be able to type before the first unlock. -->
         <service
             android:name=".ObboyService"

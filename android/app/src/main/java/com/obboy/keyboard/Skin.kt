@@ -52,13 +52,27 @@ class Skin(val p: Palette, private val density: Float) {
         if (w == all.width().toInt() && h == all.height().toInt()) return
         all.set(0f, 0f, w.toFloat(), h.toFloat())
         // Soft light has no detail, so a small picture of it, made once, is enough.
-        val small = min(1f, 270f / w)
+        // A picture has.
+        val small = min(1f, (if (p.scene == null && p.photo == null) 270f else 720f) / w)
         painted = Bitmap.createBitmap(max(1, (w * small).toInt()), max(1, (h * small).toInt()), Bitmap.Config.ARGB_8888).also {
-            paintGround(Canvas(it), it.width.toFloat(), it.height.toFloat())
+            val c = Canvas(it)
+            paintGround(c, it.width.toFloat(), it.height.toFloat())
+            if (p.veil != 0) c.drawColor(p.veil)
+            if (p.stripVeil != 0) c.drawRect(0f, 0f, it.width.toFloat(), top * small, Paint().apply { color = p.stripVeil })
+            settle(c, it.height.toFloat())
         }
     }
 
     private fun paintGround(c: Canvas, w: Float, h: Float) {
+        p.scene?.let { return Brush(c, w, h).run { it.paint(this); grain() } }
+        p.photo?.let { Photos.load(it, w.toInt()) }?.let { b ->
+            // As much of it as fits, from the middle.
+            val by = max(w / b.width, h / b.height)
+            matrix.setScale(by, by)
+            matrix.postTranslate((w - b.width * by) / 2, (h - b.height * by) / 2)
+            c.drawBitmap(b, matrix, picture)
+            return
+        }
         val paint = Paint(Paint.DITHER_FLAG)
         paint.shader = LinearGradient(0f, 0f, 0f, h, p.groundTop, p.ground, Shader.TileMode.CLAMP)
         c.drawPaint(paint)
@@ -66,7 +80,11 @@ class Skin(val p: Palette, private val density: Float) {
             paint.shader = RadialGradient(g.x * w, g.y * h, g.r * w, g.color, g.color and 0xFFFFFF, Shader.TileMode.CLAMP)
             c.drawPaint(paint)
         }
-        // The last stretch settles to one colour, to meet the system's bar.
+    }
+
+    /** The last stretch settles to one colour, to meet the system's bar. */
+    private fun settle(c: Canvas, h: Float) {
+        val paint = Paint(Paint.DITHER_FLAG)
         paint.shader = LinearGradient(0f, h * .8f, 0f, h, p.ground and 0xFFFFFF, p.ground, Shader.TileMode.CLAMP)
         c.drawPaint(paint)
     }

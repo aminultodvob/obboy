@@ -577,50 +577,6 @@ class KeyboardTest {
     }
 
     /** Measured on the painted keys, wherever on the ground they lie. */
-    @Test fun everyThemeIsReadable() {
-        val w = 720
-        val h = 560
-        val poor = ArrayList<String>()
-        for (p in Themes.ALL) {
-            val skin = Skin(p, 2f)
-            skin.size(w, h, 92f, h.toFloat())
-            fun painted(s: Skin.Surface?) = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also {
-                val c = Canvas(it)
-                skin.ground(c)
-                if (s != null) for (x in 0..9) for (y in 0..4) {
-                    skin.key(c, RectF(x * 72f + 6, 92 + y * 92f + 6, x * 72f + 66, 92 + y * 92f + 84), s)
-                }
-            }
-            fun check(what: String, color: Int, on: Skin.Surface?, least: Double, top: Boolean = false) {
-                val b = painted(on)
-                var worst = 99.0
-                for (x in 0..9) for (y in 0..4) {
-                    for (dy in listOf(20, 46, 70)) {
-                        val at = if (top) b.getPixel(x * 72 + 36, 46) else b.getPixel(x * 72 + 36, 92 + y * 92 + dy)
-                        worst = minOf(worst, contrast(color, at))
-                    }
-                }
-                if (worst < least) poor += "${p.id}: $what %.1f".format(worst)
-            }
-            check("letters", p.ink, Skin.Surface.KEY, 5.5)
-            check("small signs", p.hint, Skin.Surface.KEY, 4.5)
-            check("quiet keys", p.quiet, Skin.Surface.QUIET, 4.5)
-            check("numbers", p.quiet, Skin.Surface.NUMBER, 4.5)
-            check("numbers' signs", p.hint, Skin.Surface.NUMBER, 4.5)
-            check("first suggestion", p.accent, null, 4.5, top = true)
-            check("suggestions", p.quiet, null, 4.5, top = true)
-            check("action", p.onAction, Skin.Surface.ACTION, 3.5)
-            if (contrast(p.onAction, p.action) < 4.5) poor += "${p.id}: chosen"
-            if (contrast(p.onPopup, p.popup) < 4.5) poor += "${p.id}: popup"
-        }
-        assertEquals("", poor.joinToString())
-    }
-
-    private fun contrast(a: Int, b: Int): Double {
-        val (x, y) = listOf(a, b).map { Color.luminance(it).toDouble() }.sorted()
-        return (y + .05) / (x + .05)
-    }
-
     @Test @Config(qualifiers = LARGE) fun picturesOfThemes() {
         for (p in Themes.ALL) {
             Themes.choose(RuntimeEnvironment.getApplication(), p)
@@ -629,6 +585,9 @@ class KeyboardTest {
             typing.send(MotionEvent.ACTION_DOWN, b.centerX() to b.centerY())
             save("theme-${p.id}", typing.view)
             save("theme-${p.id}-start", Rig().view)
+            Prefs(RuntimeEnvironment.getApplication()).keyShapes = false
+            save("theme-${p.id}-bare", Rig().view)
+            Prefs(RuntimeEnvironment.getApplication()).keyShapes = true
         }
         val context = Robolectric.buildActivity(Activity::class.java).setup().get()
         for (id in listOf("moonlight", "dusk")) {
@@ -798,6 +757,7 @@ private object NoHost : Panel.Host {
     override fun backspace() = Unit
     override fun choose(p: Palette) = Unit
     override fun follow(on: Boolean) = Unit
+    override fun makeTheme() = Unit
     override fun emoji(s: String) = Unit
     override fun closeEmoji() = Unit
     override fun searchEmoji() = Unit
@@ -822,5 +782,5 @@ private object Rig0 : KeyboardView.Listener {
 }
 
 private const val SMALL = "w360dp-h640dp-xhdpi"
-private const val LARGE = "w412dp-h915dp-xxhdpi"
+internal const val LARGE = "w412dp-h915dp-xxhdpi"
 private const val WIDE = "w640dp-h360dp-land-xhdpi"

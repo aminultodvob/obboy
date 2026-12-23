@@ -18,7 +18,9 @@ import kotlin.math.min
 
 /** Every emoji in one long scroll, with a tab for each group. Draws only the rows in sight. */
 @SuppressLint("ViewConstructor")
-class EmojiView(context: Context, private val palette: Palette, private val listener: Listener) : View(context) {
+class EmojiView(context: Context, worn: Palette, private val listener: Listener) : View(context) {
+    private val palette = worn.page
+
 
     interface Listener {
         fun emoji(s: String)

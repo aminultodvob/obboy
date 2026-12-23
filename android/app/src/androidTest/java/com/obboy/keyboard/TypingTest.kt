@@ -57,6 +57,8 @@ class TypingTest {
 
     private fun android.view.View.findViewByClass(): KeyboardView? = when (this) {
         is KeyboardView -> this
+        // The app's own small picture of the keyboard is one too.
+        is Preview -> null
         is android.view.ViewGroup -> (0 until childCount).firstNotNullOfOrNull { getChildAt(it).findViewByClass() }
         else -> null
     }
@@ -171,15 +173,18 @@ class TypingTest {
     @Test fun aThemeIsPutOnFromTheKeyboard() {
         test.runOnMainSync { service().openThemes() }
         shot("themes")
-        device.wait(Until.findObject(By.desc(app.getString(R.string.theme_dusk))), WAIT).click()
-        until("the theme did not change") { Themes.current(app).id == "dusk" }
+        val card = By.desc(app.getString(R.string.theme_river))
+        device.wait(Until.findObject(card), WAIT)
+        // The app above has a card of its own for it.
+        device.findObjects(card).maxBy { it.visibleBounds.centerY() }.click()
+        until("the theme did not change") { Themes.current(app).id == "river" }
         SystemClock.sleep(500)
-        shot("themes-dusk")
+        shot("themes-river")
         test.runOnMainSync { service().closeSheet() }
         SystemClock.sleep(300)
         type("ami ")
         shows("আমি ")
-        shot("dusk")
+        shot("river")
     }
 
     @Test fun emojiByTapAndBySearch() {

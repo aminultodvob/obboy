@@ -27,7 +27,7 @@ class ThemeCard(context: Context) : View(context) {
         set(v) {
             field = v
             skin = null
-            contentDescription = context.getString(v.name)
+            contentDescription = v.title(context)
             invalidate()
         }
 
@@ -38,7 +38,7 @@ class ThemeCard(context: Context) : View(context) {
 
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         val w = MeasureSpec.getSize(widthSpec)
-        setMeasuredDimension(w, ((w - dp(8f)) * SHAPE + dp(32f)).toInt())
+        setMeasuredDimension(w, height(w, density))
     }
 
     /** Not View.isSelected, which a grid keeps for itself. */
@@ -55,7 +55,7 @@ class ThemeCard(context: Context) : View(context) {
     fun on(page: Palette) {
         ink = page.ink
         ring = page.accent
-        chosen = theme === page
+        chosen = theme.id == page.id
     }
 
     override fun onDraw(c: Canvas) {
@@ -77,7 +77,7 @@ class ThemeCard(context: Context) : View(context) {
         c.clipPath(clip)
         c.translate(box.left, box.top)
         s.ground(c)
-        word(c, "অব্যয়", box.width() / 2, strip * .58f, 21 * scale, theme.accent)
+        word(c, "অব্যয়", box.width() / 2, strip * .58f, 21 * scale, theme.page.accent)
         val p = 4 * scale
         val unit = (box.width() - 2 * p) / 10
         val tall = (box.height() - strip - p) / 4
@@ -145,7 +145,27 @@ class ThemeCard(context: Context) : View(context) {
         private const val SHAPE = .66f
         private val ROWS = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
 
+        fun height(w: Int, density: Float) = ((w - 8 * density) * SHAPE + 32 * density).toInt()
+
         /** As many as fit side by side, each at least [least] dp wide. */
         fun columns(wideDp: Float, least: Int) = (wideDp / least).toInt().coerceIn(2, 6)
+    }
+}
+
+/** A pen on a small dark disc, for changing a theme of one's own. */
+@SuppressLint("ViewConstructor")
+class PenButton(context: Context, theme: Palette, act: () -> Unit) : View(context) {
+    private val density = resources.displayMetrics.density
+    private val icons = Icons(density)
+    private val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xB3000000.toInt() }
+
+    init {
+        contentDescription = "${context.getString(R.string.theme_edit)}: ${theme.title(context)}"
+        setOnClickListener { act() }
+    }
+
+    override fun onDraw(c: Canvas) {
+        c.drawCircle(width / 2f, height / 2f, 14 * density, disc)
+        icons.draw(c, width / 2f, height / 2f, -1, scale = .68f, build = Icons.pen)
     }
 }

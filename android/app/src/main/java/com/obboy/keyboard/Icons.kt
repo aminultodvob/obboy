@@ -94,6 +94,21 @@ class Icons(private val density: Float) {
             lines(6.5f, 6.5f, 17.5f, 17.5f)
             lines(17.5f, 6.5f, 6.5f, 17.5f)
         }
+        val plus: Path.() -> Unit = {
+            lines(12f, 5f, 12f, 19f)
+            lines(5f, 12f, 19f, 12f)
+        }
+        val pen: Path.() -> Unit = {
+            poly(4.5f, 19.5f, 5.5f, 15f, 16f, 4.5f, 19.5f, 8f, 9f, 18.5f)
+            lines(13.5f, 7f, 17f, 10.5f)
+        }
+        val bin: Path.() -> Unit = {
+            lines(4.5f, 7f, 19.5f, 7f)
+            lines(9f, 7f, 9.6f, 4.2f, 14.4f, 4.2f, 15f, 7f)
+            lines(6.5f, 7f, 7.4f, 19.8f, 16.6f, 19.8f, 17.5f, 7f)
+            lines(10.3f, 11f, 10.5f, 16f)
+            lines(13.7f, 11f, 13.5f, 16f)
+        }
         val back: Path.() -> Unit = { lines(14.5f, 5.5f, 8f, 12f, 14.5f, 18.5f) }
 
         fun enter(a: KeyboardView.Action): Path.() -> Unit = when (a) {

@@ -31,6 +31,16 @@ class Prefs(context: Context) {
         get() = store.getBoolean("darkTheme", false)
         set(v) = store.edit().putBoolean("darkTheme", v).apply()
 
+    /** The themes the owner made, as JSON. */
+    var ownThemes: String
+        get() = store.getString("ownThemes", null) ?: "[]"
+        set(v) = store.edit().putString("ownThemes", v).apply()
+
+    /** Boxes around the letters. */
+    var keyShapes: Boolean
+        get() = store.getBoolean("keyShapes", true)
+        set(v) = store.edit().putBoolean("keyShapes", v).apply()
+
     var numberRow: Boolean
         get() = store.getBoolean("numberRow", true)
         set(v) = store.edit().putBoolean("numberRow", v).apply()

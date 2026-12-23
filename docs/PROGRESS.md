@@ -11,7 +11,7 @@ One key press takes under 0.001 ms at the 95th percentile. That was measured on 
 ## Phase 2: the Android keyboard. Done, waiting for a day of real use
 Phonetic, Probhat, English, symbols, number pad, email and web address layouts. Number row, symbols on hold, flick,
 emoji (Emoji 18) with tabs, recents, skin tones and Bangla or English search,
-a clipboard that keeps 24 hours, ten themes,
+a clipboard that keeps 24 hours, 28 themes with a gallery and a theme maker (own colours or photo), boxes on or off,
 shift and shift lock, two-thumb typing, backspace repeat, light and dark, rotation, the correct Enter key.
 
 **Tested** on two virtual phones by GitHub Actions, 5 of 5 on each: a small one with Android 11 and a large one with Android 16.
@@ -33,7 +33,7 @@ Speed on a phone is not measured either.
 10. Hold the space bar, then slide: the cursor moves by whole letters. In the app, turn on the extra language key, change the height, and see the preview follow. Hold the new key and choose প্রভাত. Type a sentence, turn the phone on its side and back, switch dark mode on.
 
 Also worth a try: tap the smile, hold 👋 for skin tones, tap search and type `hasi`.
-Tap the palette above the keys and try each theme.
+Tap the palette above the keys and try each theme. Tap + there to make your own, once with a photo of yours. Turn "Boxes around the letters" off and on.
 Copy something in WhatsApp, open the keyboard and tap the text offered above the keys.
 
 ## Next: Phase 3, suggestions
@@ -50,6 +50,8 @@ Waiting for approval of these word lists. Nothing has been downloaded.
 Left out: FrequencyWords (share-alike, and the rights to the subtitles behind it are unclear).
 
 ## Later
+- Stickers. They need their own drawings by an artist, and an app-side way to send pictures. No borrowed art.
+- Moving a photo inside its frame in the theme maker. More drawn scenes.
 - Phase 4: a gesture for moving the cursor, backspace slide to select, one-handed mode, height, TalkBack, sound and haptic settings.
 - Pictures in the clipboard. A sideways scroll through emoji search results. More Bangla search words (ঈদ finds no moon yet).
 - An "Open source licences" page before release.

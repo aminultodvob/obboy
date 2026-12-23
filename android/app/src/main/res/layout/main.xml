@@ -24,9 +24,20 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="14dp"
+            android:tag="note"
             android:text="@string/tagline"
             android:textColor="@color/soft"
             android:textSize="17sp" />
+
+        <TextView
+            android:id="@+id/active"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="4dp"
+            android:tag="link"
+            android:text="@string/active"
+            android:textSize="16sp"
+            android:visibility="gone" />
 
         <Button
             android:id="@+id/enable"
@@ -52,11 +63,37 @@
             android:textColorHint="@color/soft"
             android:textSize="20sp" />
 
-        <TextView
-            style="@style/Head"
-            android:text="@string/themes" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/themes"
+                android:textColor="@color/ink"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/themes_all"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:gravity="center_vertical"
+                android:paddingStart="16dp"
+                android:paddingEnd="0dp"
+                android:tag="link"
+                android:text="@string/themes_all"
+                android:textSize="16sp" />
+        </LinearLayout>
 
         <HorizontalScrollView
+            android:id="@+id/themes_strip"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginStart="-20dp"
@@ -85,6 +122,10 @@
             android:id="@+id/theme_auto"
             style="@style/Option"
             android:text="@string/theme_auto" />
+
+        <Switch
+            android:id="@+id/key_shapes"
+            style="@style/Option" />
 
         <LinearLayout
             android:layout_width="match_parent"

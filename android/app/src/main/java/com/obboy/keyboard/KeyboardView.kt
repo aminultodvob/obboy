@@ -87,6 +87,8 @@ class KeyboardView(
     private val density = resources.displayMetrics.density
     private fun dp(v: Float) = v * density
 
+    /** For the strip above the keys. */
+    private val above = palette.page
     private val skin = Skin(palette, density)
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -625,23 +627,23 @@ class KeyboardView(
             val cell = stripCell()
             candidates.forEachIndexed { i, s ->
                 val x = side + cell * (i + .5f)
-                word(c, s, x, y, dp(19f), if (i == 0) palette.accent else palette.quiet, i == 0, cell - dp(16f))
+                word(c, s, x, y, dp(19f), if (i == 0) above.accent else above.quiet, i == 0, cell - dp(16f))
                 if (i > 0) {
                     fill.shader = null
-                    fill.color = palette.hint
+                    fill.color = above.hint
                     fill.alpha = 70
                     c.drawRect(side + cell * i - density / 2, y - dp(9f), side + cell * i + density / 2, y + dp(9f), fill)
                 }
             }
         } else {
-            icons.draw(c, side + strip / 2, y, palette.quiet, build = Icons.clipboard)
-            icons.draw(c, brushX(), y, palette.quiet, build = Icons.palette)
-            icons.draw(c, gearX(), y, palette.quiet, build = Icons.sliders)
+            icons.draw(c, side + strip / 2, y, above.quiet, build = Icons.clipboard)
+            icons.draw(c, brushX(), y, above.quiet, build = Icons.palette)
+            icons.draw(c, gearX(), y, above.quiet, build = Icons.sliders)
             fresh?.let { drawChip(c, y, it) }
         }
         if (switcher) {
             val x = width - side - strip / 2
-            icons.draw(c, x, y, palette.quiet, build = Icons.globe)
+            icons.draw(c, x, y, above.quiet, build = Icons.globe)
         }
     }
 
@@ -652,17 +654,17 @@ class KeyboardView(
 
     /** A way back, what is typed, and what it finds, best first. */
     private fun drawSearch(c: Canvas, y: Float, s: Search) {
-        icons.draw(c, side + dp(18f), y, palette.quiet, build = Icons.back)
+        icons.draw(c, side + dp(18f), y, above.quiet, build = Icons.back)
         val left = side + dp(36f)
         val h = dp(17f)
         fill.shader = null
-        fill.color = palette.chosen
+        fill.color = above.chosen
         c.drawRoundRect(left, y - h, left + boxWidth, y + h, h, h, fill)
         val empty = s.query.isEmpty()
         val text = if (empty) searchHint else s.query
         val p = face(text, false)
         p.textSize = dp(if (empty) 13f else 16f)
-        p.color = if (empty) palette.hint else palette.ink
+        p.color = if (empty) above.hint else above.ink
         val wide = p.measureText(text)
         val room = boxWidth - dp(24f)
         // A long search shows its end, where the typing is.
@@ -672,7 +674,7 @@ class KeyboardView(
         c.drawText(text, x, y + p.textSize * .335f, p)
         c.restore()
         if (!empty) {
-            fill.color = palette.accent
+            fill.color = above.accent
             val at = left + dp(13f) + min(wide, room)
             c.drawRect(at, y - dp(9f), at + dp(1.5f), y + dp(9f), fill)
         }
@@ -686,7 +688,7 @@ class KeyboardView(
         }
         c.restore()
         if (!empty && s.results.isEmpty()) {
-            word(c, "—", resultsLeft() + dp(24f), y, dp(16f), palette.hint, false, dp(40f))
+            word(c, "—", resultsLeft() + dp(24f), y, dp(16f), above.hint, false, dp(40f))
         }
     }
 
@@ -701,9 +703,9 @@ class KeyboardView(
         val left = side + strip + (room - wide) / 2 + dp(4f)
         chip.set(left, y - dp(15.5f), left + wide, y + dp(15.5f))
         fill.shader = null
-        fill.color = palette.chosen
+        fill.color = above.chosen
         c.drawRoundRect(chip, dp(15.5f), dp(15.5f), fill)
-        word(c, shown.toString(), chip.centerX(), y, dp(14.5f), palette.ink, false, wide)
+        word(c, shown.toString(), chip.centerX(), y, dp(14.5f), above.ink, false, wide)
     }
 
     private fun gearX() = width - side - strip / 2 - if (switcher) strip else 0f
@@ -810,16 +812,17 @@ class KeyboardView(
         word(c, k.label, b.centerX(), b.top + tall * if (low) .58f else .5f, size, ink, false, room)
         val second = small * if (layout == Core.PROBHAT && k.shifts) 1.15f else 1f
         val y = b.top + tall * .2f
-        corner(c, k.hint, b.right - dp(5f), y, second, Paint.Align.RIGHT)
-        corner(c, k.hint2, b.left + dp(5f), y, second, Paint.Align.LEFT)
+        val sign = if (number) palette.numberHint else palette.hint
+        corner(c, k.hint, b.right - dp(5f), y, second, Paint.Align.RIGHT, sign)
+        corner(c, k.hint2, b.left + dp(5f), y, second, Paint.Align.LEFT, sign)
     }
 
-    private fun corner(c: Canvas, s: String, x: Float, y: Float, size: Float, side: Paint.Align) {
+    private fun corner(c: Canvas, s: String, x: Float, y: Float, size: Float, side: Paint.Align, color: Int) {
         if (s.isEmpty()) return
         val p = face(s, false)
         p.textAlign = side
         p.textSize = size
-        p.color = faded(palette.hint)
+        p.color = faded(color)
         c.drawText(s, x, y + size * .34f, p)
         p.textAlign = Paint.Align.CENTER
     }

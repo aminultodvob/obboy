@@ -17,9 +17,12 @@ class ThemeView(context: Context, palette: Palette, private val listener: Listen
     interface Listener : Sheet.Listener {
         fun choose(p: Palette)
         fun follow(on: Boolean)
+        /** Opens the page where one can be made. */
+        fun makeTheme()
     }
 
     private val auto = Prefs(context).autoTheme
+    private val all = Themes.all(context)
 
     private val grid = GridView(context).apply {
         numColumns = 3
@@ -30,12 +33,12 @@ class ThemeView(context: Context, palette: Palette, private val listener: Listen
         isVerticalScrollBarEnabled = false
         selector = ColorDrawable(0)
         adapter = object : BaseAdapter() {
-            override fun getCount() = Themes.ALL.size
-            override fun getItem(i: Int) = Themes.ALL[i]
+            override fun getCount() = all.size
+            override fun getItem(i: Int) = all[i]
             override fun getItemId(i: Int) = i.toLong()
             override fun getView(i: Int, old: View?, parent: ViewGroup): View =
                 ((old as? ThemeCard) ?: ThemeCard(context)).also { card ->
-                    card.theme = Themes.ALL[i]
+                    card.theme = all[i]
                     card.on(palette)
                     button(card) { listener.choose(card.theme) }
                 }
@@ -59,7 +62,8 @@ class ThemeView(context: Context, palette: Palette, private val listener: Listen
             setPadding(0, dp(7), dp(10), dp(7))
             addView(button(follow) { listener.follow(!auto) }, FrameLayout.LayoutParams(WRAP, MATCH))
         }
-        header(R.string.themes, pill) { listener.closeSheet() }
+        val plus = icon(Icons.plus, palette.quiet, R.string.theme_new, .95f) { listener.makeTheme() }
+        header(R.string.themes, row(plus to LayoutParams(dp(46), MATCH), pill to LayoutParams(WRAP, MATCH))) { listener.closeSheet() }
         addView(grid, LayoutParams(MATCH, 0, 1f))
     }
 

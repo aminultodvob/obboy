@@ -41,3 +41,9 @@ Newest last. Each has the choice and the reason.
 | 35 | Holding the space bar and then sliding moves the cursor, one whole letter at a time. The list of layouts moved to the language key | Owner's request. Where a letter begins and ends is a typing rule, so it is in the core (`cursor.rs`) |
 | 36 | In password fields holding the space bar does nothing | Moving by letters needs the text before the cursor, and we never read a password |
 | 37 | Extra language key, height (80 to 130%) and number row are settings with a live preview, which is the real keyboard made smaller | Owner's request. A drawing of the keyboard would drift away from the real one |
+| 38 | Eight picture themes (river, crescent, alpona, paddy, flame tree, football pitch, kash, hills) are drawn by our own code | Owner wanted picture themes. No outside art, photos of people or club badges, so no rights to clear, and they add almost nothing to the download |
+| 39 | Theme maker: a person picks a few colours or a photo, and the app works out the rest so that letters always stay readable | A free colour choice easily gives letters nobody can read. A test makes 60 random themes and three hard photos and measures each |
+| 40 | A photo is chosen through the phone's own picker and a small copy is kept in the app's private folder | Needs no permission. The app never sees the rest of the gallery |
+| 41 | "Boxes around the letters" is one switch for every theme | Owner asked to keep the opposite of each look, so each person has it their way |
+| 42 | App pages wear the theme's colours without its picture | Names and settings on top of a moon or a boat were hard to read |
+| 43 | Every theme is free. No store, no account, no download | Owner's decision, and there is no internet permission |

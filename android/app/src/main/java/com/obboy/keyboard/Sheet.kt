@@ -17,7 +17,9 @@ import android.widget.TextView
 
 /** A panel that stands where the keys are: a title, its contents, and the way back. */
 @SuppressLint("ViewConstructor")
-abstract class Sheet(context: Context, protected val palette: Palette) : LinearLayout(context) {
+abstract class Sheet(context: Context, worn: Palette) : LinearLayout(context) {
+    protected val palette = worn.page
+
     interface Listener {
         fun closeSheet()
         fun backspace()

@@ -242,6 +242,11 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
         panel?.run { show(themes) }
     }
 
+    override fun makeTheme() {
+        requestHideSelf(0)
+        startActivity(Intent(this, MakerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     override fun choose(p: Palette) {
         Themes.choose(this, p)
         dress()
