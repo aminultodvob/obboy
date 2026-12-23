@@ -124,8 +124,12 @@
     <string name="words">Words and spelling</string>
     <string name="suggest">Suggest words</string>
     <string name="suggest_note">Above the keys, while you type</string>
-    <string name="smart">Smart spelling</string>
-    <string name="smart_note">The space bar takes the best word: amra gives আমরা. Turn off to keep exactly what the Avro rules give</string>
+    <string name="smart">Autocorrect</string>
+    <string name="smart_on">Autocorrect is on</string>
+    <string name="smart_off">Autocorrect is off</string>
+    <string name="smart_turn_on">Turn autocorrect on</string>
+    <string name="smart_turn_off">Turn autocorrect off</string>
+    <string name="smart_note">The space bar puts the best word in: amra gives আমরা. When off, words stay as typed. The A above the keys does the same</string>
     <string name="learn">Learn my words</string>
     <string name="learn_note">Your words come first. They stay on this phone. Never from passwords or incognito</string>
     <string name="forget">Forget what was learnt</string>

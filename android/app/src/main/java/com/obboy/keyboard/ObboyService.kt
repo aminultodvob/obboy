@@ -30,6 +30,10 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     private val speech by lazy { Voice(this, this) }
     private var panel: Panel? = null
     private var search: EmojiSearch? = null
+    /** The layout on the screen. A field may ask for another than the person's own. */
+    private var layout = Core.PHONETIC
+    /** Chosen in this e-mail field, and gone with it. */
+    private var here: Int? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -81,7 +85,11 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         it.feedback.buzz = prefs.buzz
         it.feedback.sound = prefs.sound
         it.hears = canHear()
+        it.corrects = corrects()
     }
+
+    /** Null where there is nothing to correct. */
+    private fun corrects() = prefs.smart.takeIf { prefs.suggest && Fields.wantsWords(info) }
 
     /** The system bar takes the keyboard's colour, so the keyboard reaches the edge of the screen. */
     private fun colourSystemBar(p: Palette) {
@@ -120,9 +128,11 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         if (!restarting) {
             speech.stop()
             closePanels()
+            here = null
         }
         info = attribute
         view?.hears = canHear()
+        view?.corrects = corrects()
         // Whatever was composing belongs to the field that had it.
         currentInputConnection?.finishComposingText()
         editor.begin(attribute.initialSelStart, attribute.initialSelEnd)
@@ -131,7 +141,9 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         // Leave any forced layout first, so the user's own choice is what gets set.
         core.field(Core.TEXT, false, "")
         core.layout(prefs.layout)
-        val r = core.field(Fields.kind(attribute), Fields.isPrivate(attribute), contextFor(attribute), Fields.capitals(attribute))
+        var r = core.field(Fields.kind(attribute), Fields.isPrivate(attribute), contextFor(attribute), Fields.capitals(attribute))
+        here?.let { r = core.layout(it) }
+        r?.let { layout = it.layout }
         if (r != null && search == null) view?.let { show(it, r) }
     }
 
@@ -153,7 +165,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     }
 
     private fun show(v: KeyboardView, r: Core.Result) {
-        v.slides = Fields.kind(info) == Core.TEXT
+        v.slides = Fields.takesLayouts(info)
         v.startField(r.layout, Fields.kind(info), Fields.action(info), r.capital)
     }
 
@@ -181,6 +193,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     private fun apply(r: Core.Result?) {
         r ?: return
         editor.apply(r)
+        layout = r.layout
         if (r.work) words.ask()
         if (search == null) view?.update(r.layout, r.capital, r.candidates, r.next)
     }
@@ -229,7 +242,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         apply(r)
     }
 
-    override fun language(step: Int) = switchTo(Core.beside(prefs.layout, step))
+    override fun language(step: Int) = switchTo(Core.beside(layout, step))
 
     override fun moveCursor(forward: Boolean): Boolean {
         if (search != null) return false
@@ -279,7 +292,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
             startActivity(Intent(this, VoiceActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return
         }
-        speech.start(Voice.language(prefs.layout))
+        speech.start(Voice.language(layout))
     }
 
     override fun heard(words: String, done: Boolean) = apply(core.heard(words, done))
@@ -296,8 +309,15 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         switchTo(choice)
     }
 
+    override fun autocorrect() {
+        prefs.smart = !prefs.smart
+        core.assist(prefs.suggest && Fields.wantsWords(info), prefs.smart, prefs.learn)
+        view?.corrects = corrects()
+        view?.say(if (prefs.smart) R.string.smart_on else R.string.smart_off)
+    }
+
     private fun switchTo(layout: Int) {
-        prefs.layout = layout
+        if (Fields.kind(info) == Core.EMAIL) here = layout else prefs.layout = layout
         val listening = speech.on
         speech.stop()
         apply(core.layout(layout))

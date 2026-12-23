@@ -154,6 +154,18 @@ class Icons(private val density: Float) {
             lines(8f, 8f, 12f, 4f, 16f, 8f)
             lines(8f, 16f, 12f, 20f, 16f, 16f)
         }
+        /** A letter and a tick: words are put right. */
+        val corrects: Path.() -> Unit = {
+            lines(3.5f, 16f, 8.5f, 4f, 13.5f, 16f)
+            lines(5.4f, 11.8f, 11.6f, 11.8f)
+            lines(12.5f, 17.8f, 15.5f, 20.6f, 21f, 14f)
+        }
+        /** The same letter with a line below: words stay as typed. */
+        val exact: Path.() -> Unit = {
+            lines(7f, 16f, 12f, 4f, 17f, 16f)
+            lines(8.9f, 11.8f, 15.1f, 11.8f)
+            lines(5f, 20.4f, 19f, 20.4f)
+        }
         val expand: Path.() -> Unit = {
             lines(14f, 5f, 19f, 5f, 19f, 10f)
             lines(10f, 19f, 5f, 19f, 5f, 14f)

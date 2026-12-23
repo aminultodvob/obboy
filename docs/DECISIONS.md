@@ -87,3 +87,6 @@ Newest last. Each has the choice and the reason.
 | 81 | A copied text to paste hides ↕ for its five minutes | On a narrow phone there is no room for both, and pasting is what one wants just then |
 | 82 | "Larger letters" starts switched on where the phone's own letters are at 130% or more | Someone who needs large letters has said so once already |
 | 83 | Vibration and key sound run on a thread of their own, and late ones are dropped | Android 8 and 11 keep the app waiting for each, up to 29 ms for the slowest twentieth on a virtual Android 11 phone. Nothing may stand between touch and letter |
+| 84 | Avro and Probhat work in address bars and e-mail fields too (owner's decision). A browser's bar opens in the person's own layout, an e-mail field in English | People search in a browser's bar. The price: someone who types in Avro and wants facebook.com slides to English first, or taps the Latin word in the strip |
+| 85 | Bangla gets suggestions in an address bar even where the app asks for none, and nothing there is learnt | The app asks because of addresses. Avro without them writes আম্রা. What somebody looks up is not vocabulary |
+| 86 | One autocorrect switch for Avro and English together, as A with a tick in the strip | It is what one reaches for when a name is changed against one's will. Two switches would need two buttons |

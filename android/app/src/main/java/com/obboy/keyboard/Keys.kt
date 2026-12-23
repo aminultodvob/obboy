@@ -52,7 +52,10 @@ object Layouts {
     private fun plain(c: Char, w: Float = 1f) = Key(Kind.CHAR, w, code = c, literal = true)
     private fun gap() = Key(Kind.GAP, .5f)
 
-    fun build(layout: Int, page: Page, field: Int, numberRow: Boolean, languageKey: Boolean = false): List<List<Key>> {
+    fun build(layout: Int, page: Page, where: Int, numberRow: Boolean, languageKey: Boolean = false): List<List<Key>> {
+        // Bangla in an address field is a search, and wants the usual keys.
+        val address = where == Core.URL || where == Core.EMAIL
+        val field = if (address && layout != Core.ENGLISH) Core.TEXT else where
         val digits = if (numberRow) listOf(digits(layout)) else emptyList()
         val rows = when {
             layout == Core.NUMBER -> numbers()
@@ -61,13 +64,15 @@ object Layouts {
             layout == Core.PROBHAT -> digits + probhat()
             else -> digits + qwerty(layout, field)
         }
-        return if (languageKey && field == Core.TEXT) rows.dropLast(1) + listOf(withLanguage(rows.last())) else rows
+        return if (languageKey && (address || field == Core.TEXT)) rows.dropLast(1) + listOf(withLanguage(rows.last())) else rows
     }
 
     /** The extra key takes its place from the space bar. */
     private fun withLanguage(row: List<Key>) = row.flatMap {
         when (it.kind) {
             Kind.EMOJI -> listOf(it, Key(Kind.LANGUAGE))
+            // Address fields have no emoji.
+            Kind.PAGE -> if (row.any { k -> k.kind == Kind.EMOJI }) listOf(it) else listOf(it, Key(Kind.LANGUAGE))
             Kind.SPACE -> listOf(Key(Kind.SPACE, it.weight - 1f))
             else -> listOf(it)
         }

@@ -54,6 +54,8 @@ class KeyboardView(
         fun wipe() = Unit
         /** Starts or stops listening. */
         fun voice() = Unit
+        /** Turns autocorrect on or off. */
+        fun autocorrect() = Unit
         /** The keys to the left, the right, or 0 for both hands. */
         fun hand(which: Int) = Unit
     }
@@ -123,7 +125,7 @@ class KeyboardView(
     /** The tools were asked for while guesses were in their place. */
     private var tools = false
 
-    private enum class Tool { MORE, CLIPS, HAND, SIZE, THEMES, SETTINGS, VOICE, GLOBE }
+    private enum class Tool { MORE, CLIPS, HAND, SIZE, AUTO, THEMES, SETTINGS, VOICE, GLOBE }
 
     /** What stands on the strip now, and where its middle is. */
     private var shown: List<Pair<Tool, Float>> = emptyList()
@@ -248,6 +250,7 @@ class KeyboardView(
     }
 
     fun update(layout: Int, capital: Boolean, candidates: List<String>, next: Boolean = false) {
+        said = null
         val auto = if (capital) Shift.AUTO else Shift.OFF
         val newShift = if (shift == Shift.OFF || shift == Shift.AUTO) auto else shift
         this.candidates = candidates
@@ -279,6 +282,30 @@ class KeyboardView(
         }
         voice = state
         this.level = level
+        invalidate()
+    }
+
+    /** Whether the space bar puts words right. Null where nothing is corrected, and there is no button for it. */
+    var corrects: Boolean? = null
+        set(v) {
+            if (field == v) return
+            field = v
+            layOut()
+            invalidate()
+        }
+
+    /** A word about what a tap in the strip did. It gives way to typing. */
+    fun say(what: Int) {
+        said = resources.getString(what)
+        removeCallbacks(hush)
+        postDelayed(hush, SAID)
+        invalidate()
+        if (reader.isEnabled) nodes.changed()
+    }
+
+    private var said: String? = null
+    private val hush = Runnable {
+        said = null
         invalidate()
     }
 
@@ -501,6 +528,7 @@ class KeyboardView(
         Tool.CLIPS -> R.string.clips
         Tool.HAND -> if (hand == 0) R.string.hand_one else R.string.hand_both
         Tool.SIZE -> R.string.size
+        Tool.AUTO -> if (corrects == true) R.string.smart_turn_off else R.string.smart_turn_on
         Tool.THEMES -> R.string.themes
         Tool.SETTINGS -> R.string.settings
         Tool.VOICE -> R.string.voice
@@ -891,6 +919,7 @@ class KeyboardView(
             Tool.CLIPS -> listener.openClips()
             Tool.HAND -> listener.hand(if (hand == 0) 2 else 0)
             Tool.SIZE -> listener.openSize()
+            Tool.AUTO -> listener.autocorrect()
             Tool.THEMES -> listener.openThemes()
             Tool.SETTINGS -> listener.menu(Menu.SETTINGS)
             Tool.VOICE -> listener.voice()
@@ -913,7 +942,7 @@ class KeyboardView(
         val tools = tooling
         val leading = when {
             // Something to paste needs the room more.
-            tools -> listOfNotNull(Tool.CLIPS, Tool.HAND.takeIf { !landscape }, Tool.SIZE.takeIf { fresh == null })
+            tools -> listOfNotNull(Tool.CLIPS, Tool.HAND.takeIf { !landscape }, Tool.SIZE.takeIf { fresh == null }, Tool.AUTO.takeIf { fresh == null && corrects != null })
             guessing -> listOf(Tool.MORE)
             else -> emptyList()
         }
@@ -979,6 +1008,7 @@ class KeyboardView(
         val y = strip / 2 + dp(2f)
         search?.let { return drawSearch(c, y, it) }
         if (voice != Voice.State.OFF) return drawVoice(c, y)
+        said?.let { return word(c, it, width / 2f, y, dp(15.5f), above.ink, true, width - 2 * side - dp(24f)) }
         if (!tooling) candidates.forEachIndexed { i, s ->
             val first = i == 0 && !guessing
             val x = (edges[i] + edges[i + 1]) / 2
@@ -996,12 +1026,13 @@ class KeyboardView(
                 Tool.CLIPS -> Icons.clipboard
                 Tool.HAND -> Icons.hand
                 Tool.SIZE -> Icons.height
+                Tool.AUTO -> if (corrects == true) Icons.corrects else Icons.exact
                 Tool.THEMES -> Icons.palette
                 Tool.SETTINGS -> Icons.sliders
                 Tool.VOICE -> Icons.microphone
                 Tool.GLOBE -> Icons.globe
             }
-            icons.draw(c, x, y, if (t == Tool.HAND && hand > 0) above.accent else above.quiet, build = icon)
+            icons.draw(c, x, y, if (t == Tool.HAND && hand > 0 || t == Tool.AUTO && corrects == true) above.accent else above.quiet, build = icon)
         }
         chip.setEmpty()
         if (tooling) fresh?.let { drawChip(c, y, it) }
@@ -1353,6 +1384,7 @@ class KeyboardView(
         private const val BARS = 5
         /** How long the strip tells why it stopped listening. */
         private const val NOTICE = 3500L
+        private const val SAID = 1600L
         /** This much around the middle of a key, of its width and height, is that key and no other. */
         private const val CORE = .3f
         /** No key counts as less likely than this. */

@@ -321,8 +321,8 @@ fn nothing_in_private_fields() {
         (Field::Password, false),
         (Field::Password, true),
         (Field::Text, true),
-        (Field::Email, false),
-        (Field::Url, false),
+        (Field::Url, true),
+        (Field::Email, true),
         (Field::Number, false),
     ] {
         for layout in [Layout::Phonetic, Layout::Probhat, Layout::English] {
@@ -348,6 +348,40 @@ fn nothing_in_private_fields() {
             );
             assert!(!p.out.next);
         }
+    }
+}
+
+/// Addresses in English are typed as they are. Bangla is a search there, and gets the same help
+/// as anywhere, but what is looked for or opened is never learnt.
+#[test]
+fn address_fields_help_in_bangla_and_learn_nothing() {
+    for field in [Field::Url, Field::Email] {
+        let enter = |p: &mut Phone, layout| {
+            p.ev(Event::Field {
+                field,
+                private: false,
+                capitals: Capitals::Sentences,
+                before: String::new(),
+            });
+            p.text.clear();
+            p.ev(Event::Layout(layout));
+        };
+        let mut p = Phone::new(Layout::Phonetic);
+        enter(&mut p, Layout::Phonetic);
+        p.keys("amra taka ");
+        assert_eq!(p.text, "আমরা টাকা ");
+        for _ in 0..3 {
+            p.keys("jhonTu ");
+        }
+        p.keys("ami").ev(Event::Pick(0));
+        assert!(p.e.user.is_empty(), "{field:?} was learnt from");
+
+        let mut p = Phone::new(Layout::English);
+        enter(&mut p, Layout::English);
+        p.keys("teh ");
+        assert_eq!(p.text, "teh ", "addresses are not corrected");
+        assert!(p.strip().is_empty());
+        assert!(p.e.user.is_empty());
     }
 }
 

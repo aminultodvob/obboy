@@ -182,11 +182,11 @@
             android:visibility="gone">
 
             <Switch
-                android:id="@+id/suggest"
+                android:id="@+id/smart"
                 style="@style/Option" />
 
             <Switch
-                android:id="@+id/smart"
+                android:id="@+id/suggest"
                 style="@style/Option" />
 
             <Switch

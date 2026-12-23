@@ -146,51 +146,63 @@ fn switching_layout_keeps_the_word() {
     assert_eq!(t.text(), "আমিok");
 }
 
-#[test]
-fn email_url_password_never_compose_bangla() {
-    for f in [Field::Email, Field::Url, Field::Password] {
-        let mut s = Session::new();
-        s.apply(Event::Layout(Layout::Phonetic));
-        let r = s.apply(Event::Field {
-            field: f,
-            private: false,
-            capitals: Capitals::Sentences,
-            before: String::new(),
-        });
-        assert_eq!(r.layout, Layout::English);
-        let r = s.apply(Event::Key('a'));
-        assert_eq!((r.commit.as_str(), r.composing.as_str()), ("a", ""));
-        assert!(r.candidates.is_empty());
-        let r = s.apply(Event::Field {
-            field: Field::Text,
-            private: false,
-            capitals: Capitals::Sentences,
-            before: String::new(),
-        });
-        assert_eq!(r.layout, Layout::Phonetic, "the user's layout comes back");
-    }
+fn enter_field(s: &mut Session, field: Field) -> Output {
+    s.apply(Event::Field {
+        field,
+        private: false,
+        capitals: Capitals::Sentences,
+        before: String::new(),
+    })
 }
 
 #[test]
-fn a_layout_chosen_inside_a_url_does_not_outlive_it() {
+fn passwords_never_compose_bangla() {
+    let mut s = Session::new();
+    s.apply(Event::Layout(Layout::Phonetic));
+    assert_eq!(enter_field(&mut s, Field::Password).layout, Layout::English);
+    // Not even when asked.
+    assert_eq!(
+        s.apply(Event::Layout(Layout::Probhat)).layout,
+        Layout::English
+    );
+    let r = s.apply(Event::Key('a'));
+    assert_eq!((r.commit.as_str(), r.composing.as_str()), ("a", ""));
+    assert!(r.candidates.is_empty());
+    let r = enter_field(&mut s, Field::Text);
+    assert_eq!(r.layout, Layout::Phonetic, "the user's layout comes back");
+}
+
+/// A browser's address bar is where people search, in Bangla too.
+#[test]
+fn address_bars_keep_the_users_layout() {
+    let mut s = Session::new();
+    s.apply(Event::Layout(Layout::Phonetic));
+    assert_eq!(enter_field(&mut s, Field::Url).layout, Layout::Phonetic);
+    s.apply(Event::Key('k'));
+    assert_eq!(s.apply(Event::Key('h')).composing, "খ");
+    // Another one chosen here is chosen everywhere, as in any field.
+    let r = s.apply(Event::Layout(Layout::English));
+    assert_eq!((r.commit.as_str(), r.layout), ("খ", Layout::English));
+    let r = s.apply(Event::Key('a'));
+    assert_eq!((r.commit.as_str(), r.composing.as_str()), ("a", ""));
+    assert_eq!(enter_field(&mut s, Field::Text).layout, Layout::English);
+}
+
+/// E-mail addresses are in English, but a name can be looked up in Bangla.
+#[test]
+fn email_fields_begin_in_english_and_can_be_changed() {
     let mut s = Session::new();
     s.apply(Event::Layout(Layout::Probhat));
-    s.apply(Event::Field {
-        field: Field::Url,
-        private: false,
-        capitals: Capitals::Sentences,
-        before: String::new(),
-    });
-    s.apply(Event::Layout(Layout::Phonetic));
-    let r = s.apply(Event::Key('k'));
-    assert_eq!(r.commit, "k", "an address field never composes");
-    let r = s.apply(Event::Field {
-        field: Field::Text,
-        private: false,
-        capitals: Capitals::Sentences,
-        before: String::new(),
-    });
-    assert_eq!(r.layout, Layout::Probhat);
+    assert_eq!(enter_field(&mut s, Field::Email).layout, Layout::English);
+    assert_eq!(s.apply(Event::Key('k')).commit, "k");
+    assert_eq!(
+        s.apply(Event::Layout(Layout::Phonetic)).layout,
+        Layout::Phonetic
+    );
+    assert_eq!(s.apply(Event::Key('k')).composing, "ক");
+    // Only for this field.
+    assert_eq!(enter_field(&mut s, Field::Email).layout, Layout::English);
+    assert_eq!(enter_field(&mut s, Field::Text).layout, Layout::Probhat);
 }
 
 #[test]

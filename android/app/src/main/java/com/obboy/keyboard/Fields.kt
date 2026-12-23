@@ -33,10 +33,16 @@ object Fields {
     fun isPrivate(info: EditorInfo): Boolean =
         isSecret(info) || info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
 
-    /** False where the app asks for no suggestions, or would show its own. */
+    /**
+     * False where the app asks for no suggestions, or would show its own. An address bar asks because of addresses,
+     * and there the core helps with Bangla only.
+     */
     fun wantsWords(info: EditorInfo): Boolean = !isPrivate(info) &&
         info.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
-        info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS == 0
+        (info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS == 0 || kind(info) == Core.URL)
+
+    /** Where another layout can be chosen. */
+    fun takesLayouts(info: EditorInfo) = kind(info).let { it == Core.TEXT || it == Core.URL || it == Core.EMAIL }
 
     /** Where the app wants capitals, as [Core.field] takes it. More than one may be set. */
     fun capitals(info: EditorInfo): Int = when {

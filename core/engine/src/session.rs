@@ -140,6 +140,8 @@ pub struct Session {
 struct State {
     /// The layout the user chose, kept while a field forces another.
     chosen: Layout,
+    /// Chosen in an e-mail field, for as long as it lasts.
+    here: Option<Layout>,
     field: Field,
     private: bool,
     capitals: Capitals,
@@ -213,6 +215,7 @@ impl Session {
             erased: None,
             st: State {
                 chosen: Layout::Phonetic,
+                here: None,
                 field: Field::Text,
                 private: false,
                 capitals: Capitals::default(),
@@ -249,9 +252,11 @@ impl Session {
     /// The layout in force: a field may override the user's choice.
     pub fn layout(&self) -> Layout {
         match self.st.field {
-            Field::Text => self.st.chosen,
+            // An address bar is where people search, in Bangla too.
+            Field::Text | Field::Url => self.st.chosen,
             Field::Number => Layout::Number,
-            Field::Email | Field::Url | Field::Password => Layout::English,
+            Field::Email => self.st.here.unwrap_or(Layout::English),
+            Field::Password => Layout::English,
         }
     }
 
@@ -288,9 +293,17 @@ impl Session {
         c
     }
 
-    /// Never in password, incognito, number, email and address fields.
+    /// Never in password, incognito and number fields. Addresses in English are left as typed.
     fn helps(&self) -> bool {
-        self.st.assist.suggest && self.st.field == Field::Text && !self.st.private
+        self.st.assist.suggest && self.has_words() && !self.st.private
+    }
+
+    fn has_words(&self) -> bool {
+        match self.st.field {
+            Field::Text => true,
+            Field::Url | Field::Email => self.layout() != Layout::English,
+            Field::Number | Field::Password => false,
+        }
     }
 
     /// The small Bangla hint on a phonetic key: what it would produce next.
@@ -397,6 +410,7 @@ impl Session {
                 self.st.field = field;
                 self.st.private = private || field == Field::Password;
                 self.st.capitals = capitals;
+                self.st.here = None;
                 self.remember(before);
                 self.st.after = None;
                 self.st.held.clear();
@@ -405,8 +419,11 @@ impl Session {
             }
             Event::Layout(l) => {
                 self.settle(&mut out);
-                if self.st.field == Field::Text && l != Layout::Number {
-                    self.st.chosen = l;
+                match self.st.field {
+                    _ if l == Layout::Number => {}
+                    Field::Text | Field::Url => self.st.chosen = l,
+                    Field::Email => self.st.here = Some(l),
+                    Field::Number | Field::Password => {}
                 }
             }
             Event::Digits(d) => {
@@ -683,7 +700,8 @@ impl Session {
     }
 
     fn learnt(&self, job: Job, out: &mut Output) {
-        if self.st.assist.learn && self.helps() {
+        // What is looked for or opened in an address field is nobody's vocabulary.
+        if self.st.assist.learn && self.helps() && self.st.field == Field::Text {
             out.jobs.push(job);
         }
     }
@@ -836,7 +854,7 @@ impl Session {
     /// How unlikely each key is to come next: 16 for every halving. None where that is not known,
     /// and in fields where nothing should be guessed.
     pub fn unlikely(&self, key: char) -> Option<u8> {
-        if self.st.field != Field::Text || self.st.private || self.st.heard {
+        if !self.has_words() || self.st.private || self.st.heard {
             return None;
         }
         let last = match self.layout() {

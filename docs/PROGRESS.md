@@ -27,7 +27,7 @@ Speed on a phone is not measured either.
 4. In WhatsApp type a long sentence fast with two thumbs. No letter should be lost or swapped.
 5. In WhatsApp tap into the middle of a word, type and delete there. Nothing else should change.
 6. Slide the space bar right, type `ok`, slide left, carry on in Bangla. Slide left again for Probhat.
-7. In Chrome type a web address (English letters, `/` and `-` on the bottom row), then search on a web page.
+7. In Chrome's address bar type `amra` in Avro, then slide the space bar to English and type a web address (`/` and `-` are on the bottom row).
 8. In Gmail fill in To, Subject and the message. Enter should say next, next, new line.
 9. Open a password field. No underline, and the strip stays empty.
 10. Hold the space bar, then slide: the cursor moves by whole letters. In the app, turn on the extra language key, change the height, and see the preview follow. Hold the new key and choose প্রভাত. Type a sentence, turn the phone on its side and back, switch dark mode on.
@@ -39,7 +39,7 @@ Copy something in WhatsApp, open the keyboard and tap the text offered above the
 ## Phase 3: words and suggestions. Done for Android, waiting for a day of real use
 - 194,571 Bangla and 124,730 English words with how common they are and what follows what.
 - Loose spelling (`amra`, `taka`, `porikkha`), endings on known words, the word before, the next word before anything is typed.
-- Smart (default) and Classic, a switch in the app. The exact Avro result and the typed letters are offered too.
+- Smart (default) and Classic, a switch in the app. The exact Avro result and the typed letters are offered too. The A in the strip turns it on and off.
 - English: spelling, apostrophes and capitals are put right only when it is clear.
 - Backspace right after a correction brings back what was typed.
 - Learns this person's words on the phone. They can be forgotten in the app. Never in password, incognito, number, email or address fields, or where an app asks for no suggestions.
@@ -62,7 +62,7 @@ Not done: joining the parts of a word when the cursor is inside it, two-word con
 2. Type `amra`, space, then Backspace once: আম্রা comes back, and stays if you press space.
 3. In English type `teh`, `dont`, `i`. Expect the, don't, I.
 4. Type a name three times with capitals (`jhonTu`), then `jhontu`: your spelling comes first.
-5. Turn "Smart spelling" off and try 1 again: exact Avro.
+5. Turn autocorrect off (the A with a tick above the keys) and try 1 again: exact Avro.
 
 ### Make the word files again
 Put the sources named in `docs/LICENSES.md` in one folder, then `python3 data/build_dict.py FOLDER bn` and `en`.

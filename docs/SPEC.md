@@ -93,7 +93,8 @@ QWERTY, auto-capitals, autocorrect, double-space full stop, suggestions. Same qu
 - Backspace in composing text removes the last typed Latin letter. In finished Bangla text it removes one code point, but never leaves an invisible joiner behind.
 - Digits follow the layout, with a setting for Bangla or English digits everywhere. Decimals stay decimals: `15.5` gives ১৫.৫, not ১৫।৫. Times stay times: `10:30` gives ১০:৩০, not ১০ঃ৩০.
 - Output uses U+09DF য়, U+09DC ড়, U+09DD ঢ়, as in the golden file. Normalise only when looking up words.
-- Email, URL, number, phone and password fields get the right layout automatically. No Bangla composing in email, URL or password fields.
+- Number, phone and password fields get the right layout automatically, and never Bangla in a password. Address bars and other URL fields keep the person's own layout, because people search there; e-mail fields begin in English and can be changed for that field (owner's decision, December 2026). English is never corrected in either, and nothing typed in them is learnt.
+- Autocorrect can be turned on and off with one tap in the strip, and in the settings (owner's decision, December 2026).
 - Enter shows the field's real action: send, search, next, new line.
 
 ## 5. Touch and interaction
