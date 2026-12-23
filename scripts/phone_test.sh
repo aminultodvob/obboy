@@ -33,7 +33,7 @@ grep -q "^OK (" phone-test.txt || exit 1
 
 # Trying to break it, and measuring. Update and restart in between: what was learnt must stay.
 REVIEW=com.obboy.keyboard.ReviewTest
-$RUN -e class "$REVIEW#tenThousandTouches,$REVIEW#timesAndMemory,$REVIEW#teach" $ON | tee phone-review.txt
+$RUN -e class "$REVIEW#openedAgainAndAgain,$REVIEW#tenThousandTouches,$REVIEW#timesAndMemory,$REVIEW#teach" $ON | tee phone-review.txt
 # As in real life, without the test runner, which stops the app by force: does one tap open the keyboard?
 shown_text() {
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null

@@ -41,7 +41,9 @@ class ReviewTest {
     }
 
     private fun start() {
+        val old = main { fields() }
         app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        fresh(old)
         // Starting the tests stops the app by force, and the phone needs a moment to find the keyboard again.
         for (tries in 1..4) {
             val field = device.wait(Until.findObject(By.res(app.packageName, "try_here")), 20_000) ?: broken("the app did not open")
@@ -64,6 +66,21 @@ class ReviewTest {
                 .filter { l -> STATE.any { it in l } }.take(16).forEach { say("  ${it.trim()}") }
         }
         error("the keyboard did not open, ${device.executeShellCommand("settings get secure default_input_method").trim()} is chosen")
+    }
+
+    /** Waits until the new page has replaced the old one. A tap on the old one opens a keyboard that goes with it. */
+    private fun fresh(old: List<EditText>) {
+        val end = SystemClock.uptimeMillis() + 20_000
+        var last: EditText? = null
+        var still = 0
+        while (SystemClock.uptimeMillis() < end) {
+            val now = main { fields().singleOrNull()?.takeIf { it !in old && it.hasWindowFocus() } }
+            still = if (now != null && now === last) still + 1 else 0
+            last = now
+            if (still == 5) return
+            SystemClock.sleep(100)
+        }
+        broken("the app did not open")
     }
 
     /**
@@ -163,6 +180,12 @@ class ReviewTest {
         val e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, at.size, p, c, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
         v.dispatchTouchEvent(e)
         e.recycle()
+    }
+
+    /** The page opened over itself, as from the keyboard's own settings button. One tap must open the keyboard each time. */
+    @Test fun openedAgainAndAgain() {
+        repeat(15) { start() }
+        say("the page opened over itself 15 times, and the keyboard with it")
     }
 
     /** Taps, slides and two fingers at once, anywhere on the keyboard, on every layout and page it wanders into. */
