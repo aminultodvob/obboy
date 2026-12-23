@@ -1,13 +1,18 @@
 package com.obboy.keyboard
 
+import android.app.AlarmManager
+import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
 import android.inputmethodservice.InputMethodService
 import android.os.Looper
 import android.os.SystemClock
+import android.os.UserManager
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,6 +22,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
+import java.io.File
 
 /** Faults found in the review of phase 7, see docs/REVIEW.md. Each test failed before its fix. */
 @RunWith(RobolectricTestRunner::class)
@@ -32,11 +38,10 @@ class PromisesTest {
         shadowOf(Looper.getMainLooper()).idle()
     }
 
-    /** The phone's clock starts in 1970 here, and a clip's age would make no sense. */
-    @Before fun today() {
-        SystemClock.setCurrentTimeMillis(1_798_000_000_000)
-        ReflectionHelpers.setStaticField(ClipStore::class.java, "shared", null)
-    }
+    private var now = System.currentTimeMillis()
+
+    /** Nothing is in memory any more. The disk is as it was. */
+    @Before fun newProcess() = ReflectionHelpers.setStaticField(ClipStore::class.java, "shared", ClipStore(app) { now })
 
     private fun field(private: Boolean) = EditorInfo().apply {
         inputType = InputType.TYPE_CLASS_TEXT
@@ -59,7 +64,9 @@ class PromisesTest {
     }
 
     private fun copy(s: String) {
-        SystemClock.setCurrentTimeMillis(System.currentTimeMillis() + 1000)
+        now += 1000
+        // The clock the phone's clipboard goes by.
+        SystemClock.setCurrentTimeMillis(now)
         clipboard.setPrimaryClip(ClipData.newPlainText("", s))
         settle()
     }
@@ -118,5 +125,69 @@ class PromisesTest {
         c.heard(said, false)
         val r = c.space()!!
         assertEquals(said + " ", (if (r.finish) said else "") + r.commit)
+    }
+
+    private val alarms get() = shadowOf(app.getSystemService(AlarmManager::class.java))
+    private val onDisk get() = File(app.filesDir, "clips.json").run { if (exists()) readText() else "" }
+
+    /** The process may be long gone, so a new one is what wakes up. */
+    @Suppress("DEPRECATION")
+    private fun ring() {
+        val due = alarms.scheduledAlarms.minBy { it.triggerAtMs }
+        now = due.triggerAtMs
+        app.getSystemService(AlarmManager::class.java).cancelAll()
+        newProcess()
+        val to = shadowOf(due.operation).savedIntent.component!!
+        assertTrue("known to the phone", !app.packageManager.getReceiverInfo(to, 0).exported)
+        (Class.forName(to.className).getDeclaredConstructor().newInstance() as BroadcastReceiver).onReceive(app, Intent())
+        settle()
+    }
+
+    @Test fun aDayLaterItIsGoneFromThePhoneThoughNothingWasOpened() {
+        val s = ClipStore.of(app)
+        s.load()
+        settle()
+        val began = now
+        copyTo(s, "one")
+        copyTo(s, "stays")
+        s.pin(s.all.first { it.text == "stays" })
+        now = began + 60 * 60 * 1000
+        copyTo(s, "two")
+
+        ring()
+        assertTrue(now <= began + ClipStore.KEEP + 5000)
+        assertTrue("one" !in onDisk && "two" in onDisk && "stays" in onDisk)
+        ring()
+        assertTrue("two" !in onDisk && "stays" in onDisk)
+        assertTrue("nothing left to wait for", alarms.scheduledAlarms.isEmpty())
+    }
+
+    /** Alarms do not survive a restart of the phone, but the keyboard starts with it. */
+    @Test fun alsoAfterARestart() {
+        val s = ClipStore.of(app)
+        s.load()
+        settle()
+        copyTo(s, "one")
+        app.getSystemService(AlarmManager::class.java).cancelAll()
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+        newProcess()
+        // The keyboard is there before the first unlock, the app's storage is not.
+        val users = shadowOf(app.getSystemService(UserManager::class.java))
+        users.setUserUnlocked(false)
+        service()
+        settle()
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+        users.setUserUnlocked(true)
+        app.sendBroadcast(Intent(Intent.ACTION_USER_UNLOCKED))
+        settle()
+        assertEquals(1, alarms.scheduledAlarms.size)
+        ring()
+        assertTrue("one" !in onDisk)
+    }
+
+    private fun copyTo(s: ClipStore, text: String) {
+        now += 1000
+        s.add(ClipData.newPlainText("", text))
+        settle()
     }
 }

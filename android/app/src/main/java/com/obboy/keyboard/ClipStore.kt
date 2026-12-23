@@ -1,8 +1,11 @@
 package com.obboy.keyboard
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.Context
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.os.UserManager
@@ -19,7 +22,7 @@ class Clip(val text: String, val at: Long, val pinned: Boolean = false)
  * What was copied, for 24 hours, or for as long as it is pinned. Kept in the app's private
  * storage, which the phone encrypts and never backs up. Main thread; the disk has its own.
  */
-class ClipStore(private val context: Context, private val now: () -> Long = System::currentTimeMillis) {
+class ClipStore(private val context: Context, private val now: () -> Long = { System.currentTimeMillis() }) {
     private val file by lazy { AtomicFile(File(context.filesDir, "clips.json")) }
     private val disk = Executors.newSingleThreadExecutor { Thread(it, "clips").apply { isDaemon = true } }
     private val main = Handler(Looper.getMainLooper())
@@ -61,11 +64,44 @@ class ClipStore(private val context: Context, private val now: () -> Long = Syst
             val saved = runCatching { read() }.getOrDefault(emptyList())
             main.post {
                 if (wiped) return@post
+                // Copied while this was being read, and so not on the disk yet.
+                val more = clips.isNotEmpty()
                 clips = merge(clips + saved)
+                if (more) update(clips)
                 prune()
+                watchTheClock()
                 tell()
             }
         }
+    }
+
+    /** Erases what is too old, on the disk too, and then calls [done]. */
+    fun expire(done: () -> Unit) {
+        load()
+        // Behind the reading, and then behind the writing.
+        disk.execute {
+            main.post {
+                due = 0
+                prune()
+                watchTheClock()
+                disk.execute { main.post(done) }
+            }
+        }
+    }
+
+    private var due = 0L
+
+    /** Has the phone wake us when the oldest is a day old. It may be up to an hour late, or longer while it sleeps. */
+    private fun watchTheClock() {
+        if (!loaded) return
+        val next = clips.filter { !it.pinned }.minOfOrNull { it.at + KEEP } ?: 0
+        if (next == due) return
+        due = next
+        val alarms = context.getSystemService(AlarmManager::class.java) ?: return
+        val ring = PendingIntent.getBroadcast(
+            context, 0, Intent(context, ClipsExpired::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        if (next == 0L) alarms.cancel(ring) else alarms.setAndAllowWhileIdle(AlarmManager.RTC, next, ring)
     }
 
     /** False if there is nothing to keep, or the app that copied it marked it as secret. */
@@ -106,6 +142,7 @@ class ClipStore(private val context: Context, private val now: () -> Long = Syst
         loaded = true
         clips = emptyList()
         disk.execute { file.delete() }
+        watchTheClock()
         tell()
     }
     private var wiped = false
@@ -123,6 +160,7 @@ class ClipStore(private val context: Context, private val now: () -> Long = Syst
     private fun update(list: List<Clip>) {
         clips = list
         if (loaded) disk.execute { runCatching { write(list) } }
+        watchTheClock()
         tell()
     }
 

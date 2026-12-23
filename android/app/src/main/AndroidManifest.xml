@@ -70,6 +70,11 @@
             android:name=".VoiceActivity"
             android:exported="false" />
 
+        <!-- Erases what was copied when its day is over. -->
+        <receiver
+            android:name=".ClipsExpired"
+            android:exported="false" />
+
         <!-- Direct boot: people must be able to type before the first unlock. -->
         <service
             android:name=".ObboyService"

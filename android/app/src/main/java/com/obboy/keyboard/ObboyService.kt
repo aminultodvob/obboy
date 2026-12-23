@@ -1,7 +1,10 @@
 package com.obboy.keyboard
 
+import android.content.BroadcastReceiver
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import android.os.Build
@@ -21,6 +24,9 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     private val clips by lazy { ClipStore.of(this) }
     private val clipboard by lazy { getSystemService(ClipboardManager::class.java) }
     private val copied = ClipboardManager.OnPrimaryClipChangedListener(::lookAtClipboard)
+    private val unlocked = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = clips.load()
+    }
     private val speech by lazy { Voice(this, this) }
     private var panel: Panel? = null
     private var search: EmojiSearch? = null
@@ -29,10 +35,14 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         super.onCreate()
         clips.changed = ::showClips
         clipboard.addPrimaryClipChangedListener(copied)
+        // The phone has just started, perhaps, and forgot when a copied text is to be erased.
+        clips.load()
+        registerReceiver(unlocked, IntentFilter(Intent.ACTION_USER_UNLOCKED))
     }
 
     override fun onDestroy() {
         clipboard.removePrimaryClipChangedListener(copied)
+        unregisterReceiver(unlocked)
         clips.changed = {}
         words.close()
         speech.stop()
