@@ -79,6 +79,8 @@ class Voice(private val context: Context, private val host: Host) {
     }
 
     private fun end(state: State) {
+        // Next time every service gets its chance again.
+        if (state == State.FAILED || state == State.NOT_ALLOWED) chosen.remove(language)
         cancel()
         host.voice(state, 0f)
     }
@@ -193,12 +195,19 @@ class Voice(private val context: Context, private val host: Host) {
                     begin(ways.drop(1))
                 }
                 SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> end(State.OFFLINE)
-                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> end(State.NOT_ALLOWED)
+                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> other(State.NOT_ALLOWED)
                 // The turn before may not be over yet.
                 SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_CLIENT ->
-                    if (busy++ < 2) main.postDelayed({ if (live) listen() }, 250L) else end(State.FAILED)
-                else -> end(State.FAILED)
+                    if (busy++ < 2) main.postDelayed({ if (live) listen() }, 250L) else other(State.FAILED)
+                else -> other(State.FAILED)
             }
+        }
+
+        /** A service that never even listened is broken here, so the next one gets its chance. */
+        private fun other(state: State) {
+            if (chosen[language] == ways.first() || ways.size < 2) return end(state)
+            busy = 0
+            begin(ways.drop(1))
         }
 
         override fun onBeginningOfSpeech() = Unit
@@ -212,6 +221,9 @@ class Voice(private val context: Context, private val host: Host) {
 
         /** What worked for each language, for as long as the app runs. */
         private val chosen = HashMap<String, Way>()
+
+        /** For tests. */
+        fun forget() = chosen.clear()
 
         fun available(context: Context) = SpeechRecognizer.isRecognitionAvailable(context)
 

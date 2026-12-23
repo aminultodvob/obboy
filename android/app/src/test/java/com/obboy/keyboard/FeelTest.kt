@@ -314,6 +314,8 @@ class FeelTest {
             val r = Rig("আমি").apply { voice() }
             idle()
             ear().triggerOnError(error)
+            // Refused by one service, the other is asked too.
+            if (state == Voice.State.NOT_ALLOWED) { idle(); ear().triggerOnError(error) }
             assertEquals(state, r.state)
             assertFalse(r.speech.on)
             assertEquals("আমি", r.text)
@@ -326,6 +328,23 @@ class FeelTest {
         idle()
         ear().triggerOnError(SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED)
         assertEquals(Voice.State.NO_LANGUAGE, r.state)
+    }
+
+    @Test fun aBrokenServiceIsPassedOver() {
+        giveThePhoneEars()
+        for (error in listOf(SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS, SpeechRecognizer.ERROR_SERVER_DISCONNECTED)) {
+            val r = Rig().apply { voice() }
+            idle()
+            val first = ShadowSpeechRecognizer.getLatestSpeechRecognizer()
+            repeat(3) { if (ShadowSpeechRecognizer.getLatestSpeechRecognizer() === first) { ear().triggerOnError(error); idle() } }
+            assertTrue("still listening after $error", r.speech.on)
+            assertTrue(ShadowSpeechRecognizer.getLatestSpeechRecognizer() !== first)
+            ear().triggerOnReadyForSpeech(Bundle())
+            ear().triggerOnResults(words("হ্যাঁ"))
+            assertEquals("হ্যাঁ ", r.text)
+            r.voice()
+            Voice.forget()
+        }
     }
 
     // ---- Pictures ----
