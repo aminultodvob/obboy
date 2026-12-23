@@ -27,7 +27,6 @@ class Key(
 ) {
     var label = ""
     var hint = ""
-    var hint2 = ""
     /** What is drawn. */
     val box = RectF()
     /** What answers to touch: no gaps between neighbours. */
@@ -36,7 +35,7 @@ class Key(
 
 object Layouts {
     private val ROWS = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
-    private val SHIFTED = mapOf('[' to '{', ']' to '}', '/' to '?', ',' to '<', '.' to '>')
+    private val SHIFTED = mapOf('[' to '{', ']' to '}')
 
     /** Holding a letter types the symbol that phone keyboards in Bangladesh have taught people to expect. */
     val HELD = "q৳w%e_r;t<y>u+i=o[p]a@s#d&f*g-h!j?k(l)z\"b'n:m/".chunked(2).associate { it[0] to it.substring(1) }
@@ -48,8 +47,8 @@ object Layouts {
     private val BANGLA_STOPS = listOf(".") + STOPS.take(8) + "ঃ" + STOPS.drop(8)
 
     private fun page(p: Page, w: Float) = Key(Kind.PAGE, w, page = p)
-    private fun letter(c: Char) =
-        Key(Kind.CHAR, code = c, up = SHIFTED[c] ?: c.uppercaseChar(), shifts = true, hold = listOfNotNull(HELD[c]))
+    private fun letter(c: Char, w: Float = 1f, first: String? = null) =
+        Key(Kind.CHAR, w, c, SHIFTED[c] ?: c.uppercaseChar(), shifts = true, hold = listOfNotNull(first, HELD[c].takeIf { c.isLetter() }))
     private fun plain(c: Char, w: Float = 1f) = Key(Kind.CHAR, w, code = c, literal = true)
     private fun gap() = Key(Kind.GAP, .5f)
 
@@ -89,21 +88,18 @@ object Layouts {
         )
     }
 
-    private fun probhat(): List<List<Key>> {
-        val r = ROWS.map { row -> row.map { letter(it) } }
-        // ঞ and ৎ sit on Shift+7 and Shift+8 on a computer.
-        val hasanta = Key(Kind.CHAR, code = '/', up = '*', shifts = true, hold = listOf("ঞ", "ৎ", ZWNJ, ZWJ))
-        return listOf(
-            r[0],
-            r[1] + letter('['),
-            listOf(Key(Kind.SHIFT)) + r[2] + hasanta + Key(Kind.BACKSPACE),
-            listOf(
-                page(Page.SYMBOLS, 1.3f), Key(Kind.EMOJI), letter(','), Key(Kind.SPACE, 3.2f),
-                letter(']'), Key(Kind.CHAR, code = '.', up = '>', shifts = true, hold = BANGLA_STOPS, lines = 2),
-                Key(Kind.ENTER, 1.5f),
-            ),
-        )
-    }
+    /** Every key where Probhat users in Bangladesh have it on their phones: twelve, nine, nine. */
+    private fun probhat(): List<List<Key>> = listOf(
+        "qwertyuiop[]".map { letter(it) },
+        listOf(Key(Kind.GAP, .6f)) + ROWS[1].map { if (it == 'f') letter(it, 1.2f, "ৎ") else letter(it, 1.2f) } + Key(Kind.GAP, .6f),
+        listOf(Key(Kind.SHIFT, 1.5f)) + ROWS[2].map { if (it == 'z') letter(it, 1f, "\u09cd\u09af") else letter(it) } + listOf(
+            // On a computer ৃ is Shift and the comma, ঁ is Shift and the full stop, ঞ is Shift and 7.
+            Key(Kind.CHAR, code = '<', up = '&', shifts = true, hold = listOf("ঞ", "ৎ")),
+            Key(Kind.CHAR, code = '/', up = '>', shifts = true, hold = listOf("ৎ", "ঞ", ZWNJ, ZWJ)),
+            Key(Kind.BACKSPACE, 1.5f),
+        ),
+        bottom(Core.PROBHAT, Core.TEXT, page(Page.SYMBOLS, 1.3f)),
+    )
 
     private fun bottom(layout: Int, field: Int, first: Key): List<Key> {
         val left = when (field) {
@@ -114,7 +110,7 @@ object Layouts {
         val right = when {
             field == Core.EMAIL || field == Core.URL -> plain('.')
             layout == Core.ENGLISH -> Key(Kind.CHAR, code = '.', up = '!', hold = STOPS, lines = 2)
-            layout == Core.PROBHAT -> Key(Kind.CHAR, code = '.', up = '!', upLiteral = true)
+            layout == Core.PROBHAT -> Key(Kind.CHAR, code = '.', up = '!', upLiteral = true, hold = BANGLA_STOPS, lines = 2)
             // In Avro ^ is chandrabindu.
             else -> Key(Kind.CHAR, code = '.', up = '^', hold = BANGLA_STOPS, lines = 2)
         }

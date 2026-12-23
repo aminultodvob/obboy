@@ -83,7 +83,7 @@ Each key writes its character directly. Letters below agree in two independent s
 | p | প | ফ | | [ | ে | ৈ | | / | ্ | ? |
 | & | ঞ | | | ] | ো | ৌ | | * | ৎ | |
 
-`\` is ZWNJ and `` ` `` is ZWJ. A phone has fewer keys than a computer, so the vowel signs on `[` `]`, hasanta on `/`, and ঞ ৎ ৃ ঁ must all be visible or one gesture away. Keep the letter positions exactly. Propose the arrangement of the extra keys and show me a picture before building it.
+`\` is ZWNJ and `` ` `` is ZWJ. A phone has fewer keys than a computer, so the vowel signs on `[` `]`, hasanta on `/`, and ঞ ৎ ৃ ঁ must all be visible or one gesture away. Keep the letter positions exactly. On the phone (owner's decision, December 2026) the rows are `q`…`p` ে ো, then `a`…`l`, then `z`…`m` ৃ ্, with ঁ as the second sign of ্ and ঞ as the second sign of ৃ. Signs are drawn alone, without a dotted circle.
 
 ### 4.3 English
 QWERTY, auto-capitals, autocorrect, double-space full stop, suggestions. Same quality bar as Bangla.

@@ -174,9 +174,25 @@ class KeyboardTest {
 
     @Test fun probhatExtraKeys() {
         val r = Rig().use(Core.PROBHAT)
-        listOf('k', '[', '/', ']').forEach { r.tap(r.of(it)) }
-        listOf('[', ']', '/', ',', '.').forEach { r.flick(r.of(it)) }
-        assertEquals("কে্ো" + "ৈৌৎৃঁ", r.text)
+        listOf('k', '[', '/', ']', '<').forEach { r.tap(r.of(it)) }
+        listOf('[', ']', '/', '<', ',').forEach { r.flick(r.of(it)) }
+        assertEquals("কে্োৃ" + "ৈৌঁঞ?", r.text)
+        val h = Rig().use(Core.PROBHAT).type("k")
+        h.hold('z')
+        h.type("n")
+        h.hold('f')
+        assertEquals("ক্যনৎ", h.text)
+    }
+
+    /** The places people know from the phones they have now. */
+    @Test fun probhatKeysAreWherePeopleKnowThem() {
+        val r = Rig().use(Core.PROBHAT)
+        fun line(y: Char) = "qwertyuiop[]asdfghjklzxcvbnm</".filter { r.of(it).box.top == r.of(y).box.top }.toList().sortedBy { r.of(it).box.left }
+        fun label(c: Char) = r.of(c).label.trim('\u00a0')
+        assertEquals("দ ূ ী র ট এ ু ি ও প ে ো", line('q').joinToString(" ", transform = ::label))
+        assertEquals("া স ড ত গ হ জ ক ল", line('a').joinToString(" ", transform = ::label))
+        assertEquals("\u09df শ চ আ ব ন ম ৃ ্", line('z').joinToString(" ", transform = ::label))
+        assertTrue(r.view.allLabels().none { '\u25cc' in it })
     }
 
     @Test fun flickGivesTheSecondLetter() {

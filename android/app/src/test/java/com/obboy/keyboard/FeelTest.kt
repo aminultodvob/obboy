@@ -127,23 +127,24 @@ class FeelTest {
             for (c in s) of(c).box.let { tap(it.centerX(), it.centerY()) }
         }
 
-        fun hold(c: Char, slide: Float) {
+        /** Holds a key and slides to what its menu offers, whichever side that is. */
+        fun hold(c: Char, pick: String) {
             val b = of(c).box
             send(MotionEvent.ACTION_DOWN, b.centerX(), b.centerY())
             shadowOf(Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
-            send(MotionEvent.ACTION_MOVE, b.centerX() + slide * d, b.centerY())
-            send(MotionEvent.ACTION_UP, b.centerX() + slide * d, b.centerY())
+            val x = view.findInMenu(pick)!!.first
+            send(MotionEvent.ACTION_MOVE, x, b.centerY())
+            send(MotionEvent.ACTION_UP, x, b.centerY())
         }
     }
 
     @Test fun aHeldConjunctIsPartOfTheWord() {
-        // In Avro the menu opens to the left of k, in Probhat there is room to its right.
         val r = Rig().type("r")
-        r.hold('k', slide = -48f)
+        r.hold('k', "ক্ষ")
         r.type("a")
         assertEquals("রক্ষা", r.text)
         val p = Rig(start = Core.PROBHAT).type("r")
-        p.hold('k', slide = 48f)
+        p.hold('k', "ক্ষ")
         p.type("a")
         assertEquals("রক্ষা", p.text)
     }

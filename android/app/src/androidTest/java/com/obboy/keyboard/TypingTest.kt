@@ -239,10 +239,15 @@ class TypingTest {
         type("r")
         val k = at('k')
         val now = SystemClock.uptimeMillis()
-        val side = Point(k.x - (48 * app.resources.displayMetrics.density).toInt(), k.y)
         touch(MotionEvent.ACTION_DOWN, now, k)
         SystemClock.sleep(700)
         shot("conjuncts")
+        // Which side it opens to depends on the width of the phone.
+        var side = k
+        test.runOnMainSync {
+            val xy = IntArray(2).also(view()!!::getLocationOnScreen)
+            side = Point(xy[0] + view()!!.findInMenu("ক্ষ")!!.first.toInt(), k.y)
+        }
         touch(MotionEvent.ACTION_MOVE, now, side)
         touch(MotionEvent.ACTION_UP, now, side)
         type("a ")

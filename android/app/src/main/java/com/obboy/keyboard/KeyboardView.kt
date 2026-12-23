@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
@@ -302,10 +303,7 @@ class KeyboardView(
         // Flicking to a capital needs no hint. The symbol under a long press does.
         layout != Core.PROBHAT && k.shifts -> Layouts.HELD[k.code].orEmpty()
         k.up == k.code -> k.code.toString()
-        layout == Core.PROBHAT && k.shifts -> {
-            if (k.code == '/') k.hint2 = "ঞ"
-            visible(other)
-        }
+        layout == Core.PROBHAT && k.shifts -> visible(other)
         k.up == '^' -> visible("\u0981")
         !k.shifts -> k.up.toString()
         else -> ""
@@ -491,7 +489,7 @@ class KeyboardView(
     /** What a key is called. A phonetic key also says the Bangla it would write next. */
     private fun spoken(k: Key): String = when (k.kind) {
         Kind.CHAR -> {
-            val sign = k.label.removePrefix("\u25cc")
+            val sign = k.label.removePrefix(SEAT)
             val name = signs[sign] ?: sign
             if (layout == Core.PHONETIC && k.shifts && page == Page.LETTERS) {
                 val next = core.hints((if (shift != Shift.OFF) k.up else k.code).toString())[0]
@@ -521,6 +519,18 @@ class KeyboardView(
         Kind.LANGUAGE -> resources.getString(R.string.key_language)
         Kind.PAGE -> resources.getString(if (k.page == Page.LETTERS) R.string.key_letters else R.string.key_symbols)
         Kind.GAP -> ""
+    }
+
+    /** For tests. */
+    fun allLabels() = keys.flatMap { listOf(it.label, it.hint) }
+
+    /** For tests: the middle of what an open menu offers. */
+    fun findInMenu(s: String): Pair<Float, Float>? {
+        val t = touches.values.firstOrNull { s in it.menu } ?: return null
+        val m = menuBounds(t, RectF())
+        val columns = t.menu.size / t.lines
+        val i = t.menu.indexOf(s)
+        return m.left + m.width() / columns * (i % columns + .5f) to m.top + m.height() / t.lines * (i / columns + .5f)
     }
 
     /** For tests. */
@@ -1172,23 +1182,36 @@ class KeyboardView(
         val second = small * if (layout == Core.PROBHAT && k.shifts) 1.15f else 1f
         val y = b.top + tall * .2f
         val sign = if (number) palette.numberHint else palette.hint
-        corner(c, k.hint, b.right - dp(5f), y, second, Paint.Align.RIGHT, sign)
-        corner(c, k.hint2, b.left + dp(5f), y, second, Paint.Align.LEFT, sign)
+        corner(c, k.hint, b.right - dp(5f), y, second, sign)
     }
 
-    private fun corner(c: Canvas, s: String, x: Float, y: Float, size: Float, side: Paint.Align, color: Int) {
+    /** Ends at [x]. */
+    private fun corner(c: Canvas, s: String, x: Float, y: Float, size: Float, color: Int) {
         if (s.isEmpty()) return
         val p = face(s, false)
-        p.textAlign = side
         p.textSize = size
         p.color = faded(color)
-        c.drawText(s, x, y + size * .34f, p)
+        if (!s.startsWith(SEAT)) return c.drawText(s, x - p.measureText(s) / 2, y + size * .34f, p)
+        // A lone sign may hang high or low: its ink goes where a letter would be.
+        val at = x - ink(s, p).width() / 2f + off(s, p)
+        c.drawText(s, at, y - ink(s, p).exactCenterY(), p)
+    }
+
+    /** Where a sign without a letter really is. Its empty seat takes room but shows nothing. */
+    private fun ink(s: String, p: Paint) = inked.also { p.getTextBounds(s, 0, s.length, it) }
+    private val inked = Rect()
+
+    /** How far to move text so that its ink, not its room, is in the middle. */
+    private fun off(s: String, p: Paint): Float {
+        p.textAlign = Paint.Align.LEFT
+        val b = ink(s, p)
         p.textAlign = Paint.Align.CENTER
+        return p.measureText(s) / 2 - b.exactCenterX()
     }
 
     /** Our Latin face for Latin, the Bangla face for everything it does not have. */
     private fun face(s: String, bold: Boolean): Paint {
-        val bengali = s.any { it in '\u0964'..'\u09ff' || it == '\u25cc' }
+        val bengali = s.any { it in '\u0964'..'\u09ff' || it == SEAT[0] }
         return if (bengali) { if (bold) banglaBold else bangla } else { if (bold) latinBold else latin }
     }
 
@@ -1200,7 +1223,7 @@ class KeyboardView(
         p.color = color
         val wide = p.measureText(s)
         if (wide > room) p.textSize = size * room / wide
-        c.drawText(s, x, y + p.textSize * .335f, p)
+        c.drawText(s, if (s.startsWith(SEAT)) x + off(s, p) else x, y + p.textSize * .335f, p)
     }
 
     private fun pageName(p: Page) = when (p) {
@@ -1294,10 +1317,13 @@ class KeyboardView(
         private const val TURN = 160L
         private val LAYOUT_NAMES = listOf("অভ্র", "প্রভাত", "English")
 
-        /** Signs that need a letter get a dotted circle to sit on. Joiners get a name. */
+        /** An empty place for a sign to sit on. Without it the phone draws a dotted circle there. */
+        private const val SEAT = "\u00a0"
+
+        /** Signs stand alone, as on every Bangla phone keyboard. */
         fun visible(s: String): String = when {
             s.isEmpty() -> s
-            s[0] in '\u0981'..'\u0983' || s[0] in '\u09be'..'\u09cd' -> "\u25cc$s"
+            s[0] in '\u0981'..'\u0983' || s[0] in '\u09be'..'\u09cd' -> "$SEAT$s"
             else -> s
         }
     }
