@@ -184,7 +184,8 @@ class ReviewTest {
             }
         }
         own.sort()
-        say("of that our own work, ${own.size} keys: half within ${own[own.size / 2] / 1000f} ms, 95% within ${own[own.size * 95 / 100] / 1000f} ms")
+        say("of that on the main thread, field included, ${told(own)}")
+        parts()
 
         val shows = List(8) {
             device.pressBack()
@@ -201,6 +202,69 @@ class ReviewTest {
         SystemClock.sleep(3000)
         val m = Debug.MemoryInfo().also(Debug::getMemoryInfo)
         say("memory with the app's page, the keyboard and emoji open: ${m.totalPss / 1024} MB in all, own ${m.totalPrivateDirty / 1024} MB")
+    }
+
+    private fun told(l: List<Long>) = l.sorted().let { "${it.size} keys: half within ${it[it.size / 2] / 1000f} ms, 95% within ${it[it.size * 95 / 100] / 1000f} ms" }
+
+    /** Which part of a key press takes how long, one by one, without the app's field. */
+    private fun parts() {
+        val nobody = object : KeyboardView.Listener {
+            override fun key(code: Char) = Unit
+            override fun text(s: String) = Unit
+            override fun space() = Unit
+            override fun enter() = Unit
+            override fun backspace() = Unit
+            override fun moveCursor(forward: Boolean) = false
+            override fun language(step: Int) = Unit
+            override fun pick(index: Int) = Unit
+            override fun openEmoji() = Unit
+            override fun openClips() = Unit
+            override fun openThemes() = Unit
+            override fun pasteFresh() = Unit
+            override fun closeSearch() = Unit
+            override fun menu(choice: Int) = Unit
+            override fun nextKeyboard() = Unit
+        }
+        val real = main { panel()!!.keys }
+        val core = main { Core().apply { layout(Core.PHONETIC) } }
+        val view = main {
+            KeyboardView(real.context, core, nobody).apply {
+                numberRow = true
+                slides = true
+                measure(View.MeasureSpec.makeMeasureSpec(real.width, View.MeasureSpec.EXACTLY), 0)
+                layout(0, 0, measuredWidth, measuredHeight)
+            }
+        }
+        val node = android.graphics.RenderNode("keys").apply { setPosition(0, 0, view.width, view.height) }
+        val took = LinkedHashMap<String, ArrayList<Long>>()
+        fun time(name: String, act: () -> Unit) {
+            val began = System.nanoTime()
+            act()
+            took.getOrPut(name) { ArrayList() } += (System.nanoTime() - began) / 1000
+        }
+        val words = listOf("আমরা", "আমরাই", "amra")
+        repeat(8) {
+            for (c in "amrabanglalikhi") {
+                main {
+                    val b = view.findKey { it.kind == Kind.CHAR && it.code == c }!!.box
+                    val now = SystemClock.uptimeMillis()
+                    time("finding the key") {
+                        send(view, MotionEvent.ACTION_DOWN, now, b.centerX() to b.centerY())
+                        send(view, MotionEvent.ACTION_UP, now, b.centerX() to b.centerY())
+                    }
+                    time("the core") { core.key(c) }
+                    time("the strip") { view.update(Core.PHONETIC, false, words) }
+                    time("the vibration") { real.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP) }
+                    time("drawing") {
+                        view.draw(node.beginRecording())
+                        node.endRecording()
+                    }
+                }
+                SystemClock.sleep(30)
+            }
+            main { core.space() }
+        }
+        for ((name, l) in took) say("$name, ${told(l)}")
     }
 
     /** First of two runs. Between them the app is updated and the phone restarted. */

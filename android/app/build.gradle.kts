@@ -43,6 +43,16 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
+    // For measuring on a phone: as fast as a release, but signed for tests, and with nothing renamed. See scripts/phone_test.sh.
+    if (project.hasProperty("measure")) {
+        buildTypes.create("measure") {
+            initWith(buildTypes.getByName("release"))
+            isMinifyEnabled = false
+            isShrinkResources = false
+            signingConfig = signingConfigs.getByName("debug")
+        }
+        testBuildType = "measure"
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

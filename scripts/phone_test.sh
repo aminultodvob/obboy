@@ -47,3 +47,12 @@ adb shell wm dismiss-keyguard
 $RUN -e class "$REVIEW#remember" $ON | tee -a phone-review.txt
 if crashed; then exit 1; fi
 [ "$(grep -c "^OK (" phone-review.txt)" = 2 ]
+
+# The numbers that count come from a build like the one people get, not from the slower debug build.
+./gradlew --quiet -Pmeasure assembleMeasure assembleMeasureAndroidTest
+adb install -r app/build/outputs/apk/measure/app-measure.apk
+adb install -r app/build/outputs/apk/androidTest/measure/app-measure-androidTest.apk
+adb shell cmd package compile -m speed -f com.obboy.keyboard
+echo "MEASURED ON A RELEASE-LIKE BUILD" | tee -a phone-review.txt
+$RUN -e class "$REVIEW#timesAndMemory" $ON | tee -a phone-review.txt
+[ "$(grep -c "^OK (" phone-review.txt)" = 3 ]
