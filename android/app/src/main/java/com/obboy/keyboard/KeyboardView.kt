@@ -332,7 +332,12 @@ class KeyboardView(
         val labels = core.labels(layout, base)
         val hints = core.labels(layout, other)
         chars.forEachIndexed { i, k ->
-            k.label = if (k.literal) k.code.toString() else visible(labels[i])
+            k.label = when {
+                k.literal -> k.code.toString()
+                // Avro's key says ^, as on a computer. The preview over the finger shows the sign it writes.
+                page != Page.LETTERS && k.code == '^' -> "^"
+                else -> visible(labels[i])
+            }
             k.hint = hintFor(k, hints[i])
         }
         refreshHints()
@@ -349,8 +354,9 @@ class KeyboardView(
         layout != Core.PROBHAT && k.shifts -> Layouts.HELD[k.code].orEmpty()
         k.up == k.code -> k.code.toString()
         layout == Core.PROBHAT && k.shifts -> visible(other)
+        k.upText != null -> k.upText
         k.up == '^' -> visible("\u0981")
-        !k.shifts -> k.up.toString()
+        !k.shifts -> visible(k.up.toString())
         else -> ""
     }
 
@@ -362,7 +368,8 @@ class KeyboardView(
             rebuild()
         }
 
-    private val clean get() = signs == 2 || signs == 0 && palette.calm
+    /** A calm theme leaves the letters bare. The symbol pages keep their corners: nobody knows those by heart. */
+    private val clean get() = signs == 2 || signs == 0 && palette.calm && page == Page.LETTERS
 
     private fun ascii(c: Char) = if (c in ' '..'~') c else ' '
 
@@ -547,7 +554,9 @@ class KeyboardView(
 
     /** What a key is called. A phonetic key also says the Bangla it would write next. */
     private fun spoken(k: Key): String = when (k.kind) {
-        Kind.CHAR -> {
+        Kind.CHAR -> if (k.code == Layouts.TAB) resources.getString(R.string.key_tab)
+        else if (k.code == Layouts.ZWNJ[0]) resources.getString(R.string.key_split)
+        else {
             val sign = k.label.removePrefix(SEAT)
             val name = signNames[sign] ?: sign
             if (layout == Core.PHONETIC && k.shifts && page == Page.LETTERS) {
@@ -808,7 +817,7 @@ class KeyboardView(
                 // Before the core answers, so its automatic capital can win.
                 val once = shift == Shift.ON || shift == Shift.AUTO
                 if (once) shift = Shift.OFF
-                if (if (second) k.upLiteral else k.literal) listener.text(c.toString()) else listener.key(c)
+                if (if (second) k.upLiteral else k.literal) listener.text(k.upText?.takeIf { second } ?: c.toString()) else listener.key(c)
                 if (once && shift == Shift.OFF) rebuild()
             }
             Kind.SPACE -> if (switches(t)) listener.language(if (t.slide > 0) -1 else 1) else listener.space()
@@ -1164,7 +1173,7 @@ class KeyboardView(
         val b = k.box
         val surface = when {
             k.kind == Kind.ENTER -> Skin.Surface.ACTION
-            k.kind != Kind.CHAR && k.kind != Kind.SPACE -> Skin.Surface.QUIET
+            k.kind != Kind.CHAR && k.kind != Kind.SPACE || k.code == Layouts.TAB -> Skin.Surface.QUIET
             k.kind == Kind.CHAR && rows.size == 5 && k.hit.top == strip -> Skin.Surface.NUMBER
             else -> Skin.Surface.KEY
         }
@@ -1260,12 +1269,21 @@ class KeyboardView(
             return
         }
         // Letters without a hint keep the same baseline as their neighbours.
-        val low = k.hint.isNotEmpty() || k.shifts && !clean
-        word(c, k.label, b.centerX(), b.top + tall * if (low) (if (large && !latin) .63f else .58f) else .5f, size, ink, false, room)
+        val low = k.hint.isNotEmpty() || k.shifts && !clean || page != Page.LETTERS
+        val drawn = drawnFor(k.code)
+        if (drawn != null) icons.draw(c, b.centerX(), b.top + tall * if (low) .56f else .5f, if (k.code == Layouts.TAB) palette.quiet else ink, build = drawn)
+        else word(c, k.label, b.centerX(), b.top + tall * if (low) (if (large && !latin) .63f else .58f) else .5f, size, ink, false, room)
         val second = small * if (layout == Core.PROBHAT && k.shifts) 1.15f else 1f
         val y = b.top + tall * .2f
         val sign = if (number) palette.numberHint else palette.hint
         corner(c, k.hint, b.right - dp(5f), y, second, sign)
+    }
+
+    /** Two keys write what cannot be seen, so they are drawn. */
+    private fun drawnFor(c: Char) = when (c) {
+        Layouts.TAB -> Icons.tab
+        Layouts.ZWNJ[0] -> Icons.split
+        else -> null
     }
 
     /** Ends at [x]. */
@@ -1274,7 +1292,7 @@ class KeyboardView(
         val p = face(s, false)
         p.textSize = size
         p.color = faded(color)
-        if (!s.startsWith(SEAT)) return c.drawText(s, x - p.measureText(s) / 2, y + size * .34f, p)
+        if (!s.startsWith(SEAT) && s != "৺") return c.drawText(s, x - p.measureText(s) / 2, y + size * .34f, p)
         // A lone sign may hang high or low: its ink goes where a letter would be.
         val at = x - ink(s, p).width() / 2f + off(s, p)
         c.drawText(s, at, y - ink(s, p).exactCenterY(), p)
@@ -1317,7 +1335,7 @@ class KeyboardView(
 
     private fun drawPopup(c: Canvas, t: Touch, open: Float) {
         val menu = t.menu
-        if (menu.isEmpty() && t.now.kind != Kind.CHAR) return
+        if (menu.isEmpty() && (t.now.kind != Kind.CHAR || !t.flick && drawnFor(t.now.code) != null)) return
         val m = menuBounds(t, rect)
         val r = dp(14f)
         c.save()
@@ -1357,7 +1375,7 @@ class KeyboardView(
 
     private fun popupText(k: Key, second: Boolean, flick: Boolean): String {
         val c = if (second) k.up else k.code
-        if (if (second) k.upLiteral else k.literal) return c.toString()
+        if (if (second) k.upLiteral else k.literal) return visible(k.upText?.takeIf { second } ?: c.toString())
         val s = visible(core.labels(layout, ascii(c).toString())[0])
         // On a flick show the Bangla too, as the finger covers the key.
         return if (flick && layout == Core.PHONETIC && k.shifts) "$s ${visible(core.hints(c.toString())[0])}" else s

@@ -51,6 +51,17 @@ class Icons(private val density: Float) {
             lines(12f, 9.7f, 16.6f, 14.3f)
             lines(16.6f, 9.7f, 12f, 14.3f)
         }
+        val tab: Path.() -> Unit = {
+            lines(3.5f, 12f, 16f, 12f)
+            lines(11.5f, 7f, 16.5f, 12f, 11.5f, 17f)
+            lines(20.5f, 6f, 20.5f, 18f)
+        }
+        /** Two halves of a conjunct moving apart. */
+        val split: Path.() -> Unit = {
+            for (y in listOf(4f, 10.3f, 16.6f)) lines(12f, y, 12f, y + 3.4f)
+            poly(7.5f, 8.8f, 7.5f, 15.2f, 3f, 12f)
+            poly(16.5f, 8.8f, 16.5f, 15.2f, 21f, 12f)
+        }
         val globe: Path.() -> Unit = {
             addCircle(12f, 12f, 9f, CW)
             addOval(8f, 3f, 16f, 21f, CW)
