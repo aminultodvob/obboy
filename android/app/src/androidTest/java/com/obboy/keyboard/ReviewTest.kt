@@ -108,6 +108,18 @@ class ReviewTest {
         return "$window with $chosen"
     }
 
+    /** A touch may have asked for a page that is still on its way, and would land on top of the next one. */
+    private fun landed(): String {
+        var last = front()
+        for (i in 1..20) {
+            SystemClock.sleep(500)
+            val now = front()
+            if (now == last && !now.startsWith("null")) return now
+            last = now
+        }
+        return last
+    }
+
     private fun broken(why: String): Nothing {
         shot("broken")
         say("in front: ${front()}")
@@ -161,7 +173,7 @@ class ReviewTest {
             if (round % 50 == 25) device.setOrientationLeft() else if (round % 50 == 40) device.setOrientationNatural()
             if (round % 40 == 39) device.executeShellCommand("cmd uimode night ${if (round % 80 == 39) "yes" else "no"}")
             val there = runCatching { main { panel()?.isShown == true } }.getOrDefault(false)
-            if (!there) { away++; say("round $round left for ${front()}"); start() }
+            if (!there) { away++; say("round $round left for ${landed()}"); start() }
             main {
                 val v = panel() ?: return@main
                 repeat(50) {
