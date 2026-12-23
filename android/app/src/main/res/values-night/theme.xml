@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ground">#05181B</color>
-    <color name="card">#14363B</color>
-    <color name="ink">#F2FCFB</color>
-    <color name="soft">#C3E2E0</color>
-    <color name="accent">#86DCD8</color>
+    <color name="ground">#181716</color>
+    <color name="card">#262422</color>
+    <color name="ink">#E8E1D6</color>
+    <color name="soft">#C9C0B4</color>
+    <color name="accent">#DCC197</color>
     <style name="App" parent="android:Theme.DeviceDefault.NoActionBar">
         <item name="android:windowBackground">@color/ground</item>
         <item name="android:colorBackground">@color/ground</item>

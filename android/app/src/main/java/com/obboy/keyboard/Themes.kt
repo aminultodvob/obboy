@@ -532,7 +532,7 @@ object Themes {
     private fun byId(context: Context, id: String, dark: Boolean) =
         ALL.firstOrNull { it.id == id && it.dark == dark }
             ?: Recipes.own(context).firstOrNull { it.id == id && it.palette.dark == dark }?.palette
-            ?: if (dark) MONSOON_NIGHT else MONSOON
+            ?: if (dark) KOHL else MUSLIN
 
     private fun night(context: Context) = context.resources.configuration.uiMode and
         Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES

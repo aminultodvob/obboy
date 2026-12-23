@@ -35,7 +35,7 @@ class TypingTest {
         val id = "${app.packageName}/.ObboyService"
         device.executeShellCommand("ime enable $id")
         device.executeShellCommand("ime set $id")
-        Prefs(app).run { layout = Core.PHONETIC; dayTheme = "monsoon"; nightTheme = "monsoon_night"; autoTheme = true; hand = 0 }
+        Prefs(app).run { layout = Core.PHONETIC; dayTheme = "muslin"; nightTheme = "kohl"; autoTheme = true; hand = 0 }
         app.startActivity(
             Intent(app, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
@@ -173,18 +173,18 @@ class TypingTest {
     @Test fun aThemeIsPutOnFromTheKeyboard() {
         test.runOnMainSync { service().openThemes() }
         shot("themes")
-        val card = By.desc(app.getString(R.string.theme_kohl))
+        val card = By.desc(app.getString(R.string.theme_still_night))
         device.wait(Until.findObject(card), WAIT)
         // The app above has a card of its own for it.
         device.findObjects(card).maxBy { it.visibleBounds.centerY() }.click()
-        until("the theme did not change") { Themes.current(app).id == "kohl" }
+        until("the theme did not change") { Themes.current(app).id == "still_night" }
         SystemClock.sleep(500)
-        shot("themes-kohl")
+        shot("themes-still-night")
         test.runOnMainSync { service().closeSheet() }
         SystemClock.sleep(300)
         type("ami ")
         shows("আমি ")
-        shot("kohl")
+        shot("still-night")
     }
 
     @Test fun emojiByTapAndBySearch() {

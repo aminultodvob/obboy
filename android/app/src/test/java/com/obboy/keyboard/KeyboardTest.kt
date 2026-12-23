@@ -616,10 +616,20 @@ class KeyboardTest {
         }
     }
 
+    @Test @Config(qualifiers = "+night") fun aNewPhoneAtNightWearsKohl() {
+        assertEquals("kohl", Themes.current(RuntimeEnvironment.getApplication()).id)
+        save("home-new-night", Robolectric.buildActivity(MainActivity::class.java).setup().get().window.decorView)
+    }
+
+    @Test fun aNewPhoneByDayWearsMuslin() {
+        assertEquals("muslin", Themes.current(RuntimeEnvironment.getApplication()).id)
+        save("home-new-day", Robolectric.buildActivity(MainActivity::class.java).setup().get().window.decorView)
+    }
+
     @Test fun aChosenThemeShowsAtOnceAndBothAreRemembered() {
         val context = RuntimeEnvironment.getApplication()
         fun named(id: String) = Themes.ALL.first { it.id == id }
-        assertEquals("monsoon", Themes.current(context).id)
+        assertEquals("muslin", Themes.current(context).id)
         Themes.choose(context, named("lily"))
         assertEquals("lily", Themes.current(context).id)
         assertTrue(Prefs(context).autoTheme)

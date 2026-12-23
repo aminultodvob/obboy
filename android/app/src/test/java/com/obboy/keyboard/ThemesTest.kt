@@ -87,7 +87,7 @@ class ThemesTest {
         Recipes.save(app, made.copy(action = Color.GREEN))
         assertEquals(Color.GREEN, Recipes.own(app).single().action)
         Recipes.remove(app, made.id)
-        assertEquals("one that is gone falls back", "monsoon", Themes.current(app).id.removeSuffix("_night"))
+        assertEquals("one that is gone falls back", if (made.palette.dark) "kohl" else "muslin", Themes.current(app).id)
     }
 
     @Test fun photosNoThemeUsesAreRemoved() {

@@ -14,11 +14,11 @@ class Prefs(context: Context) {
         set(v) = store.edit().putInt("layout", v).apply()
 
     var dayTheme: String
-        get() = store.getString("dayTheme", null) ?: "monsoon"
+        get() = store.getString("dayTheme", null) ?: "muslin"
         set(v) = store.edit().putString("dayTheme", v).apply()
 
     var nightTheme: String
-        get() = store.getString("nightTheme", null) ?: "monsoon_night"
+        get() = store.getString("nightTheme", null) ?: "kohl"
         set(v) = store.edit().putString("nightTheme", v).apply()
 
     /** The keyboard goes light and dark with the phone. */
