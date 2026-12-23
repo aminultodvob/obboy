@@ -1,5 +1,5 @@
 //! The state machine, tested through a model of a text field.
-use obboy_core::{Digits, Event, Field, Layout, Session};
+use obboy_core::{Digits, Event, Field, Layout, Output, Session};
 
 /// A text field that applies results the way the phone does.
 struct Screen {
@@ -309,13 +309,18 @@ fn random_input_never_breaks() {
         let l = [Layout::Phonetic, Layout::Probhat, Layout::English][round % 3];
         let mut t = Screen::new(l);
         for _ in 0..80 {
-            match next(12) {
+            match next(14) {
                 0..=6 => t.ev(Event::Key(keys[next(keys.len())])),
                 7 | 8 => t.ev(Event::Backspace { selection: false }),
                 9 => t.ev(Event::Space),
                 10 => t.ev(Event::Text(
                     ["ক্ষ", "👩‍👩‍👧", "৳", "\u{200d}", "x"][next(5)].into(),
                 )),
+                11 => t.ev(Event::Restore),
+                12 => t.ev(Event::Heard {
+                    text: ["", "ভালো আছি", "ok"][next(3)].into(),
+                    done: next(2) == 0,
+                }),
                 _ => t.ev(Event::Pick(next(3) as u32)),
             };
             assert_eq!(t.comp, t.s.composing());
@@ -354,4 +359,123 @@ fn agrees_with_a_second_avro_engine() {
             assert_eq!(ours.convert(&w), theirs.convert(&w), "{w}");
         }
     }
+}
+
+fn typed(s: &mut Session, keys: &str) {
+    for c in keys.chars() {
+        s.apply(Event::Key(c));
+    }
+}
+
+fn heard(s: &mut Session, text: &str, done: bool) -> Output {
+    s.apply(Event::Heard {
+        text: text.into(),
+        done,
+    })
+}
+
+#[test]
+fn a_held_key_offers_its_conjuncts() {
+    let s = Session::new();
+    assert_eq!(s.conjuncts(Layout::Phonetic, 'k'), "ক্ষ ক্ত ক্র ক্ল ক্স");
+    assert_eq!(s.conjuncts(Layout::Probhat, 'q'), "দ্ধ ন্দ দ্য দ্ব দ্র");
+    assert_eq!(s.conjuncts(Layout::Phonetic, 'a'), "");
+    assert_eq!(s.conjuncts(Layout::English, 'k'), "");
+}
+
+#[test]
+fn a_conjunct_is_part_of_the_word() {
+    let mut s = Session::new();
+    typed(&mut s, "r");
+    s.apply(Event::Text("ক্ষ".into()));
+    assert_eq!(s.composing(), "রক্ষ");
+    typed(&mut s, "a");
+    assert_eq!(s.composing(), "রক্ষা");
+    s.apply(Event::Layout(Layout::Probhat));
+    typed(&mut s, " r");
+    s.apply(Event::Text("ক্ষ".into()));
+    typed(&mut s, "a");
+    assert!(s.before().ends_with(" রক্ষা"));
+}
+
+#[test]
+fn speech_shows_as_it_is_heard() {
+    let mut s = Session::new();
+    typed(&mut s, "ami");
+    let o = heard(&mut s, "ভালো", false);
+    assert_eq!((o.commit.as_str(), o.composing.as_str()), ("আমি", " ভালো"));
+    let o = heard(&mut s, "ভালো আছি", false);
+    assert_eq!((o.commit.as_str(), o.composing.as_str()), ("", " ভালো আছি"));
+    let o = heard(&mut s, "ভালো আছি 5", true);
+    assert_eq!(
+        (o.commit.as_str(), o.composing.as_str()),
+        (" ভালো আছি ৫ ", "")
+    );
+    // A full stop closes up.
+    let o = s.apply(Event::Text("।".into()));
+    assert_eq!((o.delete, o.commit.as_str()), (1, "।"));
+    // Nothing more was heard.
+    let o = heard(&mut s, "", true);
+    assert_eq!(
+        (o.delete, o.commit.as_str(), o.composing.as_str()),
+        (0, "", "")
+    );
+}
+
+#[test]
+fn a_key_keeps_what_was_heard() {
+    let mut s = Session::new();
+    heard(&mut s, "ভালো", false);
+    let o = s.apply(Event::Key('k'));
+    assert_eq!((o.commit.as_str(), o.composing.as_str()), ("ভালো", "ক"));
+}
+
+#[test]
+fn spoken_english_starts_with_a_capital() {
+    let mut s = Session::new();
+    s.apply(Event::Layout(Layout::English));
+    assert_eq!(heard(&mut s, "hello there", true).commit, "Hello there ");
+    assert_eq!(heard(&mut s, "my friend", true).commit, "my friend ");
+}
+
+#[test]
+fn a_backspace_can_be_taken_back() {
+    let mut s = Session::new();
+    typed(&mut s, "ami");
+    let del = Event::Backspace { selection: false };
+    s.apply(del.clone());
+    assert_eq!(s.apply(Event::Restore).composing, "আমি");
+    s.apply(Event::Space);
+    s.apply(del.clone());
+    s.apply(del);
+    assert_eq!(s.apply(Event::Restore).commit, "ি");
+    assert_eq!(s.before(), "আমি");
+    // Only once.
+    assert_eq!(s.apply(Event::Restore).commit, "");
+}
+
+#[test]
+fn whole_words_back() {
+    use obboy_core::cursor::words_back;
+    let t = "আমি ভালো আছি। ";
+    assert_eq!(words_back(t, 1), "আছি। ".encode_utf16().count());
+    assert_eq!(words_back(t, 2), "ভালো আছি। ".encode_utf16().count());
+    assert_eq!(words_back(t, 9), t.encode_utf16().count());
+    assert_eq!(words_back("a b\n", 1), 1);
+    assert_eq!(words_back("a b\n", 2), 2);
+    assert_eq!(words_back("", 3), 0);
+}
+
+#[test]
+fn likely_keys() {
+    let mut s = Session::new();
+    typed(&mut s, "k");
+    // "kh" and "ka" are common, "kq" is not.
+    assert!(s.unlikely('a').unwrap() + 32 < s.unlikely('q').unwrap());
+    s.apply(Event::Field {
+        field: Field::Password,
+        private: false,
+        before: String::new(),
+    });
+    assert_eq!(s.unlikely('a'), None);
 }

@@ -76,6 +76,34 @@ class Editor(private val connection: () -> InputConnection?) {
         return true
     }
 
+    /** Where the cursor stood when marking began. */
+    private var anchor = UNKNOWN
+
+    /** Marks text before the cursor, as long as [size] says. The cursor's own place is kept. */
+    fun mark(size: (CharSequence) -> Int): Boolean {
+        val ic = connection() ?: return false
+        if (!known) return false
+        if (anchor == UNKNOWN) {
+            if (start != end) return false
+            if (composing > 0) ic.finishComposingText()
+            composing = 0
+            anchor = end
+        }
+        // Read from where the mark began, whatever is marked now.
+        ic.beginBatchEdit()
+        ic.setSelection(anchor, anchor)
+        val n = size(ic.getTextBeforeCursor(MARKED, 0) ?: "")
+        start = maxOf(0, anchor - n)
+        end = anchor
+        ic.setSelection(start, end)
+        ic.endBatchEdit()
+        return true
+    }
+
+    fun endMark() {
+        anchor = UNKNOWN
+    }
+
     /** Text of length [n] now stands where the composing text or the selection was. */
     private fun put(n: Int) {
         if (!known) return
@@ -112,5 +140,7 @@ class Editor(private val connection: () -> InputConnection?) {
     companion object {
         private const val UNKNOWN = -1
         const val CONTEXT = 64
+        /** As far back as words can be marked in one go. */
+        private const val MARKED = 1000
     }
 }

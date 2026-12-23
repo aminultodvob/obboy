@@ -3,6 +3,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Voice typing only, asked for when it is first used. The phone's own speech service does the rest. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="false"
@@ -29,6 +39,10 @@
 
         <activity
             android:name=".MakerActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".VoiceActivity"
             android:exported="false" />
 
         <!-- Direct boot: people must be able to type before the first unlock. -->

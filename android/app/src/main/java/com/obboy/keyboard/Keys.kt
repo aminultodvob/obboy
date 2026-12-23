@@ -19,6 +19,7 @@ class Key(
     val upLiteral: Boolean = literal,
     /** Shift swaps [code] and [up]. False for punctuation that only shares a key. */
     val shifts: Boolean = false,
+    /** What holding it offers, before the conjuncts of its letter. */
     val hold: List<String> = emptyList(),
     /** How many lines [hold] fills. */
     val lines: Int = 1,
@@ -37,13 +38,6 @@ object Layouts {
     private val ROWS = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
     private val SHIFTED = mapOf('[' to '{', ']' to '}', '/' to '?', ',' to '<', '.' to '>')
 
-    private val CONJUNCTS = mapOf(
-        'k' to "ক্ষ ক্ত ক্র ক্ল", 'g' to "গ্র গ্ন গ্ল গ্ধ", 'c' to "চ্চ চ্ছ ঞ্চ শ্চ", 'j' to "জ্ঞ জ্জ জ্ব জ্য",
-        't' to "ত্র ত্ত ত্ব ত্য", 'd' to "দ্ধ দ্ব দ্র দ্য", 'n' to "ন্ত ন্দ ন্ধ ন্ন", 'p' to "প্র প্ত প্ল প্য",
-        'b' to "ব্র ব্দ ব্য ব্ব", 'm' to "ম্প ম্ব ম্ভ ম্ম", 'l' to "ল্প ল্ট ল্ল ল্ড", 's' to "স্ত স্থ স্ট স্ব",
-        'h' to "হ্য হ্ন হ্ম হ্র",
-    ).mapValues { it.value.split(' ') }
-
     /** Holding a letter types the symbol that phone keyboards in Bangladesh have taught people to expect. */
     val HELD = "q৳w%e_r;t<y>u+i=o[p]a@s#d&f*g-h!j?k(l)z\"b'n:m/".chunked(2).associate { it[0] to it.substring(1) }
 
@@ -54,8 +48,8 @@ object Layouts {
     private val BANGLA_STOPS = listOf(".") + STOPS.take(8) + "ঃ" + STOPS.drop(8)
 
     private fun page(p: Page, w: Float) = Key(Kind.PAGE, w, page = p)
-    private fun letter(c: Char, more: List<String> = emptyList()) =
-        Key(Kind.CHAR, code = c, up = SHIFTED[c] ?: c.uppercaseChar(), shifts = true, hold = listOfNotNull(HELD[c]) + more)
+    private fun letter(c: Char) =
+        Key(Kind.CHAR, code = c, up = SHIFTED[c] ?: c.uppercaseChar(), shifts = true, hold = listOfNotNull(HELD[c]))
     private fun plain(c: Char, w: Float = 1f) = Key(Kind.CHAR, w, code = c, literal = true)
     private fun gap() = Key(Kind.GAP, .5f)
 
@@ -86,9 +80,7 @@ object Layouts {
     }
 
     private fun qwerty(layout: Int, field: Int): List<List<Key>> {
-        val r = ROWS.map { row ->
-            row.map { letter(it, if (layout == Core.PHONETIC) CONJUNCTS[it].orEmpty() else emptyList()) }
-        }
+        val r = ROWS.map { row -> row.map { letter(it) } }
         return listOf(
             r[0],
             listOf(gap()) + r[1] + gap(),

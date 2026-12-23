@@ -68,6 +68,18 @@ impl Worker {
     }
 }
 
+/// What [`ObSession::labels`] tells.
+#[derive(Clone, Copy)]
+pub enum About {
+    Label(Layout),
+    /// The Bangla a phonetic key would produce next.
+    Hint,
+    /// What a held key offers, with spaces between.
+    Conjuncts(Layout),
+    /// How unlikely the key is to come next, as a number.
+    Unlikely,
+}
+
 pub struct ObSession {
     session: Session,
     generation: u32,
@@ -112,14 +124,19 @@ impl ObSession {
         Some(&self.last)
     }
 
-    /// Labels (`hints` false) or phonetic hints (true) for each key in `keys`,
-    /// each as u8 length + UTF-8.
-    pub fn labels(&self, layout: Option<Layout>, keys: &[u8]) -> Vec<u8> {
+    /// Something about each key in `keys`, as u8 length + UTF-8.
+    pub fn labels(&self, what: About, keys: &[u8]) -> Vec<u8> {
         let mut out = Vec::with_capacity(keys.len() * 8);
         for &k in keys {
-            let s = match layout {
-                Some(l) => self.session.label(l, k as char).to_string(),
-                None => self.session.hint(k as char),
+            let k = k as char;
+            let s = match what {
+                About::Label(l) => self.session.label(l, k).to_string(),
+                About::Hint => self.session.hint(k),
+                About::Conjuncts(l) => self.session.conjuncts(l, k),
+                About::Unlikely => self
+                    .session
+                    .unlikely(k)
+                    .map_or(String::new(), |n| n.to_string()),
             };
             out.push(s.len() as u8);
             out.extend_from_slice(s.as_bytes());
@@ -184,6 +201,12 @@ fn decode(kind: u32, arg: u32, text: &[u8]) -> Option<Event> {
             smart: arg & 2 != 0,
             learn: arg & 4 != 0,
         }),
+        // 11 comes from the worker, see [`ObSession::event`].
+        12 => Event::Heard {
+            text: text(),
+            done: arg == 1,
+        },
+        13 => Event::Restore,
         _ => return None,
     })
 }
@@ -347,7 +370,8 @@ pub fn learnt(w: &Worker) -> Option<Vec<u8>> {
         .flatten()
 }
 
-/// What each key in `keys` shows in `layout`, or its hint if `layout` is 255.
+/// What each key in `keys` shows in layout `which`, the conjuncts it offers if 64 is added,
+/// its hint if `which` is 255, or how unlikely it is to come next if 254.
 ///
 /// # Safety
 /// As [`ob_event`].
@@ -361,14 +385,16 @@ pub unsafe extern "C" fn ob_labels(
     cap: usize,
 ) -> usize {
     let Some(s) = s.as_ref() else { return 0 };
-    let which = match which {
-        255 => None,
-        l => match layout(l) {
-            Some(l) => Some(l),
-            None => return 0,
+    let what = match which {
+        255 => About::Hint,
+        254 => About::Unlikely,
+        n => match (n & 0x40 != 0, layout(n & !0x40)) {
+            (false, Some(l)) => About::Label(l),
+            (true, Some(l)) => About::Conjuncts(l),
+            _ => return 0,
         },
     };
-    let r = catch_unwind(AssertUnwindSafe(|| s.labels(which, bytes(keys, len))));
+    let r = catch_unwind(AssertUnwindSafe(|| s.labels(what, bytes(keys, len))));
     r.map_or(0, |r| copy_out(&r, out, cap))
 }
 
@@ -415,23 +441,21 @@ pub unsafe extern "C" fn ob_emoji(
     text.len()
 }
 
-/// How many UTF-16 units the cursor moves to pass one letter: back over the end
-/// of `text`, or forward over its start.
+/// How many UTF-16 units the cursor moves to pass one letter: forward over the start of
+/// `text` if `how` is 0, back over its end if 1. From 2 on, back over `how - 1` words.
 ///
 /// # Safety
 /// `text` is readable for `len` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn ob_step(text: *const u8, len: usize, back: bool) -> usize {
+pub unsafe extern "C" fn ob_step(text: *const u8, len: usize, how: u32) -> usize {
     if len == 0 {
         return 0;
     }
     let text = String::from_utf8_lossy(std::slice::from_raw_parts(text, len));
-    catch_unwind(|| {
-        if back {
-            obboy_core::cursor::step_back(&text)
-        } else {
-            obboy_core::cursor::step_forward(&text)
-        }
+    catch_unwind(|| match how {
+        0 => obboy_core::cursor::step_forward(&text),
+        1 => obboy_core::cursor::step_back(&text),
+        n => obboy_core::cursor::words_back(&text, n as usize - 1),
     })
     .unwrap_or(0)
 }
@@ -484,11 +508,11 @@ mod tests {
     fn labels_come_from_the_core() {
         let s = ObSession::new();
         assert_eq!(
-            s.labels(Some(Layout::Probhat), b"k"),
+            s.labels(About::Label(Layout::Probhat), b"k"),
             [&[3][..], "ক".as_bytes()].concat()
         );
         assert_eq!(
-            s.labels(None, b"k1"),
+            s.labels(About::Hint, b"k1"),
             [&[3][..], "ক".as_bytes(), &[0]].concat()
         );
     }
@@ -540,9 +564,9 @@ mod tests {
     fn steps_over_whole_letters() {
         let t = "আমক্ষা";
         unsafe {
-            assert_eq!(ob_step(t.as_ptr(), t.len(), true), 4);
-            assert_eq!(ob_step(t.as_ptr(), t.len(), false), 1);
-            assert_eq!(ob_step(std::ptr::null(), 0, true), 0);
+            assert_eq!(ob_step(t.as_ptr(), t.len(), 1), 4);
+            assert_eq!(ob_step(t.as_ptr(), t.len(), 0), 1);
+            assert_eq!(ob_step(std::ptr::null(), 0, 1), 0);
         }
     }
 }

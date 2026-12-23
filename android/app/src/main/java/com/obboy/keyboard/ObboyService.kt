@@ -10,7 +10,7 @@ import android.view.View
 import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
 
-class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
+class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Voice.Host {
     private val core by lazy { Core() }
     private val prefs by lazy { Prefs(this) }
     private val editor = Editor { currentInputConnection }
@@ -21,6 +21,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
     private val clips by lazy { ClipStore(this) }
     private val clipboard by lazy { getSystemService(ClipboardManager::class.java) }
     private val copied = ClipboardManager.OnPrimaryClipChangedListener(::lookAtClipboard)
+    private val speech by lazy { Voice(this, this) }
     private var panel: Panel? = null
     private var search: EmojiSearch? = null
 
@@ -33,6 +34,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
     override fun onDestroy() {
         clipboard.removePrimaryClipChangedListener(copied)
         words.close()
+        speech.stop()
         super.onDestroy()
     }
 
@@ -53,11 +55,19 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
         settings(it)
     }
 
+    /** Never where the words are secret: they may be heard by more than this phone. */
+    private fun canHear() = prefs.voice && !Fields.isPrivate(info) && info.inputType != 0 &&
+        Fields.kind(info) != Core.NUMBERS && Voice.available(this)
+
     private fun settings(it: KeyboardView) {
         it.numberRow = prefs.numberRow
         it.languageKey = prefs.languageKey
         it.tallness = prefs.height / 100f
         it.living = prefs.hints
+        it.hand = prefs.hand
+        it.feedback.buzz = prefs.buzz
+        it.feedback.sound = prefs.sound
+        it.hears = canHear()
     }
 
     /** The system bar takes the keyboard's colour, so the keyboard reaches the edge of the screen. */
@@ -94,8 +104,12 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
     }
 
     private fun begin(attribute: EditorInfo, restarting: Boolean) {
-        if (!restarting) closePanels()
+        if (!restarting) {
+            speech.stop()
+            closePanels()
+        }
         info = attribute
+        view?.hears = canHear()
         // Whatever was composing belongs to the field that had it.
         currentInputConnection?.finishComposingText()
         editor.begin(attribute.initialSelStart, attribute.initialSelEnd)
@@ -112,6 +126,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
         super.onStartInputView(attribute, restarting)
         // Settings may have changed while the keyboard was hidden.
         if (!restarting) {
+            Feel.load(prefs)
             Themes.current(this).let { if (it !== panel?.palette) panel?.dress(it) }
             panel?.palette?.let(::colourSystemBar)
             view?.let(::settings)
@@ -138,12 +153,14 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         if (!editor.selectionChanged(oldSelStart, oldSelEnd, newSelStart, newSelEnd)) return
+        speech.stop()
         val before = if (Fields.isSecret(info) || newSelStart != newSelEnd) "" else editor.textBefore()
         apply(core.cursorMoved(before, if (before.isEmpty()) 0 else editor.after()))
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
         view?.cancelAll()
+        speech.stop()
         words.save()
         super.onFinishInputView(finishingInput)
     }
@@ -157,16 +174,23 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
 
     // ---- From the keys ----
 
-    override fun key(code: Char) = search?.key(code) ?: apply(core.key(code))
+    override fun key(code: Char) = search?.key(code) ?: typing { core.key(code) }
 
-    override fun text(s: String) = search?.text(s) ?: apply(core.text(s))
+    override fun text(s: String) = search?.text(s) ?: typing { core.text(s) }
 
-    override fun space() = search?.space() ?: apply(core.space())
+    override fun space() = search?.space() ?: typing { core.space() }
+
+    /** Typing ends listening, and what was heard so far stays. */
+    private inline fun typing(act: () -> Core.Result?) {
+        speech.stop()
+        apply(act())
+    }
 
     override fun pick(index: Int) = search?.let { emoji(it.results[index].base) } ?: apply(core.pick(index))
 
     override fun enter() {
         if (search != null) return openEmoji()
+        speech.stop()
         val action = Fields.action(info)
         apply(core.enter(newline = action == KeyboardView.Action.NEW_LINE && info.inputType != 0))
         if (info.inputType == 0) {
@@ -179,6 +203,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
     override fun backspace() {
         if (search?.backspace() == false) return openEmoji()
         if (search != null) return
+        speech.stop()
         if (info.inputType == 0) return editor.sendKey(KeyEvent.KEYCODE_DEL)
         var r = core.backspace(editor.hasSelection) ?: return
         if (r.deleteKey) {
@@ -206,6 +231,50 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
         return true
     }
 
+    private var marking = false
+
+    override fun mark(words: Int): Boolean {
+        // The text of password fields is never read.
+        if (search != null || info.inputType == 0 || Fields.isSecret(info)) return false
+        if (!marking) {
+            if (editor.hasSelection) return false
+            // The letter that went when the finger came down is part of the first word.
+            apply(core.restore())
+            marking = true
+        }
+        return editor.mark { core.words(it, words) }
+    }
+
+    override fun wipe() {
+        marking = false
+        editor.endMark()
+        if (editor.hasSelection) apply(core.backspace(true))
+        apply(core.cursorMoved(editor.textBefore(), editor.after()))
+    }
+
+    override fun hand(which: Int) {
+        prefs.hand = which
+        view?.hand = which
+    }
+
+    // ---- Voice ----
+
+    override fun voice() {
+        if (speech.on) return speech.stop()
+        if (!Voice.allowed(this)) {
+            requestHideSelf(0)
+            startActivity(Intent(this, VoiceActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
+        speech.start(Voice.language(prefs.layout))
+    }
+
+    override fun heard(words: String, done: Boolean) = apply(core.heard(words, done))
+
+    override fun voice(state: Voice.State, level: Float) {
+        view?.hear(state, level)
+    }
+
     override fun menu(choice: Int) {
         if (choice == KeyboardView.Menu.SETTINGS) {
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -216,7 +285,11 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
 
     private fun switchTo(layout: Int) {
         prefs.layout = layout
+        val listening = speech.on
+        speech.stop()
         apply(core.layout(layout))
+        // The other language, without another tap.
+        if (listening) speech.start(Voice.language(layout))
         search?.let { view?.update(it.core.layout(layout)!!.layout, false, emptyList(), false) }
     }
 
@@ -235,6 +308,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
     }
 
     override fun openClips() {
+        speech.stop()
         panel?.run { show(clips) }
     }
 
@@ -245,6 +319,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
     // ---- Themes ----
 
     override fun openThemes() {
+        speech.stop()
         panel?.run { show(themes) }
     }
 
@@ -265,6 +340,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
 
     /** New views, same field. */
     private fun dress() {
+        speech.stop()
         val p = Themes.current(this)
         panel?.dress(p)
         colourSystemBar(p)
@@ -288,6 +364,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
     // ---- Emoji ----
 
     override fun openEmoji() {
+        speech.stop()
         if (search != null) endSearch()
         panel?.run { show(emoji) }
     }

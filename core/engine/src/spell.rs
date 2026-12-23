@@ -186,6 +186,39 @@ fn joined_ways(letter: u8, c: Context) -> Ways {
     }
 }
 
+/// The plainest spelling of a word, for counting which key follows which.
+pub fn usual(word: &[char]) -> String {
+    let mut keys = String::new();
+    let mut c = Context::default();
+    let mut bare = false;
+    for &x in word {
+        let l = b(x);
+        let consonant = is_consonant(l);
+        if bare && consonant && !c.joined {
+            keys.push('o');
+        }
+        if x == '\u{9cd}' {
+            c.joined = true;
+            continue;
+        }
+        if x == '\u{200d}' {
+            continue;
+        }
+        let table = if c.joined { joined_ways(l, c) } else { ways(l) };
+        // Few people type capitals.
+        let small = |w: &&(&str, i32)| w.0.bytes().all(|k| !k.is_ascii_uppercase());
+        if let Some((w, _)) = table.iter().filter(small).min_by_key(|w| w.1) {
+            keys.push_str(w);
+        }
+        bare = consonant;
+        c = Context {
+            last: l,
+            ..Context::default()
+        };
+    }
+    keys
+}
+
 fn is_sign(l: u8) -> bool {
     (b('\u{09be}')..=b('\u{09cc}')).contains(&l)
 }

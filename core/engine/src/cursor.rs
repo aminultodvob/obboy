@@ -15,6 +15,21 @@ pub fn step_forward(after: &str) -> usize {
     letters(after).next().map_or(0, units)
 }
 
+/// UTF-16 units from the end of `before` back over `n` words and the spaces after them.
+/// A new line stands alone.
+pub fn words_back(before: &str, n: usize) -> usize {
+    let mut rest = before;
+    for _ in 0..n {
+        let word = rest.trim_end_matches([' ', '\u{a0}']);
+        if let Some(line) = word.strip_suffix('\n') {
+            rest = line;
+            continue;
+        }
+        rest = word.trim_end_matches(|c: char| !c.is_whitespace());
+    }
+    units(&before[rest.len()..])
+}
+
 fn units(s: &str) -> usize {
     s.encode_utf16().count()
 }

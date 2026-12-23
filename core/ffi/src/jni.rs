@@ -118,9 +118,9 @@ pub unsafe extern "system" fn Java_com_obboy_keyboard_Core_nativeStep(
     _: jclass,
     buf: jlong,
     len: jint,
-    back: jint,
+    how: jint,
 ) -> jint {
-    crate::ob_step(buf as *const u8, len.max(0) as usize, back != 0) as jint
+    crate::ob_step(buf as *const u8, len.max(0) as usize, how as u32) as jint
 }
 
 /// # Safety

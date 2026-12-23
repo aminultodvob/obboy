@@ -83,4 +83,24 @@ class Prefs(context: Context) {
     var digits: Int
         get() = store.getInt("digits", 0)
         set(v) = store.edit().putInt("digits", v).apply()
+
+    /** One hand: 0 both, 1 the keys stand to the left, 2 to the right. */
+    var hand: Int
+        get() = store.getInt("hand", 0)
+        set(v) = store.edit().putInt("hand", v).apply()
+
+    /** 0 none, 1 light, 2 as the phone does it, 3 strong. */
+    var buzz: Int
+        get() = store.getInt("buzz", 2)
+        set(v) = store.edit().putInt("buzz", v).apply()
+
+    /** Loudness of the keys in percent, 0 for silence. */
+    var sound: Int
+        get() = store.getInt("sound", 0)
+        set(v) = store.edit().putInt("sound", v).apply()
+
+    /** A microphone above the keys. */
+    var voice: Boolean
+        get() = store.getBoolean("voice", true)
+        set(v) = store.edit().putBoolean("voice", v).apply()
 }

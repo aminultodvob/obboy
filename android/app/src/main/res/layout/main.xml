@@ -13,6 +13,7 @@
         android:orientation="vertical">
 
         <TextView
+            android:id="@+id/name"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/app_name"
@@ -194,6 +195,66 @@
                 style="@style/Choice"
                 android:text="@string/digits_english" />
         </RadioGroup>
+
+        <TextView
+            style="@style/Head"
+            android:text="@string/touch" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/card"
+            android:orientation="vertical"
+            android:paddingTop="14dp"
+            android:paddingBottom="14dp"
+            android:tag="card">
+
+            <TextView
+                android:id="@+id/buzz_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:textSize="17sp" />
+
+            <SeekBar
+                android:id="@+id/buzz"
+                android:layout_width="match_parent"
+                android:layout_height="44dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/card"
+            android:orientation="vertical"
+            android:paddingTop="14dp"
+            android:paddingBottom="14dp"
+            android:tag="card">
+
+            <TextView
+                android:id="@+id/sound_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:textSize="17sp" />
+
+            <SeekBar
+                android:id="@+id/sound"
+                android:layout_width="match_parent"
+                android:layout_height="44dp" />
+        </LinearLayout>
+
+        <TextView
+            style="@style/Head"
+            android:text="@string/voice" />
+
+        <Switch
+            android:id="@+id/voice"
+            style="@style/Option" />
 
         <TextView
             style="@style/Head"

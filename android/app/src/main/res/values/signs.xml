@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What TalkBack calls the letters and signs that do not say their own name. Bangla in every language. -->
+<resources>
+    <string-array name="sign_names" translatable="false">
+        <item>া|আ-কার</item>
+        <item>ি|হ্রস্ব ই-কার</item>
+        <item>ী|দীর্ঘ ঈ-কার</item>
+        <item>ু|হ্রস্ব উ-কার</item>
+        <item>ূ|দীর্ঘ ঊ-কার</item>
+        <item>ৃ|ঋ-কার</item>
+        <item>ে|এ-কার</item>
+        <item>ৈ|ঐ-কার</item>
+        <item>ো|ও-কার</item>
+        <item>ৌ|ঔ-কার</item>
+        <item>্|হসন্ত</item>
+        <item>ং|অনুস্বার</item>
+        <item>ঃ|বিসর্গ</item>
+        <item>ঁ|চন্দ্রবিন্দু</item>
+        <item>।|দাঁড়ি</item>
+        <item>ৎ|খণ্ড ত</item>
+        <item>ই|হ্রস্ব ই</item>
+        <item>ঈ|দীর্ঘ ঈ</item>
+        <item>উ|হ্রস্ব উ</item>
+        <item>ঊ|দীর্ঘ ঊ</item>
+        <item>জ|বর্গীয় জ</item>
+        <item>য|অন্তঃস্থ য</item>
+        <item>য়|অন্তঃস্থ অ</item>
+        <item>ণ|মূর্ধন্য ণ</item>
+        <item>ন|দন্ত্য ন</item>
+        <item>শ|তালব্য শ</item>
+        <item>ষ|মূর্ধন্য ষ</item>
+        <item>স|দন্ত্য স</item>
+        <item>ড়|ড-এ শূন্য ড়</item>
+        <item>ঢ়|ঢ-এ শূন্য ঢ়</item>
+    </string-array>
+</resources>

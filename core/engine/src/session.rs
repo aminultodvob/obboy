@@ -2,7 +2,7 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use crate::engine::{is_letter, Ask, Job, Reply};
 use crate::suggest::Script;
-use crate::{avro::Avro, probhat};
+use crate::{avro::Avro, conjunct, probhat, touch};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
@@ -65,6 +65,13 @@ pub enum Event {
     /// A tap on the suggestion strip.
     Pick(u32),
     Assist(Assist),
+    /// What the phone heard so far. `done` when it will not change its mind any more.
+    Heard {
+        text: String,
+        done: bool,
+    },
+    /// Takes back the last Backspace.
+    Restore,
     /// What came of a [`Job::Suggest`].
     Suggested(Reply),
 }
@@ -111,6 +118,9 @@ const JOINERS: [char; 2] = ['\u{200c}', '\u{200d}'];
 pub struct Session {
     avro: Avro,
     st: State,
+    /// What the last Backspace took: the keys as they were, or finished text.
+    /// It is no part of what the session knows, so two sessions may differ in it.
+    erased: Option<(String, String)>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -142,6 +152,8 @@ struct State {
     late: Option<Undo>,
     /// The last space came with a picked word, so a full stop takes its place.
     own_space: bool,
+    /// The composing text was spoken, not typed.
+    heard: bool,
 }
 
 /// A word that was put in for another.
@@ -178,6 +190,7 @@ impl Session {
     pub fn new() -> Self {
         Session {
             avro: Avro::new(),
+            erased: None,
             st: State {
                 chosen: Layout::Phonetic,
                 field: Field::Text,
@@ -197,6 +210,7 @@ impl Session {
                 undo: None,
                 late: None,
                 own_space: false,
+                heard: false,
             },
         }
     }
@@ -288,7 +302,16 @@ impl Session {
         }
         let undo = self.st.undo.take();
         let own_space = std::mem::take(&mut self.st.own_space);
+        let erased = self.erased.take();
         self.st.late = None;
+        if self.st.heard && !matches!(event, Event::Heard { .. }) {
+            // What was heard so far stays.
+            self.st.heard = false;
+            self.flush(&mut out);
+            if matches!(event, Event::Backspace { .. }) {
+                return self.finish(out);
+            }
+        }
         let space_before = std::mem::take(&mut self.st.typed_space);
         let mut quiet = false;
         match event {
@@ -302,8 +325,21 @@ impl Session {
                 if let (true, Some(c)) = (own_space, t.chars().next()) {
                     self.close_up(c, &mut out);
                 }
-                self.settle(&mut out);
-                self.write(&t, &mut out);
+                match conjunct::keys(&t) {
+                    // Part of the word, so a vowel can still follow it.
+                    Some(keys) if self.layout() == Layout::Phonetic => {
+                        if self.st.composing.ends_with(is_consonant) {
+                            self.st.keys.push('o');
+                        }
+                        self.st.keys.push_str(keys);
+                        self.compose();
+                    }
+                    Some(_) => self.write(&t, &mut out),
+                    None => {
+                        self.settle(&mut out);
+                        self.write(&t, &mut out);
+                    }
+                }
             }
             Event::Space => self.space(space_before, &mut out),
             Event::Enter { newline } => {
@@ -351,6 +387,20 @@ impl Session {
             Event::Assist(a) => {
                 self.st.assist = a;
                 quiet = true;
+            }
+            Event::Heard { text, done } => {
+                quiet = !done;
+                self.hear(&text, done, &mut out);
+            }
+            Event::Restore => {
+                if let Some((keys, text)) = erased {
+                    if keys.is_empty() {
+                        self.write(&text, &mut out);
+                    } else {
+                        self.st.keys = keys;
+                        self.compose();
+                    }
+                }
             }
             Event::Suggested(_) => {}
         }
@@ -673,10 +723,13 @@ impl Session {
             out.replace_selection = true;
             return;
         }
+        let keys = self.st.keys.clone();
         if self.st.keys.pop().is_some() {
+            self.erased = Some((keys, String::new()));
             return self.compose();
         }
-        let old = self.st.before.encode_utf16().count();
+        let whole = self.st.before.clone();
+        let old = whole.encode_utf16().count();
         let b = &mut self.st.before;
         let Some(last) = b.chars().next_back() else {
             out.delete_key = true;
@@ -691,6 +744,71 @@ impl Session {
             b.truncate(i);
         }
         out.delete = (old - b.encode_utf16().count()) as u32;
+        let gone = whole[b.len()..].to_owned();
+        self.erased = Some((String::new(), gone));
+    }
+
+    /// Spoken words, in place of the ones heard before.
+    fn hear(&mut self, text: &str, done: bool, out: &mut Output) {
+        if !self.st.heard {
+            self.settle(out);
+        }
+        let text = text.trim();
+        self.st.composing.clear();
+        self.st.heard = !done && !text.is_empty();
+        if text.is_empty() {
+            return;
+        }
+        let mut said = String::new();
+        let last = self.st.before.chars().next_back();
+        if last.is_some_and(|c| !c.is_whitespace() && !matches!(c, '(' | '[' | '{' | '"' | '\'')) {
+            said.push(' ');
+        }
+        let capital = self.wants_capital();
+        for (i, c) in text.chars().enumerate() {
+            match self.layout() {
+                Layout::English if i == 0 && capital => said.extend(c.to_uppercase()),
+                Layout::English => said.push(c),
+                _ => said.push(self.digit(Layout::Phonetic, c)),
+            }
+        }
+        if !done {
+            self.st.composing = said;
+            return;
+        }
+        if self.st.after != Some(' ') {
+            said.push(' ');
+            self.st.own_space = true;
+        }
+        self.write(&said, out);
+    }
+
+    /// The conjuncts a held key offers.
+    pub fn conjuncts(&self, layout: Layout, key: char) -> String {
+        let letter = match layout {
+            Layout::Phonetic if key.is_ascii_alphabetic() => self
+                .avro
+                .convert(key.encode_utf8(&mut [0; 4]))
+                .chars()
+                .next(),
+            Layout::Probhat => probhat::map(key),
+            _ => None,
+        };
+        let all: Vec<&str> = letter.map_or(Vec::new(), |c| conjunct::of(c).collect());
+        all.join(" ")
+    }
+
+    /// How unlikely each key is to come next: 16 for every halving. None where that is not known,
+    /// and in fields where nothing should be guessed.
+    pub fn unlikely(&self, key: char) -> Option<u8> {
+        if self.st.field != Field::Text || self.st.private || self.st.heard {
+            return None;
+        }
+        let last = match self.layout() {
+            Layout::Phonetic => self.st.keys.chars().next_back(),
+            _ => self.st.before.chars().next_back(),
+        };
+        touch::unlikely(self.layout(), last, key)
     }
 
     fn compose(&mut self) {
@@ -755,6 +873,10 @@ fn last_word(s: &str, part: impl Fn(char) -> bool) -> &str {
 
 fn is_bangla(c: char) -> bool {
     ('\u{0980}'..='\u{09ff}').contains(&c) || matches!(c, '।' | '॥')
+}
+
+fn is_consonant(c: char) -> bool {
+    matches!(c, '\u{995}'..='\u{9b9}' | '\u{9dc}'..='\u{9df}')
 }
 
 fn is_digit(c: char) -> bool {

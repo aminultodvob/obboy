@@ -46,12 +46,23 @@ class MainActivity : PageActivity() {
         switch(R.id.language_key, R.string.language_key, R.string.language_key_note, prefs.languageKey) { prefs.languageKey = it }
         switch(R.id.hints, R.string.hints, R.string.hints_note, prefs.hints) { prefs.hints = it }
         switch(R.id.clips, R.string.clips_keep, R.string.clips_keep_note, prefs.clips) { prefs.clips = it }
+        switch(R.id.voice, R.string.voice, R.string.voice_note, prefs.voice) { prefs.voice = it }
         switch(R.id.suggest, R.string.suggest, R.string.suggest_note, prefs.suggest) { prefs.suggest = it }
         switch(R.id.smart, R.string.smart, R.string.smart_note, prefs.smart) { prefs.smart = it }
         switch(R.id.learn, R.string.learn, R.string.learn_note, prefs.learn) { prefs.learn = it }
         findViewById<View>(R.id.forget).setOnClickListener { askToForget() }
         findViewById<View>(R.id.licences).setOnClickListener { showLicences() }
         showHeight(prefs)
+        level(R.id.buzz, R.id.buzz_label, BUZZ.size - 1, prefs.buzz, { getString(R.string.buzz, getString(BUZZ[it])) }) {
+            prefs.buzz = it
+            Feedback(root).apply { buzz = it }.tap()
+        }
+        level(R.id.sound, R.id.sound_label, 10, prefs.sound / 10, { getString(R.string.sound, if (it == 0) getString(R.string.off) else percent(it * 10)) }) {
+            prefs.sound = it * 10
+            Feedback(root).apply { buzz = 0; sound = it * 10 }.key(Kind.CHAR)
+        }
+        var taps = 0
+        findViewById<View>(R.id.name).setOnClickListener { if (++taps % 7 == 0) showFeel(prefs) }
         stickPreview(root as ScrollView)
         val digits = listOf(R.id.digits_auto, R.id.digits_bangla, R.id.digits_english)
         findViewById<RadioGroup>(R.id.digits).apply {
@@ -95,23 +106,63 @@ class MainActivity : PageActivity() {
         AlertDialog.Builder(this).setTitle(R.string.licences).setMessage(text).setPositiveButton(android.R.string.ok, null).show()
     }
 
+    private fun percent(n: Int) = NumberFormat.getPercentInstance(resources.configuration.locales[0]).format(n / 100.0)
+
+    /** A slider that says its value above it, and lets it be felt at once. */
+    private fun level(id: Int, label: Int, top: Int, now: Int, name: (Int) -> String, set: (Int) -> Unit) {
+        val text = findViewById<TextView>(label)
+        val bar = findViewById<SeekBar>(id)
+        fun show(v: Int) {
+            text.text = name(v)
+            bar.contentDescription = name(v)
+        }
+        bar.max = top
+        bar.progress = now
+        show(now)
+        bar.setOnSeekBarChangeListener(slid { show(it); set(it) })
+    }
+
+    private fun slid(act: (Int) -> Unit) = object : SeekBar.OnSeekBarChangeListener {
+        override fun onProgressChanged(bar: SeekBar, value: Int, byUser: Boolean) = act(value)
+        override fun onStartTrackingTouch(bar: SeekBar) = Unit
+        override fun onStopTrackingTouch(bar: SeekBar) = Unit
+    }
+
+    /** Behind seven taps on the name: the numbers of [Feel], to try on a real phone. Not for users, so not translated. */
+    @android.annotation.SuppressLint("SetTextI18n")
+    private fun showFeel(prefs: Prefs) {
+        Feel.load(prefs)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(12), dp(20), 0) }
+        for (k in Feel.ALL) {
+            val name = text(15f)
+            fun show() { name.text = "${k.name}: ${k.now} (${k.usual})" }
+            show()
+            list.addView(name)
+            list.addView(SeekBar(this).apply {
+                max = k.high - k.low
+                progress = k.now - k.low
+                contentDescription = k.name
+                setOnSeekBarChangeListener(slid { Feel.set(prefs, k, k.low + it); show() })
+            })
+        }
+        AlertDialog.Builder(this).setTitle("Feel").setView(ScrollView(this).apply { addView(list) })
+            .setNeutralButton("Reset") { _, _ -> Feel.ALL.forEach { Feel.set(prefs, it, it.usual) } }
+            .setPositiveButton(android.R.string.ok, null).show()
+    }
+
     private fun showHeight(prefs: Prefs) {
         val label = findViewById<TextView>(R.id.height_label)
         fun name() {
-            label.text = getString(R.string.height, NumberFormat.getPercentInstance(resources.configuration.locales[0]).format(prefs.height / 100.0))
+            label.text = getString(R.string.height, percent(prefs.height))
             findViewById<SeekBar>(R.id.height).contentDescription = label.text
         }
         findViewById<SeekBar>(R.id.height).run {
             max = (TALLEST - LOWEST) / STEP
             progress = (prefs.height - LOWEST) / STEP
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(bar: SeekBar, value: Int, byUser: Boolean) {
-                    prefs.height = LOWEST + value * STEP
-                    name()
-                    preview.refresh()
-                }
-                override fun onStartTrackingTouch(bar: SeekBar) = Unit
-                override fun onStopTrackingTouch(bar: SeekBar) = Unit
+            setOnSeekBarChangeListener(slid {
+                prefs.height = LOWEST + it * STEP
+                name()
+                preview.refresh()
             })
         }
         name()
@@ -215,5 +266,6 @@ class MainActivity : PageActivity() {
         const val LOWEST = 80
         const val TALLEST = 130
         const val STEP = 5
+        val BUZZ = listOf(R.string.off, R.string.buzz_light, R.string.buzz_phone, R.string.buzz_strong)
     }
 }

@@ -109,6 +109,30 @@ class Icons(private val density: Float) {
             lines(10.3f, 11f, 10.5f, 16f)
             lines(13.7f, 11f, 13.5f, 16f)
         }
+        val more: Path.() -> Unit = {
+            for (x in listOf(5.5f, 14f)) for (y in listOf(5.5f, 14f)) addRoundRect(x, y, x + 5f, y + 5f, 1.4f, 1.4f, CW)
+        }
+        val microphone: Path.() -> Unit = {
+            addRoundRect(9f, 3f, 15f, 13.6f, 3f, 3f, CW)
+            moveTo(5.8f, 10.8f)
+            cubicTo(5.8f, 19f, 18.2f, 19f, 18.2f, 10.8f)
+            lines(12f, 17f, 12f, 20.8f)
+        }
+        /** A keyboard moved to one side. */
+        val hand: Path.() -> Unit = {
+            addRoundRect(3f, 6f, 21f, 18f, 2.5f, 2.5f, CW)
+            lines(9f, 6f, 9f, 18f)
+            lines(12.2f, 10.4f, 12.3f, 10.4f)
+            lines(15f, 10.4f, 15.1f, 10.4f)
+            lines(17.8f, 10.4f, 17.9f, 10.4f)
+            lines(12.8f, 14.2f, 17.2f, 14.2f)
+        }
+        val expand: Path.() -> Unit = {
+            lines(14f, 5f, 19f, 5f, 19f, 10f)
+            lines(10f, 19f, 5f, 19f, 5f, 14f)
+            lines(19f, 5f, 13.5f, 10.5f)
+            lines(5f, 19f, 10.5f, 13.5f)
+        }
         val back: Path.() -> Unit = { lines(14.5f, 5.5f, 8f, 12f, 14.5f, 18.5f) }
 
         fun enter(a: KeyboardView.Action): Path.() -> Unit = when (a) {

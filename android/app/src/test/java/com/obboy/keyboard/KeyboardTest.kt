@@ -321,6 +321,7 @@ class KeyboardTest {
         // At the right edge the menu opens to the left.
         r.hold('l')
         r.hold('p', slideDp = -48f)
+        // A symbol ends the word before it. A conjunct is part of its word.
         assertEquals("@গ্র)প্র", r.text)
     }
 

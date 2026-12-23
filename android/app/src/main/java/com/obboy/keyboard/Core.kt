@@ -48,11 +48,27 @@ class Core {
     /** What the other thread found, null if it is out of date. */
     fun suggested() = event(11)
 
+    /** What the phone heard so far; [done] when that is final. */
+    fun heard(text: String, done: Boolean) = event(12, if (done) 1 else 0, text)
+
+    /** Takes back the last backspace. */
+    fun restore() = event(13)
+
     /** For [Words], which may use it on its own thread. */
     val worker: Long by lazy { nativeWorker(session) }
 
     /** How far the cursor goes to pass one letter at the end of [text], or at its start. */
     fun step(text: CharSequence, back: Boolean): Int = nativeStep(address, put(text), if (back) 1 else 0)
+
+    /** How long the last [n] words of [text] are, with the spaces after them. */
+    fun words(text: CharSequence, n: Int): Int = if (n == 0) 0 else nativeStep(address, put(text), n + 1)
+
+    /** The conjuncts [key] offers when it is held. */
+    fun conjuncts(layout: Int, key: Char): List<String> =
+        labelBytes(CONJUNCTS + layout, key.toString())[0].split(' ').filter { it.isNotEmpty() }
+
+    /** How unlikely each key is to come next, 16 for every halving. Null where nothing is known. */
+    fun unlikely(keys: String): List<Int?> = labelBytes(UNLIKELY, keys).map { it.toIntOrNull() }
 
     /** What each key shows in [layout]. */
     fun labels(layout: Int, keys: String): List<String> = labelBytes(layout, keys)
@@ -118,6 +134,8 @@ class Core {
         const val NUMBERS = 4
 
         private const val HINTS = 255
+        private const val UNLIKELY = 254
+        private const val CONJUNCTS = 64
         private const val SIZE = 16 * 1024
 
         init {
@@ -153,7 +171,7 @@ class Core {
         @JvmStatic private external fun nativeNew(): Long
         @JvmStatic private external fun nativeAddress(buffer: ByteBuffer): Long
         @JvmStatic private external fun nativeEvent(s: Long, kind: Int, arg: Int, buf: Long, len: Int, cap: Int): Int
-        @JvmStatic private external fun nativeStep(buf: Long, len: Int, back: Int): Int
+        @JvmStatic private external fun nativeStep(buf: Long, len: Int, how: Int): Int
         @JvmStatic private external fun nativeLabels(s: Long, which: Int, buf: Long, len: Int, cap: Int): Int
     }
 }
