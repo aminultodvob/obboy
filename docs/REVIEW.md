@@ -47,8 +47,10 @@ A small phone with Android 11 (Nexus 4) and a large one with Android 16 (Pixel 7
 
 | | Small, Android 11 | Large, Android 16 |
 |---|---|---|
-| Build like the release | 4 / 15 ms | not reached yet |
-| Debug build | 4 / 17 ms | 5 / 12 ms |
+| Build like the release | 3 / 8 ms | 9 / 34 ms |
+| Debug build | 4 / 12 ms | 14 / 35 ms |
+
+The numbers move from run to run: the large phone's debug build gave 5 / 12 ms the time before. The large phone is over 16 ms for the slowest keys here. Most of that is the text field on a slow virtual phone (6 / 17 ms by itself), but only a real phone can settle it.
 
 Earlier runs said 28 to 47 ms for half the keys. They counted from the press, with the test tool's own waiting in between.
 
@@ -67,7 +69,7 @@ Earlier runs said 28 to 47 ms for half the keys. They counted from the press, wi
 
 **One tap opens the keyboard** before an update, after it and after a restart, on both phones, without the test runner. Only right after the test runner has stopped the app by force does the first tap sometimes do nothing.
 
-**Open:** on the large phone two review tests found that their taps gave no letters, both right after the page was opened a second time with the keyboard still up. The typing tests and the learnt words were fine. Whether the test tapped too early or the keyboard is at fault is being looked at.
+**Watched:** in one run on the large phone two review tests got no letters from their taps, both right after the page was opened a second time with the keyboard still up. Since the test waits for the keys to stand still, as a person would, everything passes, and a key pressed without the test runner gives a letter before an update, after it and after a restart. So the test most likely tapped while the keyboard was still moving. That is one passing run, not a proof. If it comes back, the test now keeps a picture and says what state the keyboard was in.
 
 ## Not measured
 Speed, first opening after a restart, vibration and sound on a real low-cost phone. The phone's own speech service. TalkBack used by someone who needs it. A phone call while typing.
