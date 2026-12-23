@@ -121,6 +121,7 @@ Not done: nothing is uploaded. The privacy policy needs a name, an address, a da
 
 ## Website. Done, live on Vercel
 One page in Bangla (`/`) and English (`/en/`), and the privacy policy. Words in `site/bn.json` and `site/en.json`, layout in `site/page.html`.
+The look is black, white and the red of Ekushey. The middle of the page remembers 21 February 1952 and sells nothing there. Sources disagree on the day Abdus Salam died (7 or 25 April), so the page gives no date for him.
 It loads nothing from other sites and counts nobody. The moving keyboard plays back answers recorded from the real engine; it converts nothing itself.
 Try it: `python3 scripts/site.py`, then open `build/site/index.html`. New store pictures: `python3 scripts/site_art.py`.
 Main address: https://obboy.shovon.bd/. Checked at https://obboy.vercel.app/: both languages and the privacy policy open without a login. See `docs/store/RELEASE.md`, step 3.

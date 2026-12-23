@@ -15,62 +15,58 @@
 <meta property="og:url" content="{{address}}{{own}}">
 <meta property="og:image" content="{{address}}feature-{{lang}}.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#006a4e">
+<meta name="theme-color" content="#0d0c0c">
 <link rel="icon" href="{{up}}icon.png">
-<link rel="preload" href="{{up}}bengali.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{up}}tiro.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{up}}style.css">
 </head>
 <body>
 <a class="skip" href="#main">{{skip}}</a>
-<header class="band hero"><div class="in">
+<header class="band dark hero"><div class="in">
 <nav aria-label="{{menu}}">
-<a class="logo" href="./"><img src="{{up}}name-{{lang}}.svg" alt="{{name}}" width="{{logo_w}}" height="40"></a>
-<a class="page" href="#feel">{{nav_feel}}</a><a class="page" href="#themes">{{nav_themes}}</a><a class="page" href="#privacy">{{nav_privacy}}</a><a class="page" href="#questions">{{nav_faq}}</a>
-<a class="lang" href="{{other_href}}" lang="{{other}}" hreflang="{{other}}">{{other_name}}</a>
+<a class="logo" href="./"><img src="{{up}}name-{{lang}}.svg" alt="{{name}}" width="{{logo_w}}" height="34"></a>
+<a class="page" href="#ekushe">{{nav_1952}}</a><a class="page" href="#themes">{{nav_themes}}</a><a class="page" href="#privacy">{{nav_privacy}}</a><a class="page" href="#questions">{{nav_faq}}</a>
+<a href="{{other_href}}" lang="{{other}}" hreflang="{{other}}">{{other_name}}</a>
 </nav>
-<div class="stage">
+<img class="mark" src="{{up}}mark.svg" width="880" height="720" alt="">
 <div class="say"><h1>{{h1}}</h1><p>{{intro}}</p>{{play}}<p class="facts">{{facts}}</p></div>
-<div class="demo"><div class="board">
-<button class="hold" type="button" hidden data-stop="{{stop}}" data-play="{{start}}"></button>
-<div role="img" aria-label="{{demo_label}}"><div class="wrote"><p class="latin" id="latin" lang="en">amra bangla likhi</p><p class="bn" lang="bn"><span id="done">আমরা বাংলা </span><u id="now">লিখি</u><i></i></p></div>
-<div class="strip" lang="bn"><span>লিখি</span><span>লিখে</span><span>লিখিত</span></div>
-<div lang="en">{{keys}}</div></div>
-</div></div>
-</div></div></header>
+</div></header>
 <main id="main">
 <section class="band"><div class="in">
-<div class="split"><div><h2>{{loose_h}}</h2><p class="lead">{{loose_p}}</p></div>
-<table><thead><tr><th scope="col">{{col_typed}}</th><th scope="col">{{col_exact}}</th><th scope="col">{{col_obboy}}</th></tr></thead><tbody lang="bn">
-<tr><td lang="en">taka</td><td>তাকা</td><td>টাকা</td></tr>
+<div class="split"><div><h2>{{loose_h}}</h2><p class="lead">{{loose_p}}</p><p class="lead">{{exact_p}}</p></div>
+<div><div class="phone" role="img" aria-label="{{demo_label}}"><div class="screen" lang="bn"><p class="who">মা</p>
+<div class="chat"><p id="sent">মা কেমন আছো</p><p id="answer">ভালো আছি। খেয়েছিস?</p></div>
+<div class="write"><p class="latin" id="latin" lang="en"></p><p class="bn"><span id="done"></span><u id="now"></u><i></i></p></div>
+<div class="board"><div class="strip"><span></span><span></span><span></span></div><div lang="en">{{keys}}</div></div></div></div>
+<button class="hold" type="button" hidden data-stop="{{stop}}" data-play="{{start}}"></button></div></div>
+<table class="words"><thead><tr><th scope="col">{{col_typed}}</th><th scope="col">{{col_exact}}</th><th scope="col">{{col_obboy}}</th></tr></thead><tbody lang="bn">
+<tr><td lang="en">bhasha</td><td>ভাশা</td><td>ভাষা</td></tr>
+<tr><td lang="en">swadhinota</td><td>স্বাধিনতা</td><td>স্বাধীনতা</td></tr>
 <tr><td lang="en">porikkha</td><td>পরিক্ষা</td><td>পরীক্ষা</td></tr>
 <tr><td lang="en">brishti</td><td>ব্রিশ্তি</td><td>বৃষ্টি</td></tr>
-<tr><td lang="en">bhalobashi</td><td>ভালবাশি</td><td>ভালোবাসি</td></tr>
-<tr><td lang="en">obboy</td><td>অব্বয়</td><td>অব্যয়</td></tr></tbody></table></div>
-<ul class="ways"><li><h3>{{exact_h}}</h3><p>{{exact_p}}</p></li><li><h3>{{english_h}}</h3><p>{{english_p}}</p></li><li><h3>{{learn_h}}</h3><p>{{learn_p}}</p></li></ul>
+<tr><td lang="en">bhalobashi</td><td>ভালবাশি</td><td>ভালোবাসি</td></tr></tbody></table>
 </div></section>
-<section class="band probhat"><div class="in split"><div><h2>{{probhat_h}}</h2><p class="lead">{{probhat_p}}</p></div>
+<section class="band dark shaheed" id="ekushe"><div class="in"><p class="date">{{e_date}}</p><h2>{{e_h}}</h2><p class="lead">{{e_p}}</p>
+<ul class="names">{{names}}</ul><p>{{e_unknown}}</p>
+<img src="{{up}}minar.svg" width="1200" height="640" alt="{{e_alt}}" loading="lazy"></div></section>
+<section class="band after"><div class="in"><p class="big">{{e_debt}}</p><p>{{e_unesco}}</p></div></section>
+<section class="band entry"><div class="in"><p class="big" lang="bn">অব্যয়</p><dl><div><dt>{{m1_h}}</dt><dd>{{m1_p}}</dd></div><div><dt>{{m2_h}}</dt><dd>{{m2_p}}</dd></div></dl></div></section>
+<section class="band"><div class="in"><div class="split"><p class="joined" lang="bn"><span>ক্ষ</span><small>ক + ষ</small></p><div><h2>{{join_h}}</h2><p class="lead">{{join_p}}</p></div></div>
+<ul class="hands"><li><h3>{{g1_h}}</h3><p>{{g1_p}}</p></li><li><h3>{{g2_h}}</h3><p>{{g2_p}}</p></li><li><h3>{{g3_h}}</h3><p>{{g3_p}}</p></li><li><h3>{{g4_h}}</h3><p>{{g4_p}}</p></li></ul></div></section>
+<section class="band dark probhat"><div class="in split"><div><h2>{{probhat_h}}</h2><p class="lead">{{probhat_p}}</p></div>
 <img src="{{up}}probhat.webp" width="1080" height="800" alt="{{probhat_alt}}" loading="lazy"></div></section>
-<section class="band field" id="feel"><div class="in"><h2>{{feel_h}}</h2><p class="lead">{{feel_p}}</p>
-<ul class="feel">
-<li><svg viewBox="0 0 240 150" aria-hidden="true"><rect class="k" x="20" y="50" width="60" height="78" rx="16"/><text class="t" x="50" y="98">t</text><path class="s" d="M110 116V40m-13 14 13-14 13 14"/><rect class="hot" x="146" y="22" width="68" height="78" rx="16"/><text class="t" x="180" y="72">ট</text></svg><h3>{{g1_h}}</h3><p>{{g1_p}}</p></li>
-<li><svg viewBox="0 0 240 150" aria-hidden="true"><rect class="k" x="10" y="8" width="220" height="58" rx="18"/><rect class="hot" x="14" y="12" width="68" height="50" rx="14"/><text class="t" x="48" y="46">ক্ষ</text><text class="t" x="120" y="46">ক্ত</text><text class="t" x="192" y="46">ক্র</text><rect class="k" x="90" y="78" width="60" height="64" rx="16"/><text class="t" x="120" y="117">k</text><circle class="s" cx="120" cy="110" r="24"/></svg><h3>{{g2_h}}</h3><p>{{g2_p}}</p></li>
-<li><svg viewBox="0 0 240 150" aria-hidden="true"><rect class="sel" x="104" y="16" width="118" height="46" rx="8"/><text class="t" x="58" y="48">আজ</text><text class="t" x="163" y="48">আসব না</text><path class="s" d="M150 110H50m14-13-14 13 14 13"/><rect class="k" x="164" y="80" width="66" height="60" rx="16"/><path d="M186 98h24v24h-24l-11-12zm7 7 10 10m0-10-10 10" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></svg><h3>{{g3_h}}</h3><p>{{g3_p}}</p></li>
-<li><svg viewBox="0 0 240 150" aria-hidden="true"><text class="t" x="120" y="48">বাংলা ভাষা</text><path d="M124 18v44" stroke="var(--sun)" stroke-width="4" stroke-linecap="round"/><rect class="k" x="10" y="80" width="220" height="60" rx="18"/><path class="s" d="M62 110h116m-102-13-14 13 14 13m88-26 14 13-14 13"/></svg><h3>{{g4_h}}</h3><p>{{g4_p}}</p></li>
-</ul></div></section>
 <section class="band" id="themes"><div class="in"><h2>{{themes_h}}</h2><p class="lead">{{themes_p}}</p>
 <div class="themes"><figure><img src="{{up}}theme-1.webp" width="474" height="312" alt="" loading="lazy"><figcaption>{{t1}}</figcaption></figure><figure><img src="{{up}}theme-2.webp" width="474" height="312" alt="" loading="lazy"><figcaption>{{t2}}</figcaption></figure><figure><img src="{{up}}theme-3.webp" width="474" height="312" alt="" loading="lazy"><figcaption>{{t3}}</figcaption></figure><figure><img src="{{up}}theme-4.webp" width="474" height="312" alt="" loading="lazy"><figcaption>{{t4}}</figcaption></figure></div>
+<div class="split top daily"><figure><img src="{{up}}{{lang}}-emoji.webp" width="810" height="600" alt="" loading="lazy"><figcaption><h3>{{s1_h}}</h3>{{s1_p}}</figcaption></figure><figure><img src="{{up}}{{lang}}-clipboard.webp" width="810" height="600" alt="" loading="lazy"><figcaption><h3>{{s2_h}}</h3>{{s2_p}}</figcaption></figure></div>
 </div></section>
-<section class="band field"><div class="in"><h2>{{more_h}}</h2><p class="lead">{{more_p}}</p>
-<ul class="shots"><li><img src="{{up}}{{lang}}-emoji.webp" width="540" height="1080" alt="{{s1_alt}}" loading="lazy"><h3>{{s1_h}}</h3><p>{{s1_p}}</p></li><li><img src="{{up}}{{lang}}-clipboard.webp" width="540" height="1080" alt="{{s2_alt}}" loading="lazy"><h3>{{s2_h}}</h3><p>{{s2_p}}</p></li><li><img src="{{up}}{{lang}}-practice.webp" width="540" height="1080" alt="{{s3_alt}}" loading="lazy"><h3>{{s3_h}}</h3><p>{{s3_p}}</p></li><li><img src="{{up}}{{lang}}-type.webp" width="540" height="1080" alt="{{s4_alt}}" loading="lazy"><h3>{{s4_h}}</h3><p>{{s4_p}}</p></li></ul>
-</div></section>
-<section class="band private" id="privacy"><div class="in split"><div><h2>{{private_h}}</h2><p class="lead">{{private_p}}</p><p><a href="{{up}}privacy.html{{privacy_at}}">{{private_link}}</a></p></div>
-<dl><div><dt>{{p1_h}}</dt><dd>{{p1_p}}</dd></div><div><dt>{{p2_h}}</dt><dd>{{p2_p}}</dd></div><div><dt>{{p3_h}}</dt><dd>{{p3_p}}</dd></div><div><dt>{{p4_h}}</dt><dd>{{p4_p}}</dd></div></dl></div></section>
-<section class="band"><div class="in"><h2>{{steps_h}}</h2>
-<ol class="steps"><li><h3>{{st1_h}}</h3><p>{{st1_p}}</p></li><li><h3>{{st2_h}}</h3><p>{{st2_p}}</p></li><li><h3>{{st3_h}}</h3><p>{{st3_p}}</p></li></ol></div></section>
-<section class="band field" id="questions"><div class="in faq"><h2>{{faq_h}}</h2><div>{{faq}}</div></div></section>
+<section class="band dark" id="privacy"><div class="in split top"><div><h2>{{private_h}}</h2><p class="lead">{{private_p}}</p><a class="policy" href="{{up}}privacy.html{{privacy_at}}">{{private_link}}</a></div>
+<dl class="facts-list"><div><dt>{{p2_h}}</dt><dd>{{p2_p}}</dd></div><div><dt>{{p3_h}}</dt><dd>{{p3_p}}</dd></div><div><dt>{{p4_h}}</dt><dd>{{p4_p}}</dd></div></dl></div></section>
+<section class="band" id="questions"><div class="in split top"><div><h2>{{steps_h}}</h2>
+<ol class="steps"><li><h3>{{st1_h}}</h3><p>{{st1_p}}</p></li><li><h3>{{st2_h}}</h3><p>{{st2_p}}</p></li><li><h3>{{st3_h}}</h3><p>{{st3_p}}</p></li></ol></div>
+<div><h2>{{faq_h}}</h2><div class="ask">{{faq}}</div></div></div></section>
 </main>
-<footer class="band"><div class="in"><img src="{{up}}name-{{lang}}.svg" alt="{{name}}" width="{{logo_w}}" height="44"><p>{{foot}}</p>
-<a href="{{up}}privacy.html{{privacy_at}}">{{private_link}}</a><a href="mailto:{{email}}">{{email}}</a>
+<footer class="band dark"><div class="in"><p class="big">{{foot}}</p><div class="links"><img src="{{up}}name-{{lang}}.svg" alt="{{name}}" width="{{logo_w}}" height="34">
+<a href="{{up}}privacy.html{{privacy_at}}">{{private_link}}</a><a href="mailto:{{email}}">{{email}}</a></div>
 <small>{{made_by}} {{developer}}. {{fonts}} <a href="{{up}}fonts.txt">SIL Open Font License</a>. {{google}}</small></div></footer>
 <script src="{{up}}demo.js"></script>
 </body>

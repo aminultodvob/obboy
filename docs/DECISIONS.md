@@ -90,3 +90,4 @@ Newest last. Each has the choice and the reason.
 | 84 | The website is plain files built by one small script: one layout, one text file for each language, and the privacy policy taken from `docs/store/` | Two pages kept by hand drift apart, and a policy in two places will one day say two things |
 | 85 | The website is published by Vercel at every push to the main branch (owner's choice), and never with an empty name, email or date | Google reads that page. A half-filled policy must not get out |
 | 86 | The website's keyboard plays back recorded answers of the engine | Rule 3: no typing rules outside `core/` |
+| 87 | The website speaks of the mother tongue and of 21 February 1952, in black, white and red, with Tiro Bangla for headings | Owner's request: the first page felt machine-made and without feeling. The part about the martyrs has no button and no feature in it, so their memory is not used to sell |

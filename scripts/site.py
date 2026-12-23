@@ -40,7 +40,7 @@ keys = "".join(
         "".join(map(key, "asdfghjkl")),
         f'<b class="wide">{shift}</b>' + "".join(map(key, "zxcvbnm")) + f'<b class="wide">{erase}</b>',
         '<b class="wide" lang="bn">১২৩</b><b>,</b><b class="space" data-k=" ">•••</b>'
-        f'<b lang="bn">।</b><b class="go">{send}</b>',
+        f'<b lang="bn">।</b><b class="go" data-k="send">{send}</b>',
     )
 )
 
@@ -52,7 +52,7 @@ for lang, t in texts.items():
     if d["on_google_play"]:
         play = f'<a class="play" href="https://play.google.com/store/apps/details?id=com.obboy.keyboard">{t["get"]}</a>'
     else:
-        play = f'<span class="play">{t["soon"]}</span>'
+        play = f'<p class="soon">{t["soon"]}</p>'
     values = t | {
         "lang": lang,
         "own": "" if bn else "en/",
@@ -66,6 +66,7 @@ for lang, t in texts.items():
         "email": email,
         "keys": keys,
         "play": play,
+        "names": "".join(f"<li>{n}</li>" for n in t["names"]),
         "faq": "".join(f"<details><summary>{q}</summary><p>{a}</p></details>" for q, a in t["faq"]),
     }
     html = re.sub(r"\{\{(\w+)\}\}", lambda m: values[m[1]], page)
