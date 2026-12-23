@@ -73,6 +73,19 @@ class Icons(private val density: Float) {
             lines(8.8f, 12f, 15.2f, 12f)
             lines(8.8f, 16f, 13f, 16f)
         }
+        val palette: Path.() -> Unit = {
+            moveTo(12f, 3.4f)
+            cubicTo(7.2f, 3.4f, 3.4f, 7.2f, 3.4f, 12f)
+            cubicTo(3.4f, 16.8f, 7.2f, 20.6f, 12f, 20.6f)
+            cubicTo(13.6f, 20.6f, 14.4f, 19.6f, 14.4f, 18.4f)
+            cubicTo(14.4f, 17.2f, 13.6f, 16.8f, 13.6f, 15.8f)
+            cubicTo(13.6f, 14.7f, 14.4f, 14f, 15.5f, 14f)
+            lineTo(17.4f, 14f)
+            cubicTo(19.3f, 14f, 20.6f, 12.7f, 20.6f, 10.9f)
+            cubicTo(20.6f, 6.6f, 16.7f, 3.4f, 12f, 3.4f)
+            close()
+            for ((x, y) in listOf(7.6f to 12.2f, 9.6f to 8.3f, 14f to 7.6f)) addCircle(x, y, .35f, CW)
+        }
         val pin: Path.() -> Unit = {
             poly(8.5f, 3.5f, 15.5f, 3.5f, 14.5f, 10f, 17.5f, 13.8f, 6.5f, 13.8f, 9.5f, 10f)
             lines(12f, 14f, 12f, 20.5f)

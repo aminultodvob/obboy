@@ -42,6 +42,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:background="@drawable/card"
+            android:tag="card"
             android:hint="@string/try_here"
             android:importantForAutofill="no"
             android:inputType="textCapSentences|textMultiLine"
@@ -53,65 +54,88 @@
 
         <TextView
             style="@style/Head"
-            android:text="@string/your_layout" />
+            android:text="@string/themes" />
 
-        <RadioGroup
-            android:id="@+id/layouts"
+        <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginStart="-20dp"
+            android:layout_marginEnd="-20dp"
+            android:clipToPadding="false"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/themes"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <com.obboy.keyboard.Preview
+            android:id="@+id/preview"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:layout_marginBottom="10dp"
+            android:importantForAccessibility="no" />
+
+        <Switch
+            android:id="@+id/theme_auto"
+            style="@style/Option"
+            android:text="@string/theme_auto" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
             android:background="@drawable/card"
-            android:padding="8dp">
+            android:orientation="vertical"
+            android:paddingTop="14dp"
+            android:paddingBottom="14dp"
+            android:tag="card">
 
-            <RadioButton
-                android:id="@+id/phonetic"
-                style="@style/Choice"
-                android:text="@string/phonetic" />
+            <TextView
+                android:id="@+id/height_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:textSize="17sp" />
 
-            <RadioButton
-                android:id="@+id/probhat"
-                style="@style/Choice"
-                android:text="@string/probhat" />
-        </RadioGroup>
+            <SeekBar
+                android:id="@+id/height"
+                android:layout_width="match_parent"
+                android:layout_height="44dp" />
+        </LinearLayout>
+
+        <Switch
+            android:id="@+id/number_row"
+            style="@style/Option" />
+
+        <Switch
+            android:id="@+id/language_key"
+            style="@style/Option" />
 
         <Switch
             android:id="@+id/hints"
-            style="@style/Choice"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/card"
-            android:minHeight="60dp"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp"
-            android:text="@string/hints" />
+            style="@style/Option" />
 
         <Switch
             android:id="@+id/clips"
-            style="@style/Choice"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/card"
-            android:minHeight="60dp"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp"
-            android:text="@string/clips_keep" />
+            style="@style/Option" />
 
         <TextView
             style="@style/Head"
             android:text="@string/digits" />
-
-        <Switch
-            android:id="@+id/number_row"
-            style="@style/Choice"
-            android:layout_marginBottom="8dp"
-            android:background="@drawable/card"
-            android:minHeight="60dp"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp"
-            android:text="@string/number_row" />
 
         <RadioGroup
             android:id="@+id/digits"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@drawable/card"
+            android:tag="card"
             android:padding="8dp">
 
             <RadioButton

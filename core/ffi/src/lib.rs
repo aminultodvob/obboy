@@ -289,6 +289,27 @@ pub unsafe extern "C" fn ob_emoji(
     text.len()
 }
 
+/// How many UTF-16 units the cursor moves to pass one letter: back over the end
+/// of `text`, or forward over its start.
+///
+/// # Safety
+/// `text` is readable for `len` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn ob_step(text: *const u8, len: usize, back: bool) -> usize {
+    if len == 0 {
+        return 0;
+    }
+    let text = String::from_utf8_lossy(std::slice::from_raw_parts(text, len));
+    catch_unwind(|| {
+        if back {
+            obboy_core::cursor::step_back(&text)
+        } else {
+            obboy_core::cursor::step_forward(&text)
+        }
+    })
+    .unwrap_or(0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -355,5 +376,15 @@ mod tests {
         let need = unsafe { ob_emoji(0, std::ptr::null(), 0, small.as_mut_ptr(), 4) };
         assert!(need > 4);
         assert_eq!(small, [0; 4]);
+    }
+
+    #[test]
+    fn steps_over_whole_letters() {
+        let t = "আমক্ষা";
+        unsafe {
+            assert_eq!(ob_step(t.as_ptr(), t.len(), true), 4);
+            assert_eq!(ob_step(t.as_ptr(), t.len(), false), 1);
+            assert_eq!(ob_step(std::ptr::null(), 0, true), 0);
+        }
     }
 }

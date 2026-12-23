@@ -4,6 +4,7 @@
 //! same events always give the same outputs, so it is tested without a phone.
 
 pub mod avro;
+pub mod cursor;
 pub mod emoji;
 pub mod probhat;
 mod session;

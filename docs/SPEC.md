@@ -89,7 +89,7 @@ Each key writes its character directly. Letters below agree in two independent s
 QWERTY, auto-capitals, autocorrect, double-space full stop, suggestions. Same quality bar as Bangla.
 
 ### 4.4 Shared rules
-- Sliding along the space bar switches Bangla and English (owner's decision, December 2026; there is no separate key). Holding it lists every layout and the settings. The space bar shows the current layout.
+- Sliding along the space bar goes round Avro, Probhat and English, one step either way (owner's decision, December 2026). Holding it moves the cursor, see 5.4. A setting adds a language key beside it, off by default: a tap goes to the next layout, and holding it lists every layout and the settings. The space bar shows the current layout.
 - Backspace in composing text removes the last typed Latin letter. In finished Bangla text it removes one code point, but never leaves an invisible joiner behind.
 - Digits follow the layout, with a setting for Bangla or English digits everywhere. Decimals stay decimals: `15.5` gives ১৫.৫, not ১৫।৫. Times stay times: `10:30` gives ১০:৩০, not ১০ঃ৩০.
 - Output uses U+09DF য়, U+09DC ড়, U+09DD ঢ়, as in the golden file. Normalise only when looking up words.
@@ -102,7 +102,7 @@ The parts that should make people say it feels better:
 1. **Flick up for the second letter.** Flick up on `t` gives `T` (ট in phonetic, ঠ in Probhat). This removes most trips to Shift, the slowest part of Avro on a phone. Normal Shift still works.
 2. **Living keys.** In phonetic mode each key shows a small Bangla hint of what it will produce next. After `k`, the `h` key hints খ. Labels never move or resize. **Off by default** (owner's decision, December 2026): the corner of each key shows the symbol that holding it types. A setting turns the hints on.
 3. **Forgiving targets.** Key hit areas grow invisibly toward the likely next letter. Drawn keys never change.
-4. **Cursor trackpad.** Sliding the space bar now changes the layout, so this needs another gesture, to be agreed in Phase 4. Move the cursor by whole Bangla clusters, never into the middle of a conjunct.
+4. **Cursor trackpad.** Hold the space bar, then slide (owner's decision, December 2026; a quick slide still changes the layout). Move the cursor by whole Bangla clusters, never into the middle of a conjunct.
 5. **Backspace slide.** Slide left to select words to delete, slide back to undo before releasing.
 6. **Conjunct helper.** Long-press a consonant to see its common conjuncts (ক: ক্ষ ক্ত ক্র ক্ল).
 7. **Real two-thumb typing.** Pressing the next key before releasing the last commits both, in order.
@@ -112,6 +112,8 @@ The parts that should make people say it feels better:
 Gestures must never make plain tapping slower or less accurate. If they conflict, tapping wins.
 
 **Look:** calm and high contrast, readable in sunlight, light and dark following the system. Choose a Bangla font whose conjuncts stay clear at key-hint size, with an open licence. Its own identity, not a copy of Gboard or Ridmik.
+
+**Themes** (owner's decision, December 2026): ten to choose from, changed from the keyboard itself or in the app, and optionally light and dark with the phone. Every theme meets the contrast rule below, and a test measures it.
 
 **Accessibility:** TalkBack and VoiceOver read each key's Bangla name, large-key option, contrast of at least 4.5:1 for labels, reduce-motion respected.
 

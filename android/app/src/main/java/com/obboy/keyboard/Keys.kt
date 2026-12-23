@@ -2,7 +2,7 @@ package com.obboy.keyboard
 
 import android.graphics.RectF
 
-enum class Kind { CHAR, SHIFT, BACKSPACE, SPACE, ENTER, EMOJI, PAGE, GAP }
+enum class Kind { CHAR, SHIFT, BACKSPACE, SPACE, ENTER, EMOJI, LANGUAGE, PAGE, GAP }
 
 enum class Page { LETTERS, SYMBOLS, MORE }
 
@@ -59,14 +59,24 @@ object Layouts {
     private fun plain(c: Char, w: Float = 1f) = Key(Kind.CHAR, w, code = c, literal = true)
     private fun gap() = Key(Kind.GAP, .5f)
 
-    fun build(layout: Int, page: Page, field: Int, numberRow: Boolean): List<List<Key>> {
+    fun build(layout: Int, page: Page, field: Int, numberRow: Boolean, languageKey: Boolean = false): List<List<Key>> {
         val digits = if (numberRow) listOf(digits(layout)) else emptyList()
-        return when {
+        val rows = when {
             layout == Core.NUMBER -> numbers()
             page == Page.SYMBOLS -> symbols(layout, field, numberRow)
             page == Page.MORE -> digits + more(layout, field)
             layout == Core.PROBHAT -> digits + probhat()
             else -> digits + qwerty(layout, field)
+        }
+        return if (languageKey && field == Core.TEXT) rows.dropLast(1) + listOf(withLanguage(rows.last())) else rows
+    }
+
+    /** The extra key takes its place from the space bar. */
+    private fun withLanguage(row: List<Key>) = row.flatMap {
+        when (it.kind) {
+            Kind.EMOJI -> listOf(it, Key(Kind.LANGUAGE))
+            Kind.SPACE -> listOf(Key(Kind.SPACE, it.weight - 1f))
+            else -> listOf(it)
         }
     }
 

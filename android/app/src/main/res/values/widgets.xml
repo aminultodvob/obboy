@@ -32,4 +32,16 @@
         <item name="android:textColor">@color/ink</item>
         <item name="android:textSize">17sp</item>
     </style>
+    <style name="Option" parent="Choice">
+        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:background">@drawable/card</item>
+        <item name="android:lineSpacingExtra">3dp</item>
+        <item name="android:minHeight">60dp</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingEnd">18dp</item>
+        <item name="android:paddingBottom">12dp</item>
+        <item name="android:tag">card</item>
+        <item name="android:switchPadding">14dp</item>
+    </style>
 </resources>

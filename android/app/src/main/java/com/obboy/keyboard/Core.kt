@@ -36,6 +36,9 @@ class Core {
     fun digits(d: Int) = event(8, d)
     fun pick(i: Int) = event(9, i)
 
+    /** How far the cursor goes to pass one letter at the end of [text], or at its start. */
+    fun step(text: CharSequence, back: Boolean): Int = nativeStep(address, put(text), if (back) 1 else 0)
+
     /** What each key shows in [layout]. */
     fun labels(layout: Int, keys: String): List<String> = labelBytes(layout, keys)
 
@@ -90,6 +93,9 @@ class Core {
         const val ENGLISH = 2
         const val NUMBER = 3
 
+        /** The three layouts go round in a circle. */
+        fun beside(layout: Int, step: Int) = (layout + step + 3) % 3
+
         const val TEXT = 0
         const val EMAIL = 1
         const val URL = 2
@@ -114,6 +120,7 @@ class Core {
         @JvmStatic private external fun nativeNew(): Long
         @JvmStatic private external fun nativeAddress(buffer: ByteBuffer): Long
         @JvmStatic private external fun nativeEvent(s: Long, kind: Int, arg: Int, buf: Long, len: Int, cap: Int): Int
+        @JvmStatic private external fun nativeStep(buf: Long, len: Int, back: Int): Int
         @JvmStatic private external fun nativeLabels(s: Long, which: Int, buf: Long, len: Int, cap: Int): Int
     }
 }

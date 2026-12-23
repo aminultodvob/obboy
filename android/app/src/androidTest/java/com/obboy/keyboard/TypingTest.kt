@@ -35,7 +35,7 @@ class TypingTest {
         val id = "${app.packageName}/.ObboyService"
         device.executeShellCommand("ime enable $id")
         device.executeShellCommand("ime set $id")
-        Prefs(app).run { bangla = Core.PHONETIC; layout = Core.PHONETIC }
+        Prefs(app).run { layout = Core.PHONETIC; dayTheme = "monsoon"; nightTheme = "monsoon_night"; autoTheme = true }
         app.startActivity(
             Intent(app, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
@@ -166,6 +166,20 @@ class TypingTest {
         test.runOnMainSync { assertEquals("used once, no longer offered", null, view()!!.fresh) }
         type("k ")
         shows("কপি করা লেখাক ")
+    }
+
+    @Test fun aThemeIsPutOnFromTheKeyboard() {
+        test.runOnMainSync { service().openThemes() }
+        shot("themes")
+        device.wait(Until.findObject(By.desc(app.getString(R.string.theme_dusk))), WAIT).click()
+        until("the theme did not change") { Themes.current(app).id == "dusk" }
+        SystemClock.sleep(500)
+        shot("themes-dusk")
+        test.runOnMainSync { service().closeSheet() }
+        SystemClock.sleep(300)
+        type("ami ")
+        shows("আমি ")
+        shot("dusk")
     }
 
     @Test fun emojiByTapAndBySearch() {

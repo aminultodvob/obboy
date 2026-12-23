@@ -3,10 +3,8 @@ package com.obboy.keyboard
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.Shader
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -36,7 +34,7 @@ class EmojiView(context: Context, private val palette: Palette, private val list
 
     private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val ground = Paint()
+    private val skin = Skin(palette, resources.displayMetrics.density)
     private val words = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Fonts.get(context, Fonts.BANGLA, 600) }
     private val icons = Icons(density)
     private val titles = resources.getStringArray(R.array.emoji_groups)
@@ -93,8 +91,7 @@ class EmojiView(context: Context, private val palette: Palette, private val list
 
     private fun layoutRows() {
         if (width == 0) return
-        ground.shader =
-            LinearGradient(0f, bar, 0f, height.toFloat(), palette.groundTop, palette.ground, Shader.TileMode.CLAMP)
+        skin.size(width, height, bar)
         val wide = width - 2 * (side + dp(6f))
         columns = max(6, (wide / dp(43f)).toInt())
         cell = wide / columns
@@ -135,7 +132,7 @@ class EmojiView(context: Context, private val palette: Palette, private val list
     }
 
     override fun onDraw(c: Canvas) {
-        c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), ground)
+        skin.ground(c)
         drawTabs(c)
         c.save()
         c.clipRect(0f, bar, width.toFloat(), bottom)
@@ -222,7 +219,7 @@ class EmojiView(context: Context, private val palette: Palette, private val list
         c.drawText(lettersLabel, rect.centerX(), footY() + dp(5f), words)
         c.drawRoundRect(eraseKey(), r, r, fill)
         icons.draw(c, rect.centerX(), footY(), palette.quiet, build = Icons.backspace)
-        fill.color = palette.key
+        fill.color = palette.chosen
         val pill = dp(20f)
         c.drawRoundRect(searchKey(), pill, pill, fill)
         words.textSize = dp(14.5f)

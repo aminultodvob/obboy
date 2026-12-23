@@ -33,3 +33,11 @@ Newest last. Each has the choice and the reason.
 | 27 | Clipboard moved forward from Phase 4: 24 hours, up to 300 items, pinned items stay | Owner's request. Stored only in the app's private folder, never backed up |
 | 28 | Not kept: text marked secret by the app that copied it, and anything copied while a password or incognito field is open | Rule 2. An app that does not mark a code as secret cannot be recognised, so a one-time code may be kept for a day. Settings can turn the clipboard off |
 | 29 | Holding the full stop opens two lines of punctuation, in the order of the owner's present keyboard, comma first | Owner's request. In Bangla `.` and ঃ are added, because the key itself writes । |
+| 30 | Ten themes in the app now, not in Phase 4 | Owner was not happy with one look. All are drawn in code, with no pictures or outside art. Ridmik's, Avro's and Gboard's themes were not copied |
+| 31 | Sliding the space bar goes round all three layouts. This replaces row 21. To the right from Avro is English, to the left is Probhat | Owner's request. English stays one slide from Avro, and the same way back |
+| 32 | Tapping a theme always shows it. If it is dark while the phone is light, following the phone turns off. The last light and last dark theme are both remembered | A tap that seems to do nothing would look broken |
+| 33 | Glass themes are see-through paint over a soft picture made once, not live blur | Blur costs too much on cheap phones |
+| 34 | A pressed key shrinks by 5% and new letters fade in over 0.16 s | Feels alive. Neither waits before typing, and both stop if the phone has animations off |
+| 35 | Holding the space bar and then sliding moves the cursor, one whole letter at a time. The list of layouts moved to the language key | Owner's request. Where a letter begins and ends is a typing rule, so it is in the core (`cursor.rs`) |
+| 36 | In password fields holding the space bar does nothing | Moving by letters needs the text before the cursor, and we never read a password |
+| 37 | Extra language key, height (80 to 130%) and number row are settings with a live preview, which is the real keyboard made smaller | Owner's request. A drawing of the keyboard would drift away from the real one |

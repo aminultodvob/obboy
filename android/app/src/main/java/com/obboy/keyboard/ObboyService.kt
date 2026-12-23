@@ -10,7 +10,7 @@ import android.view.View
 import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
 
-class ObboyService : InputMethodService(), KeyboardView.Listener, EmojiView.Listener, ClipView.Listener {
+class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host {
     private val core by lazy { Core() }
     private val prefs by lazy { Prefs(this) }
     private val editor = Editor { currentInputConnection }
@@ -35,9 +35,11 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, EmojiView.List
     }
 
     override fun onCreateInputView(): View {
-        val keys = KeyboardView(this, core, this).also(::prepare)
         search = null
-        return Panel(this, keys, this, clips, this).also { panel = it }
+        return Panel(this, clips, this) { KeyboardView(this, core, this, it).also(::prepare) }.also {
+            panel = it
+            colourSystemBar(it.palette)
+        }
     }
 
     private fun prepare(it: KeyboardView) {
@@ -46,9 +48,14 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, EmojiView.List
             listOf(R.string.phonetic, R.string.probhat, R.string.english, R.string.settings).map(::getString),
         )
         it.showSwitcher(switcher)
+        settings(it)
+    }
+
+    private fun settings(it: KeyboardView) {
         it.numberRow = prefs.numberRow
+        it.languageKey = prefs.languageKey
+        it.tallness = prefs.height / 100f
         it.living = prefs.hints
-        colourSystemBar(it.palette)
     }
 
     /** The system bar takes the keyboard's colour, so the keyboard reaches the edge of the screen. */
@@ -59,7 +66,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, EmojiView.List
             w.navigationBarColor = p.ground
         }
         if (Build.VERSION.SDK_INT >= 29) w.isNavigationBarContrastEnforced = false
-        val darkIcons = p === Palette.LIGHT
+        val darkIcons = !p.dark
         if (Build.VERSION.SDK_INT >= 30) {
             val bit = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
             w.insetsController?.setSystemBarsAppearance(if (darkIcons) bit else 0, bit)
@@ -102,22 +109,21 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, EmojiView.List
         super.onStartInputView(attribute, restarting)
         // Settings may have changed while the keyboard was hidden.
         if (!restarting) {
-            view?.numberRow = prefs.numberRow
+            Themes.current(this).let { if (it !== panel?.palette) panel?.dress(it) }
+            panel?.palette?.let(::colourSystemBar)
+            view?.let(::settings)
             clips.load()
             // Copied while the keyboard was not running.
             lookAtClipboard()
             showClips()
-            view?.living = prefs.hints
             begin(attribute, false)
         }
     }
 
     private fun show(v: KeyboardView, r: Core.Result) {
-        v.nextLayout = if (Fields.kind(info) == Core.TEXT) nextLayout() else null
+        v.slides = Fields.kind(info) == Core.TEXT
         v.startField(r.layout, Fields.kind(info), Fields.action(info), r.capital && Fields.wantsCapitals(info))
     }
-
-    private fun nextLayout() = if (prefs.layout == Core.ENGLISH) prefs.bangla else Core.ENGLISH
 
     /** Text of password fields is never read. */
     private fun contextFor(i: EditorInfo): CharSequence =
@@ -179,8 +185,19 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, EmojiView.List
         apply(r)
     }
 
-    override fun language() {
-        switchTo(nextLayout())
+    override fun language(step: Int) = switchTo(Core.beside(prefs.layout, step))
+
+    override fun moveCursor(forward: Boolean): Boolean {
+        if (search != null) return false
+        if (info.inputType == 0) {
+            editor.sendKey(if (forward) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
+            return true
+        }
+        // The text of password fields is never read, so there is no telling where to stop.
+        if (Fields.isSecret(info)) return false
+        if (!editor.step(forward) { core.step(it, back = !forward) }) return false
+        apply(core.cursorMoved(editor.textBefore()))
+        return true
     }
 
     override fun menu(choice: Int) {
@@ -188,13 +205,11 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, EmojiView.List
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return
         }
-        if (choice != Core.ENGLISH) prefs.bangla = choice
         switchTo(choice)
     }
 
     private fun switchTo(layout: Int) {
         prefs.layout = layout
-        view?.nextLayout = nextLayout()
         apply(core.layout(layout))
         search?.let { view?.update(it.core.layout(layout)!!.layout, false, emptyList()) }
     }
@@ -217,9 +232,36 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, EmojiView.List
         panel?.run { show(clips) }
     }
 
-    override fun closeClips() {
+    override fun closeSheet() {
         panel?.run { show(keys) }
     }
+
+    // ---- Themes ----
+
+    override fun openThemes() {
+        panel?.run { show(themes) }
+    }
+
+    override fun choose(p: Palette) {
+        Themes.choose(this, p)
+        dress()
+    }
+
+    override fun follow(on: Boolean) {
+        Themes.follow(this, on)
+        dress()
+    }
+
+    /** New views, same field. */
+    private fun dress() {
+        val p = Themes.current(this)
+        panel?.dress(p)
+        colourSystemBar(p)
+        begin(info, true)
+        showClips()
+    }
+
+    // ---- Clipboard, pasting ----
 
     override fun pasteFresh() {
         clips.fresh()?.let(::paste)
@@ -229,7 +271,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, EmojiView.List
         editor.paste(c.text)
         apply(core.cursorMoved(if (Fields.isSecret(info)) "" else editor.textBefore()))
         clips.used(c)
-        closeClips()
+        closeSheet()
     }
 
     // ---- Emoji ----
@@ -253,6 +295,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, EmojiView.List
     override fun searchEmoji() {
         val v = view ?: return
         search = EmojiSearch(prefs.layout) { v.search = it }
+        v.slides = true
         v.startField(prefs.layout, Core.TEXT, KeyboardView.Action.DONE, false)
         v.search = KeyboardView.Search("", emptyList())
         panel?.run { show(keys) }

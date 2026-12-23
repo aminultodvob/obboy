@@ -4,12 +4,15 @@ import android.app.Activity
 import android.content.ClipData
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.RectF
 import android.os.Looper
 import android.os.PersistableBundle
 import android.os.SystemClock
 import android.text.InputType
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -51,7 +54,7 @@ class KeyboardTest {
         val editor = Editor { connection }
         val view = KeyboardView(activity, core, this).also {
             it.numberRow = true
-            it.nextLayout = Core.ENGLISH
+            it.slides = true
         }
         var layout = Core.PHONETIC
 
@@ -89,11 +92,17 @@ class KeyboardTest {
         override fun enter() = apply(core.enter(true))
         override fun backspace() = apply(core.backspace(editor.hasSelection))
         override fun pick(index: Int) = apply(core.pick(index))
-        override fun language() { use(if (layout == Core.ENGLISH) Core.PHONETIC else Core.ENGLISH) }
+        override fun moveCursor(forward: Boolean): Boolean {
+            if (!editor.step(forward) { core.step(it, back = !forward) }) return false
+            apply(core.cursorMoved(editor.textBefore()))
+            return true
+        }
+        override fun language(step: Int) { use(Core.beside(layout, step)) }
         override fun menu(choice: Int) { use(choice) }
         override fun nextKeyboard() = Unit
         override fun openEmoji() = Unit
         override fun openClips() = Unit
+        override fun openThemes() = Unit
         override fun pasteFresh() = Unit
         override fun closeSearch() = Unit
 
@@ -216,9 +225,61 @@ class KeyboardTest {
         r.slideSpace(-60f)
         r.type("k")
         assertEquals("অক okক", r.text)
+        r.slideSpace(-60f)
+        r.type("k")
+        assertEquals("Probhat comes after Avro", "অক okকক", r.text)
+        r.type("q")
+        assertEquals("অক okককদ", r.text)
         // A small slip is still a space.
         r.slideSpace(15f)
-        assertEquals("অক okক ", r.text)
+        assertEquals("অক okককদ ", r.text)
+    }
+
+    @Test fun holdingTheSpaceBarMovesTheCursor() {
+        val r = Rig().type("porIkkha")
+        assertEquals("পরীক্ষা", r.text)
+        val b = r.of(Kind.SPACE).box
+        val d = r.activity.resources.displayMetrics.density
+        r.send(MotionEvent.ACTION_DOWN, b.centerX() to b.centerY())
+        idle(400)
+        // One letter back is the whole of ক্ষা.
+        r.send(MotionEvent.ACTION_MOVE, b.centerX() - 10 * d to b.centerY())
+        r.send(MotionEvent.ACTION_UP, b.centerX() - 10 * d to b.centerY())
+        r.type("k")
+        assertEquals("পরীকক্ষা", r.text)
+        // Far to the right stops at the end, and lifting types no space.
+        r.send(MotionEvent.ACTION_DOWN, b.centerX() to b.centerY())
+        idle(400)
+        r.send(MotionEvent.ACTION_MOVE, b.centerX() + 90 * d to b.centerY())
+        r.send(MotionEvent.ACTION_UP, b.centerX() + 90 * d to b.centerY())
+        r.type("r")
+        assertEquals("পরীকক্ষার", r.text)
+    }
+
+    @Test fun theExtraLanguageKey() {
+        val r = Rig()
+        assertEquals(null, r.view.findKey { it.kind == Kind.LANGUAGE })
+        r.view.languageKey = true
+        for (l in listOf(Core.ENGLISH, Core.PROBHAT, Core.PHONETIC)) {
+            r.use(l)
+            assertTrue(r.view.findKey { it.kind == Kind.LANGUAGE } != null)
+            assertTrue("room for the space bar", r.of(Kind.SPACE).weight >= 2f)
+        }
+        r.tap(r.of(Kind.LANGUAGE))
+        assertEquals(Core.PROBHAT, r.layout)
+    }
+
+    @Test fun theHeightFollowsTheSetting() {
+        val v = Rig().view
+        fun tall(t: Float): Int {
+            v.tallness = t
+            v.measure(View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
+            return v.measuredHeight
+        }
+        val usual = tall(1f)
+        assertTrue(tall(.8f) < usual)
+        assertTrue(tall(1.3f) > usual)
+        assertTrue("the app stays visible", tall(1.3f) < v.resources.displayMetrics.heightPixels * .65)
     }
 
     @Test fun holdingTheFullStop() {
@@ -353,7 +414,7 @@ class KeyboardTest {
         listOf("https://obboy.example/post/42", "01700-000000", "মিটিং বিকাল ৪টায়, অফিসে। দেরি করবেন না।", "ধন্যবাদ ভাই, পেয়েছি", "আমার সোনার বাংলা, আমি তোমায় ভালোবাসি। চিরদিন তোমার আকাশ, তোমার বাতাস, আমার প্রাণে বাজায় বাঁশি")
             .forEach { now += 1000; store.add(copy(it, now)) }
         store.pin(store.all[1])
-        val v = ClipView(activity, KeyboardView(activity, Core(), Rig0).palette, store, NoClips)
+        val v = ClipView(activity, Themes.current(activity), store, NoHost)
         val m = activity.resources.displayMetrics
         activity.setContentView(FrameLayout(activity).apply { addView(v, FrameLayout.LayoutParams(m.widthPixels, (m.heightPixels * .47f).toInt())) })
         v.refresh()
@@ -362,7 +423,6 @@ class KeyboardTest {
     }
 
     private fun shots(size: String) {
-        val dir = File(System.getProperty("shots")!!).apply { mkdirs() }
         val text = InputType.TYPE_CLASS_TEXT
         for (night in listOf("notnight", "night")) {
             RuntimeEnvironment.setQualifiers("+$night")
@@ -406,10 +466,18 @@ class KeyboardTest {
                     send(MotionEvent.ACTION_DOWN, b.centerX() to b.centerY())
                     send(MotionEvent.ACTION_MOVE, b.centerX() + 24 * activity.resources.displayMetrics.density to b.centerY())
                 }.view,
+                "steer" to Rig().apply {
+                    val b = of(Kind.SPACE).box
+                    send(MotionEvent.ACTION_DOWN, b.centerX() to b.centerY())
+                    idle(400)
+                }.view,
                 "chip" to Rig().apply { view.fresh = "লিখিতের মানসিক দক্ষতা অংশের জন্যও একই ধাঁচে একটা বই" }.view,
                 "menu" to Rig().apply {
+                    view.languageKey = true
+                    use(Core.PHONETIC)
+                    view.startField(Core.PHONETIC, Core.TEXT, KeyboardView.Action.SEND, false)
                     view.setLanguageMenu(listOf("অভ্র", "প্রভাত", "English", "সেটিংস"))
-                    val b = of(Kind.SPACE).box
+                    val b = of(Kind.LANGUAGE).box
                     send(MotionEvent.ACTION_DOWN, b.centerX() to b.centerY())
                     idle(400)
                 }.view,
@@ -421,9 +489,7 @@ class KeyboardTest {
             for (i in 0..100) if (hits.isEmpty()) { Thread.sleep(20); idle(1) }
             searching.view.search = KeyboardView.Search("হাসি", hits)
             for ((name, v) in views + mapOf("emoji" to e.view, "search" to searching.view, "clips" to clipboardView())) {
-                val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
-                v.draw(Canvas(b))
-                File(dir, "$size-$night-$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                save("$size-$night-$name", v)
             }
         }
     }
@@ -432,7 +498,7 @@ class KeyboardTest {
         val activity: Activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val picked = ArrayList<String>()
         var erased = 0
-        val view = EmojiView(activity, KeyboardView(activity, Core(), Rig0).palette, this)
+        val view = EmojiView(activity, Themes.current(activity), this)
 
         init {
             val m = activity.resources.displayMetrics
@@ -460,17 +526,127 @@ class KeyboardTest {
     }
 
     @Test fun thePanelIsAsTallAsTheKeysAndNoMore() {
-        val keys = Rig().view
-        (keys.parent as FrameLayout).removeView(keys)
-        val store = ClipStore(keys.context)
-        val panel = Panel(keys.context, keys, EmojiRig(), store, NoClips)
-        val screen = keys.resources.displayMetrics.heightPixels
+        val context = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val panel = panel(context)
+        val screen = context.resources.displayMetrics.heightPixels
         panel.measure(
             View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(screen, View.MeasureSpec.AT_MOST),
         )
         assertTrue("${panel.measuredHeight} of $screen", panel.measuredHeight in 1..screen / 2)
         assertEquals(panel.measuredHeight, panel.emoji.measuredHeight)
+    }
+
+    private fun panel(context: Activity) =
+        Panel(context, ClipStore(context), NoHost) { KeyboardView(context, Core(), Rig0, it) }
+
+    @Test fun changingClothesKeepsWhatIsOpen() {
+        val context = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val panel = panel(context)
+        context.setContentView(FrameLayout(context).apply { addView(panel) })
+        shadowOf(Looper.getMainLooper()).idle()
+        panel.run { show(themes) }
+        for (p in Themes.ALL) {
+            panel.dress(p)
+            shadowOf(Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
+            assertEquals(p, panel.palette)
+            assertEquals(View.VISIBLE, panel.themes.visibility)
+            assertEquals(View.INVISIBLE, panel.keys.visibility)
+            assertEquals("the old look has gone", 4, panel.childCount)
+        }
+    }
+
+    @Test fun aChosenThemeShowsAtOnceAndBothAreRemembered() {
+        val context = RuntimeEnvironment.getApplication()
+        fun named(id: String) = Themes.ALL.first { it.id == id }
+        assertEquals("monsoon", Themes.current(context).id)
+        Themes.choose(context, named("lily"))
+        assertEquals("lily", Themes.current(context).id)
+        assertTrue(Prefs(context).autoTheme)
+        // A dark one by day: it shows, so the keyboard stops following the phone.
+        Themes.choose(context, named("jamdani"))
+        assertEquals("jamdani", Themes.current(context).id)
+        assertTrue(!Prefs(context).autoTheme)
+        Themes.follow(context, true)
+        assertEquals("lily", Themes.current(context).id)
+        RuntimeEnvironment.setQualifiers("+night")
+        assertEquals("jamdani", Themes.current(context).id)
+        Themes.follow(context, false)
+        RuntimeEnvironment.setQualifiers("+notnight")
+        assertEquals("nothing changes when it stops following", "jamdani", Themes.current(context).id)
+    }
+
+    /** Measured on the painted keys, wherever on the ground they lie. */
+    @Test fun everyThemeIsReadable() {
+        val w = 720
+        val h = 560
+        val poor = ArrayList<String>()
+        for (p in Themes.ALL) {
+            val skin = Skin(p, 2f)
+            skin.size(w, h, 92f, h.toFloat())
+            fun painted(s: Skin.Surface?) = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also {
+                val c = Canvas(it)
+                skin.ground(c)
+                if (s != null) for (x in 0..9) for (y in 0..4) {
+                    skin.key(c, RectF(x * 72f + 6, 92 + y * 92f + 6, x * 72f + 66, 92 + y * 92f + 84), s)
+                }
+            }
+            fun check(what: String, color: Int, on: Skin.Surface?, least: Double, top: Boolean = false) {
+                val b = painted(on)
+                var worst = 99.0
+                for (x in 0..9) for (y in 0..4) {
+                    for (dy in listOf(20, 46, 70)) {
+                        val at = if (top) b.getPixel(x * 72 + 36, 46) else b.getPixel(x * 72 + 36, 92 + y * 92 + dy)
+                        worst = minOf(worst, contrast(color, at))
+                    }
+                }
+                if (worst < least) poor += "${p.id}: $what %.1f".format(worst)
+            }
+            check("letters", p.ink, Skin.Surface.KEY, 5.5)
+            check("small signs", p.hint, Skin.Surface.KEY, 4.5)
+            check("quiet keys", p.quiet, Skin.Surface.QUIET, 4.5)
+            check("numbers", p.quiet, Skin.Surface.NUMBER, 4.5)
+            check("numbers' signs", p.hint, Skin.Surface.NUMBER, 4.5)
+            check("first suggestion", p.accent, null, 4.5, top = true)
+            check("suggestions", p.quiet, null, 4.5, top = true)
+            check("action", p.onAction, Skin.Surface.ACTION, 3.5)
+            if (contrast(p.onAction, p.action) < 4.5) poor += "${p.id}: chosen"
+            if (contrast(p.onPopup, p.popup) < 4.5) poor += "${p.id}: popup"
+        }
+        assertEquals("", poor.joinToString())
+    }
+
+    private fun contrast(a: Int, b: Int): Double {
+        val (x, y) = listOf(a, b).map { Color.luminance(it).toDouble() }.sorted()
+        return (y + .05) / (x + .05)
+    }
+
+    @Test @Config(qualifiers = LARGE) fun picturesOfThemes() {
+        for (p in Themes.ALL) {
+            Themes.choose(RuntimeEnvironment.getApplication(), p)
+            val typing = Rig().type("bangl")
+            val b = typing.of('g').box
+            typing.send(MotionEvent.ACTION_DOWN, b.centerX() to b.centerY())
+            save("theme-${p.id}", typing.view)
+            save("theme-${p.id}-start", Rig().view)
+        }
+        val context = Robolectric.buildActivity(Activity::class.java).setup().get()
+        for (id in listOf("moonlight", "dusk")) {
+            Themes.choose(context, Themes.ALL.first { it.id == id })
+            val panel = panel(context)
+            context.setContentView(FrameLayout(context).apply { addView(panel) })
+            panel.run { show(themes) }
+            shadowOf(Looper.getMainLooper()).idle()
+            save("themes-$id", panel)
+        }
+    }
+
+    private fun save(name: String, v: View) {
+        shadowOf(Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
+        val dir = File(System.getProperty("shots")!!).apply { mkdirs() }
+        val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        v.draw(Canvas(b))
+        File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     private fun copy(s: String, at: Long, secret: Boolean = false) = ClipData.newPlainText("", s).apply {
@@ -562,13 +738,14 @@ class KeyboardTest {
     }
 
     @Test @Config(qualifiers = LARGE) fun picturesOfSettings() {
-        for (look in listOf("bn-notnight", "night")) {
+        for ((look, theme) in listOf("bn-notnight" to "autumn", "night" to "new_moon", "en-night" to "dusk", "en-notnight" to "moonlight")) {
             RuntimeEnvironment.setQualifiers("+$look")
-            val v = Robolectric.buildActivity(MainActivity::class.java).setup().get().window.decorView
-            val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
-            v.draw(Canvas(b))
-            val dir = File(System.getProperty("shots")!!).apply { mkdirs() }
-            File(dir, "settings-$look.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            Themes.choose(RuntimeEnvironment.getApplication(), Themes.ALL.first { it.id == theme })
+            val window = Robolectric.buildActivity(MainActivity::class.java).setup().get().window
+            save("settings-$look", window.decorView)
+            val page = window.decorView.findViewById<ViewGroup>(R.id.root).getChildAt(0)
+            page.background = Skin(Themes.current(page.context), 2f).drawable()
+            save("settings-$look-all", page)
         }
     }
 
@@ -615,10 +792,15 @@ private fun loaded() {
     }
 }
 
-private object NoClips : ClipView.Listener {
+private object NoHost : Panel.Host {
     override fun paste(c: Clip) = Unit
-    override fun closeClips() = Unit
+    override fun closeSheet() = Unit
     override fun backspace() = Unit
+    override fun choose(p: Palette) = Unit
+    override fun follow(on: Boolean) = Unit
+    override fun emoji(s: String) = Unit
+    override fun closeEmoji() = Unit
+    override fun searchEmoji() = Unit
 }
 
 private object Rig0 : KeyboardView.Listener {
@@ -628,9 +810,11 @@ private object Rig0 : KeyboardView.Listener {
     override fun enter() = Unit
     override fun backspace() = Unit
     override fun pick(index: Int) = Unit
-    override fun language() = Unit
+    override fun language(step: Int) = Unit
+    override fun moveCursor(forward: Boolean) = false
     override fun openEmoji() = Unit
     override fun openClips() = Unit
+    override fun openThemes() = Unit
     override fun pasteFresh() = Unit
     override fun closeSearch() = Unit
     override fun menu(choice: Int) = Unit

@@ -8,19 +8,42 @@ class Prefs(context: Context) {
     val store: SharedPreferences =
         context.createDeviceProtectedStorageContext().getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    /** The Bangla layout the language key returns to. */
-    var bangla: Int
-        get() = store.getInt("bangla", Core.PHONETIC)
-        set(v) = store.edit().putInt("bangla", v).apply()
-
     /** The layout in use when the keyboard was last open. */
     var layout: Int
-        get() = store.getInt("layout", bangla)
+        get() = store.getInt("layout", Core.PHONETIC)
         set(v) = store.edit().putInt("layout", v).apply()
+
+    var dayTheme: String
+        get() = store.getString("dayTheme", null) ?: "monsoon"
+        set(v) = store.edit().putString("dayTheme", v).apply()
+
+    var nightTheme: String
+        get() = store.getString("nightTheme", null) ?: "monsoon_night"
+        set(v) = store.edit().putString("nightTheme", v).apply()
+
+    /** The keyboard goes light and dark with the phone. */
+    var autoTheme: Boolean
+        get() = store.getBoolean("autoTheme", true)
+        set(v) = store.edit().putBoolean("autoTheme", v).apply()
+
+    /** Which of the two to wear when it does not. */
+    var darkTheme: Boolean
+        get() = store.getBoolean("darkTheme", false)
+        set(v) = store.edit().putBoolean("darkTheme", v).apply()
 
     var numberRow: Boolean
         get() = store.getBoolean("numberRow", true)
         set(v) = store.edit().putBoolean("numberRow", v).apply()
+
+    /** A key for changing the layout, beside sliding the space bar. */
+    var languageKey: Boolean
+        get() = store.getBoolean("languageKey", false)
+        set(v) = store.edit().putBoolean("languageKey", v).apply()
+
+    /** Height of the keys, in percent of the usual. */
+    var height: Int
+        get() = store.getInt("height", 100)
+        set(v) = store.edit().putInt("height", v).apply()
 
     /** Phonetic keys show the Bangla they would produce next, in place of their symbol. */
     var hints: Boolean

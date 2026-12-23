@@ -60,6 +60,22 @@ class Editor(private val connection: () -> InputConnection?) {
         ic.endBatchEdit()
     }
 
+    /** Moves the cursor by one letter, as long as [size] says. False if it cannot go further. */
+    fun step(forward: Boolean, size: (CharSequence) -> Int): Boolean {
+        val ic = connection() ?: return false
+        if (!known) return false
+        if (composing > 0) ic.finishComposingText()
+        composing = 0
+        val text = (if (forward) ic.getTextAfterCursor(CONTEXT, 0) else ic.getTextBeforeCursor(CONTEXT, 0)) ?: ""
+        val n = size(text)
+        if (n == 0) return false
+        val at = maxOf(0, if (forward) end + n else start - n)
+        ic.setSelection(at, at)
+        start = at
+        end = at
+        return true
+    }
+
     /** Text of length [n] now stands where the composing text or the selection was. */
     private fun put(n: Int) {
         if (!known) return

@@ -109,3 +109,16 @@ pub unsafe extern "system" fn Java_com_obboy_keyboard_Core_nativeEmoji(
     }
     out
 }
+
+/// # Safety
+/// Called by the JVM. The first `len` bytes at `buf` are the text.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_obboy_keyboard_Core_nativeStep(
+    _: *mut JNIEnv,
+    _: jclass,
+    buf: jlong,
+    len: jint,
+    back: jint,
+) -> jint {
+    crate::ob_step(buf as *const u8, len.max(0) as usize, back != 0) as jint
+}

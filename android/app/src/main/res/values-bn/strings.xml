@@ -6,7 +6,6 @@
     <string name="step_enable">১. অব্যয় চালু করুন</string>
     <string name="step_choose">২. কিবোর্ড হিসেবে অব্যয় বেছে নিন</string>
     <string name="done">হয়ে গেছে</string>
-    <string name="your_layout">আপনার বাংলা লেআউট</string>
     <string name="phonetic">অভ্র</string>
     <string name="probhat">প্রভাত</string>
     <string name="digits">সংখ্যা</string>
@@ -43,4 +42,22 @@
     <string name="pin">পিন করুন</string>
     <string name="unpin">পিন খুলুন</string>
     <string name="remove">সরিয়ে দিন</string>
+    <string name="themes">থিম</string>
+    <string name="theme_auto">অটো লাইট ও ডার্ক</string>
+    <string name="theme_monsoon">বর্ষা</string>
+    <string name="theme_monsoon_night">বর্ষার রাত</string>
+    <string name="theme_moonlight">জ্যোৎস্না</string>
+    <string name="theme_autumn">শরৎ</string>
+    <string name="theme_lily">শাপলা</string>
+    <string name="theme_new_moon">অমাবস্যা</string>
+    <string name="theme_dusk">গোধূলি</string>
+    <string name="theme_rickshaw">রিকশা</string>
+    <string name="theme_jamdani">জামদানি</string>
+    <string name="theme_slate">স্লেট</string>
+    <string name="height">কিবোর্ডের উচ্চতা: %s</string>
+    <string name="number_row_note">দ্রুত সংখ্যা লেখার জন্য একটি বাড়তি সারি</string>
+    <string name="language_key">ভাষা বদলের অতিরিক্ত বাটন</string>
+    <string name="language_key_note">স্পেস বারে স্লাইড করেও ভাষা বদলানো যায়। স্পেস বার চেপে ধরে ডানে-বামে টানলে কার্সর নড়ে।</string>
+    <string name="hints_note">কোন কি চাপলে কী আসবে তা দেখায়, চিহ্নের বদলে</string>
+    <string name="clips_keep_note">শুধু এই ফোনেই থাকে</string>
 </resources>
