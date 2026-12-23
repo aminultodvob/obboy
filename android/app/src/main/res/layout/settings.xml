@@ -109,6 +109,34 @@
 
             <TextView
                 style="@style/Head"
+                android:text="@string/signs" />
+
+            <RadioGroup
+                android:id="@+id/signs"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/card"
+                android:tag="card"
+                android:padding="8dp">
+
+                <RadioButton
+                    android:id="@+id/signs_theme"
+                    style="@style/Choice"
+                    android:text="@string/signs_theme" />
+
+                <RadioButton
+                    android:id="@+id/signs_always"
+                    style="@style/Choice"
+                    android:text="@string/signs_always" />
+
+                <RadioButton
+                    android:id="@+id/signs_never"
+                    style="@style/Choice"
+                    android:text="@string/signs_never" />
+            </RadioGroup>
+
+            <TextView
+                style="@style/Head"
                 android:text="@string/keys_more" />
 
             <Switch

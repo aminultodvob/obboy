@@ -198,7 +198,7 @@ class KeyboardView(
 
     private val reader by lazy { context.getSystemService(android.view.accessibility.AccessibilityManager::class.java) }
     private val nodes by lazy { KeyNodes(this, ::items) }
-    private val signs by lazy { resources.getStringArray(R.array.sign_names).associate { it.substringBefore('|') to it.substringAfter('|') } }
+    private val signNames by lazy { resources.getStringArray(R.array.sign_names).associate { it.substringBefore('|') to it.substringAfter('|') } }
 
     init {
         isHapticFeedbackEnabled = true
@@ -299,6 +299,8 @@ class KeyboardView(
     }
 
     private fun hintFor(k: Key, other: String): String = when {
+        // In Probhat the second letter belongs to the key. Everywhere else the signs can go.
+        clean && !(layout == Core.PROBHAT && k.shifts) -> ""
         k.up == '\u0000' || layout == Core.NUMBER || k.label == k.up.toString() -> ""
         // Flicking to a capital needs no hint. The symbol under a long press does.
         layout != Core.PROBHAT && k.shifts -> Layouts.HELD[k.code].orEmpty()
@@ -308,6 +310,16 @@ class KeyboardView(
         !k.shifts -> k.up.toString()
         else -> ""
     }
+
+    /** Small signs in the corners: 0 as the theme has it, 1 always, 2 never. */
+    var signs = 0
+        set(v) {
+            if (field == v) return
+            field = v
+            rebuild()
+        }
+
+    private val clean get() = signs == 2 || signs == 0 && palette.calm
 
     private fun ascii(c: Char) = if (c in ' '..'~') c else ' '
 
@@ -490,10 +502,10 @@ class KeyboardView(
     private fun spoken(k: Key): String = when (k.kind) {
         Kind.CHAR -> {
             val sign = k.label.removePrefix(SEAT)
-            val name = signs[sign] ?: sign
+            val name = signNames[sign] ?: sign
             if (layout == Core.PHONETIC && k.shifts && page == Page.LETTERS) {
                 val next = core.hints((if (shift != Shift.OFF) k.up else k.code).toString())[0]
-                "$name, ${signs[next] ?: next}"
+                "$name, ${signNames[next] ?: next}"
             } else name
         }
         Kind.SHIFT -> resources.getString(
@@ -1132,8 +1144,9 @@ class KeyboardView(
             return
         }
         if (!slides) return word(c, name, b.centerX(), b.centerY(), size, palette.hint, false, b.width() - dp(8f))
-        val y = b.centerY() - dp(3.5f)
         val slide = touch?.slide ?: 0f
+        if (palette.calm && slide == 0f) return word(c, name, b.centerX(), b.centerY(), size, faded(palette.hint), false, b.width() - dp(8f))
+        val y = b.centerY() - dp(3.5f)
         val dots = b.bottom - dp(8f)
         val going = if (abs(slide) > dp(Feel.slide.now.toFloat())) other(slide) else layout
         for (i in LAYOUT_NAMES.indices) {
@@ -1177,7 +1190,7 @@ class KeyboardView(
             return
         }
         // Letters without a hint keep the same baseline as their neighbours.
-        val low = k.hint.isNotEmpty() || k.shifts
+        val low = k.hint.isNotEmpty() || k.shifts && !clean
         word(c, k.label, b.centerX(), b.top + tall * if (low) .58f else .5f, size, ink, false, room)
         val second = small * if (layout == Core.PROBHAT && k.shifts) 1.15f else 1f
         val y = b.top + tall * .2f

@@ -41,6 +41,7 @@ class Preview(context: Context, attrs: AttributeSet?) : FrameLayout(context, att
             numberRow = prefs.numberRow
             languageKey = prefs.languageKey
             living = prefs.hints
+            signs = prefs.signs
             hand = prefs.hand
             hears = prefs.voice
             tallness = prefs.height / 100f

@@ -57,6 +57,7 @@ class ThemesActivity : PageActivity() {
             auto = this
         }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { marginStart = dp(5); marginEnd = dp(5); topMargin = dp(4) })
         group(R.string.themes_own, own.map { it.palette }, own)
+        group(R.string.themes_calm, Themes.CALM)
         group(R.string.themes_scenes, Themes.SCENES)
         group(R.string.themes_lights, Themes.LIGHTS)
         group(R.string.themes_colours, Themes.COLOURS)

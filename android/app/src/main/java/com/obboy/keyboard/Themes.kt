@@ -56,6 +56,8 @@ data class Palette(
     /** Its own name, for a theme the owner made. */
     val label: String = "",
     private val onGround: Palette? = null,
+    /** As little on the keys as will do: no small signs, no arrows. */
+    val calm: Boolean = false,
 ) {
     /** The colours for writing on the ground itself, for themes whose keys are nothing like it. */
     val page: Palette get() = onGround ?: this
@@ -86,6 +88,102 @@ data class Palette(
 
 object Themes {
     private fun c(v: Long) = v.toInt()
+
+    /** Muslin: unbleached cotton and brown ink. */
+    private val MUSLIN = Palette(
+        "muslin", R.string.theme_muslin, false, calm = true,
+        groundTop = c(0xFFF1ECE3), ground = c(0xFFEDE7DD),
+        keyTop = c(0xFFFBF8F2), key = c(0xFFFBF8F2), shadow = c(0x1F5B4630), radius = 12f,
+        quietKey = 0, numberKey = 0,
+        ink = c(0xFF332E29), hint = c(0xFF6E665C), quiet = c(0xFF504942), accent = c(0xFF85522F),
+        chosen = c(0xFFFBF8F2),
+        actionTop = c(0xFF85522F), action = c(0xFF85522F), onAction = c(0xFFFFFAF2), pressed = c(0xFFE3D8C7),
+        popup = c(0xFFFFFDF9), onPopup = c(0xFF332E29),
+    )
+
+    /** Dew on young rice. */
+    private val DEW = Palette(
+        "dew", R.string.theme_dew, false, calm = true,
+        groundTop = c(0xFFE6EBE4), ground = c(0xFFE1E7DF),
+        keyTop = c(0xFFF6F9F4), key = c(0xFFF6F9F4), shadow = c(0x1F2C4636), radius = 12f,
+        quietKey = 0, numberKey = 0,
+        ink = c(0xFF26312B), hint = c(0xFF5C6A61), quiet = c(0xFF3F4D45), accent = c(0xFF3B6650),
+        chosen = c(0xFFF6F9F4),
+        actionTop = c(0xFF4A7560), action = c(0xFF4A7560), onAction = c(0xFFFFFFFF), pressed = c(0xFFCCDACE),
+        popup = c(0xFFFCFEFB), onPopup = c(0xFF26312B),
+    )
+
+    /** A misty winter morning. */
+    private val MIST = Palette(
+        "mist", R.string.theme_mist, false, calm = true,
+        groundTop = c(0xFFE5E9ED), ground = c(0xFFE0E5EA),
+        keyTop = c(0xFFF6F8FA), key = c(0xFFF6F8FA), shadow = c(0x1F2B3C4E), radius = 12f,
+        quietKey = 0, numberKey = 0,
+        ink = c(0xFF262E37), hint = c(0xFF5C6773), quiet = c(0xFF414C58), accent = c(0xFF3E5E7E),
+        chosen = c(0xFFF6F8FA),
+        actionTop = c(0xFF4E6E8E), action = c(0xFF4E6E8E), onAction = c(0xFFFFFFFF), pressed = c(0xFFCBD6E1),
+        popup = c(0xFFFCFDFE), onPopup = c(0xFF262E37),
+    )
+
+    /** Sandalwood paste. */
+    private val SANDAL = Palette(
+        "sandal", R.string.theme_sandal, false, calm = true,
+        groundTop = c(0xFFF1E7E2), ground = c(0xFFEDE1DC),
+        keyTop = c(0xFFFBF5F2), key = c(0xFFFBF5F2), shadow = c(0x1F5E3A34), radius = 12f,
+        quietKey = 0, numberKey = 0,
+        ink = c(0xFF3A2B2A), hint = c(0xFF75605D), quiet = c(0xFF57423F), accent = c(0xFF8C4A45),
+        chosen = c(0xFFFBF5F2),
+        actionTop = c(0xFF9A5750), action = c(0xFF9A5750), onAction = c(0xFFFFFFFF), pressed = c(0xFFE6CFC8),
+        popup = c(0xFFFFFBF9), onPopup = c(0xFF3A2B2A),
+    )
+
+    /** Kohl, and lamplight on brass. */
+    private val KOHL = Palette(
+        "kohl", R.string.theme_kohl, true, calm = true,
+        groundTop = c(0xFF1B1A19), ground = c(0xFF181716),
+        keyTop = c(0xFF262422), key = c(0xFF262422), radius = 12f,
+        quietKey = 0, numberKey = 0,
+        ink = c(0xFFE8E1D6), hint = c(0xFF9C9388), quiet = c(0xFFC9C0B4), accent = c(0xFFDCC197),
+        chosen = c(0xFF2B2926),
+        actionTop = c(0xFFDCC197), action = c(0xFFDCC197), onAction = c(0xFF2A2115), pressed = c(0xFF443E36),
+        popup = c(0xFF36322D), onPopup = c(0xFFF2EBE0),
+    )
+
+    /** Late, when the street is quiet. */
+    private val STILL_NIGHT = Palette(
+        "still_night", R.string.theme_still_night, true, calm = true,
+        groundTop = c(0xFF161A21), ground = c(0xFF13171D),
+        keyTop = c(0xFF1F252D), key = c(0xFF1F252D), radius = 12f,
+        quietKey = 0, numberKey = 0,
+        ink = c(0xFFDDE4EC), hint = c(0xFF8D98A5), quiet = c(0xFFBAC5D1), accent = c(0xFFA9C3DE),
+        chosen = c(0xFF252C35),
+        actionTop = c(0xFFA9C3DE), action = c(0xFFA9C3DE), onAction = c(0xFF14212E), pressed = c(0xFF36424F),
+        popup = c(0xFF2D3641), onPopup = c(0xFFEAF0F6),
+    )
+
+    /** The sal forest after sunset. */
+    private val SAL = Palette(
+        "sal", R.string.theme_sal, true, calm = true,
+        groundTop = c(0xFF151B18), ground = c(0xFF121815),
+        keyTop = c(0xFF1D2622), key = c(0xFF1D2622), radius = 12f,
+        quietKey = 0, numberKey = 0,
+        ink = c(0xFFDEE6E0), hint = c(0xFF8B9A91), quiet = c(0xFFB8C6BD), accent = c(0xFFA6CBB2),
+        chosen = c(0xFF232D28),
+        actionTop = c(0xFFA6CBB2), action = c(0xFFA6CBB2), onAction = c(0xFF13241A), pressed = c(0xFF34443B),
+        popup = c(0xFF2B3731), onPopup = c(0xFFEAF1EC),
+    )
+
+    /** Coffee, and the clay cup. */
+    private val COFFEE = Palette(
+        "coffee", R.string.theme_coffee, true, calm = true,
+        groundTop = c(0xFF1F1816), ground = c(0xFF1B1513),
+        keyTop = c(0xFF2A211E), key = c(0xFF2A211E), radius = 12f,
+        quietKey = 0, numberKey = 0,
+        ink = c(0xFFEBDFD6), hint = c(0xFFA39389), quiet = c(0xFFCFC0B5), accent = c(0xFFE0B093),
+        chosen = c(0xFF302622),
+        actionTop = c(0xFFE0B093), action = c(0xFFE0B093), onAction = c(0xFF301C11), pressed = c(0xFF4A3930),
+        popup = c(0xFF3B2F2A), onPopup = c(0xFFF5EAE2),
+    )
 
     /** Rain light: white keys on teal, one kadam-yellow key. */
     private val MONSOON = Palette(
@@ -421,10 +519,12 @@ object Themes {
         onPopup = c(0xFFFFFFFF),
     )
 
+    /** Quiet colours for long writing: no pure white, no pure black, one accent. */
+    val CALM = listOf(MUSLIN, KOHL, DEW, STILL_NIGHT, MIST, SAL, SANDAL, COFFEE)
     val SCENES = listOf(RIVER, FLAME_TREE, CRESCENT, KASH, PADDY, HILLS, ALPONA, PITCH)
     val LIGHTS = listOf(MOONLIGHT, NEW_MOON, DUSK, JAMDANI, RICKSHAW, AUTUMN, LILY, SLATE, MONSOON, MONSOON_NIGHT)
     val COLOURS = Recipe.COLOURS.map { it.palette }
-    val ALL = SCENES + LIGHTS + COLOURS
+    val ALL = CALM + SCENES + LIGHTS + COLOURS
 
     /** Those the owner made come first. */
     fun all(context: Context) = Recipes.own(context).map { it.palette } + ALL

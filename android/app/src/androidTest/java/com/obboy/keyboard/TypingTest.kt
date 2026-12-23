@@ -173,18 +173,18 @@ class TypingTest {
     @Test fun aThemeIsPutOnFromTheKeyboard() {
         test.runOnMainSync { service().openThemes() }
         shot("themes")
-        val card = By.desc(app.getString(R.string.theme_river))
+        val card = By.desc(app.getString(R.string.theme_kohl))
         device.wait(Until.findObject(card), WAIT)
         // The app above has a card of its own for it.
         device.findObjects(card).maxBy { it.visibleBounds.centerY() }.click()
-        until("the theme did not change") { Themes.current(app).id == "river" }
+        until("the theme did not change") { Themes.current(app).id == "kohl" }
         SystemClock.sleep(500)
-        shot("themes-river")
+        shot("themes-kohl")
         test.runOnMainSync { service().closeSheet() }
         SystemClock.sleep(300)
         type("ami ")
         shows("আমি ")
-        shot("river")
+        shot("kohl")
     }
 
     @Test fun emojiByTapAndBySearch() {

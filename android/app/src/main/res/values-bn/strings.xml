@@ -180,4 +180,17 @@
     <string name="not_active">এখনো চালু হয়নি</string>
     <string name="clips_copied">কপি হয়েছে। এখন যেকোনো জায়গায় পেস্ট করুন</string>
     <string name="voice_none">এই ফোনে ভয়েস সেবা নেই। Google অ্যাপ থাকলে পাওয়া যায়।</string>
+    <string name="themes_calm">শান্ত ও মিনিমাল</string>
+    <string name="theme_muslin">মসলিন</string>
+    <string name="theme_dew">শিশির</string>
+    <string name="theme_mist">কুয়াশা</string>
+    <string name="theme_sandal">চন্দন</string>
+    <string name="theme_kohl">কাজল</string>
+    <string name="theme_still_night">নিঝুম রাত</string>
+    <string name="theme_sal">শালবন</string>
+    <string name="theme_coffee">কফি</string>
+    <string name="signs">কি-এর কোণার ছোট চিহ্ন</string>
+    <string name="signs_theme">থিমে যেমন আছে</string>
+    <string name="signs_always">সব সময় দেখাও</string>
+    <string name="signs_never">কখনো দেখিও না</string>
 </resources>

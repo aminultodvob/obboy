@@ -558,6 +558,48 @@ class KeyboardTest {
     private fun panel(context: Activity) =
         Panel(context, ClipStore(context), NoHost) { KeyboardView(context, Core(), Rig0, it) }
 
+    @Test fun calmThemesShowOnlyTheLetters() {
+        val context = Robolectric.buildActivity(Activity::class.java).setup().get()
+        fun signs(p: Palette, layout: Int, choice: Int = 0) = KeyboardView(context, Core().apply { layout(layout) }, Rig0, p).run {
+            signs = choice
+            startField(layout, Core.TEXT, KeyboardView.Action.SEND, false)
+            ('a'..'z').map { c -> findKey { it.code == c }!!.hint }.count { it.isNotEmpty() }
+        }
+        val calm = Themes.CALM.first()
+        val other = Themes.LIGHTS.first()
+        assertEquals(0, signs(calm, Core.PHONETIC))
+        // All but x, c and v offer a symbol.
+        assertEquals(23, signs(calm, Core.PHONETIC, 1))
+        assertEquals(23, signs(other, Core.PHONETIC))
+        assertEquals(0, signs(other, Core.ENGLISH, 2))
+        // Half of Probhat's letters are the second ones, so they stay.
+        assertEquals(26, signs(calm, Core.PROBHAT))
+        assertEquals(26, signs(other, Core.PROBHAT, 2))
+        // Holding still offers what the corner no longer shows.
+        val r = Rig()
+        r.view.signs = 2
+        r.hold('a')
+        assertEquals("@", r.text)
+    }
+
+    @Test @Config(qualifiers = LARGE) fun picturesOfCalmThemes() {
+        for (p in Themes.CALM) {
+            Themes.choose(RuntimeEnvironment.getApplication(), p)
+            save("calm-${p.id}", Rig().type("bangl").apply { view.update(layout, false, listOf("বাংলা", "বাংলাদেশ", "বাংলার"), false) }.view)
+            save("calm-${p.id}-probhat", Rig().use(Core.PROBHAT).view)
+            val r = Rig()
+            val b = r.of('n').box
+            r.send(MotionEvent.ACTION_DOWN, b.centerX() to b.centerY())
+            idle(400)
+            save("calm-${p.id}-hold", r.view)
+        }
+        for (i in 0..1) {
+            Themes.choose(RuntimeEnvironment.getApplication(), Themes.CALM[i])
+            save("calm-home-$i", Robolectric.buildActivity(MainActivity::class.java).setup().get().window.decorView)
+            save("calm-gallery-$i", Robolectric.buildActivity(ThemesActivity::class.java).setup().get().window.decorView)
+        }
+    }
+
     @Test fun changingClothesKeepsWhatIsOpen() {
         val context = Robolectric.buildActivity(Activity::class.java).setup().get()
         val panel = panel(context)

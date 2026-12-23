@@ -84,6 +84,11 @@ class Prefs(context: Context) {
         get() = store.getInt("digits", 0)
         set(v) = store.edit().putInt("digits", v).apply()
 
+    /** Small signs in the corners of keys: 0 as the theme has it, 1 always, 2 never. */
+    var signs: Int
+        get() = store.getInt("signs", 0)
+        set(v) = store.edit().putInt("signs", v).apply()
+
     /** One hand: 0 both, 1 the keys stand to the left, 2 to the right. */
     var hand: Int
         get() = store.getInt("hand", 0)

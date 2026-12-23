@@ -180,4 +180,17 @@
     <string name="not_active">Not on yet</string>
     <string name="clips_copied">Copied. Now paste it anywhere</string>
     <string name="voice_none">This phone has no speech service. Google\'s app brings one.</string>
+    <string name="themes_calm">Calm and minimal</string>
+    <string name="theme_muslin">Muslin</string>
+    <string name="theme_dew">Dew</string>
+    <string name="theme_mist">Mist</string>
+    <string name="theme_sandal">Sandalwood</string>
+    <string name="theme_kohl">Kohl</string>
+    <string name="theme_still_night">Still night</string>
+    <string name="theme_sal">Sal forest</string>
+    <string name="theme_coffee">Coffee</string>
+    <string name="signs">Small signs in the corners</string>
+    <string name="signs_theme">As the theme has it</string>
+    <string name="signs_always">Always show</string>
+    <string name="signs_never">Never show</string>
 </resources>

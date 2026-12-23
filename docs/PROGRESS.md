@@ -11,7 +11,7 @@ One key press takes under 0.001 ms at the 95th percentile. That was measured on 
 ## Phase 2: the Android keyboard. Done, waiting for a day of real use
 Phonetic, Probhat, English, symbols, number pad, email and web address layouts. Number row, symbols on hold, flick,
 emoji (Emoji 18) with tabs, recents, skin tones and Bangla or English search,
-a clipboard that keeps 24 hours, 28 themes with a gallery and a theme maker (own colours or photo), boxes on or off,
+a clipboard that keeps 24 hours, 36 themes (eight of them calm and minimal) with a gallery and a theme maker (own colours or photo), boxes on or off,
 shift and shift lock, two-thumb typing, backspace repeat, light and dark, rotation, the correct Enter key.
 
 **Tested** on two virtual phones by GitHub Actions, 5 of 5 on each: a small one with Android 11 and a large one with Android 16.

@@ -78,6 +78,7 @@ class SettingsActivity : PageActivity() {
         showHeight(prefs)
         choice(R.id.hand, listOf(R.id.hand_wide, R.id.hand_left, R.id.hand_right), prefs.hand) { prefs.hand = it }
         choice(R.id.digits, listOf(R.id.digits_auto, R.id.digits_bangla, R.id.digits_english), prefs.digits) { prefs.digits = it }
+        choice(R.id.signs, listOf(R.id.signs_theme, R.id.signs_always, R.id.signs_never), prefs.signs) { prefs.signs = it }
         switch(R.id.number_row, R.string.number_row, R.string.number_row_note, prefs.numberRow) { prefs.numberRow = it }
         switch(R.id.key_shapes, R.string.key_shapes, R.string.key_shapes_note, prefs.keyShapes) { prefs.keyShapes = it }
         switch(R.id.language_key, R.string.language_key, R.string.language_key_note, prefs.languageKey) { prefs.languageKey = it }

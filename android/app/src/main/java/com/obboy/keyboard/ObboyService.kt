@@ -65,6 +65,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         it.languageKey = prefs.languageKey
         it.tallness = prefs.height / 100f
         it.living = prefs.hints
+        it.signs = prefs.signs
         it.hand = prefs.hand
         it.feedback.buzz = prefs.buzz
         it.feedback.sound = prefs.sound
