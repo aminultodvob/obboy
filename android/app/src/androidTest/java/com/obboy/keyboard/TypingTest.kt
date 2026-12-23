@@ -167,7 +167,8 @@ class TypingTest {
         SystemClock.sleep(800)
         shot("first-5")
         type("obboy ")
-        assertNotNull("the first word was not right", find(R.string.right))
+        // "Right!" is gone in a moment. The next line comes only after a right word, and it stays.
+        assertNotNull("the first word was not right", device.wait(Until.findObject(By.text("আমি বাংলায় লিখছি")), WAIT))
         SystemClock.sleep(1500)
         type("ami banglay likhchi ")
         assertNotNull("the sentence was not right", find(R.string.well_done))

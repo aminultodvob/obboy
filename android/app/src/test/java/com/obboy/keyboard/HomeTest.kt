@@ -42,6 +42,15 @@ class HomeTest {
         shadowOf(Looper.getMainLooper()).idle()
     }
 
+    /** The phone's list of keyboards shows one line. A subtype would put its own name above ours. */
+    @Test fun thePhonesListSaysObboyKeyboardAndNothingElse() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val service = app.packageManager.getPackageInfo(app.packageName, android.content.pm.PackageManager.GET_SERVICES).services!!.single { it.name.endsWith("ObboyService") }
+        assertEquals("Obboy Keyboard", app.getString(service.labelRes))
+        val x = app.resources.getXml(R.xml.method)
+        while (x.next() != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) assertFalse(x.name == "subtype")
+    }
+
     @Test fun everyDoorOpensItsPage() {
         val home = home()
         for (p in SettingsActivity.Part.entries) {

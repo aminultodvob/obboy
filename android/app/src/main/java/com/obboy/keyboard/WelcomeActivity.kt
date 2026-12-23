@@ -93,8 +93,8 @@ class WelcomeActivity : PageActivity() {
     // ---- 1. Turn it on ----
 
     private fun turnOn() = body.run {
-        addView(text(46f, R.string.app_name, bold = true).apply { gravity = Gravity.CENTER; includeFontPadding = false }, wide(top = 18))
-        addView(text(18f, R.string.welcome_line).apply { gravity = Gravity.CENTER }, wide(top = 6, bottom = 26))
+        addView(logo(), LinearLayout.LayoutParams(WRAP_CONTENT, dp(60)).apply { gravity = Gravity.CENTER; topMargin = dp(14) })
+        addView(text(16f, R.string.welcome_line).apply { gravity = Gravity.CENTER }, wide(top = 12, bottom = 22))
         enable = button(R.string.step_enable) { openSettings() }.also { addView(it, wide()) }
         notes = listOf(R.string.step_enable_note, R.string.step_choose_note).map {
             text(15f, it).apply { tag = NOTE; setLineSpacing(0f, 1.12f); setPadding(dp(18), dp(8), dp(18), dp(8)) }

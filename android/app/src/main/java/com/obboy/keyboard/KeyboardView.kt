@@ -1145,7 +1145,6 @@ class KeyboardView(
         }
         if (!slides) return word(c, name, b.centerX(), b.centerY(), size, palette.hint, false, b.width() - dp(8f))
         val slide = touch?.slide ?: 0f
-        if (palette.calm && slide == 0f) return word(c, name, b.centerX(), b.centerY(), size, faded(palette.hint), false, b.width() - dp(8f))
         val y = b.centerY() - dp(3.5f)
         val dots = b.bottom - dp(8f)
         val going = if (abs(slide) > dp(Feel.slide.now.toFloat())) other(slide) else layout
@@ -1156,8 +1155,8 @@ class KeyboardView(
         }
         if (slide == 0f) {
             word(c, name, b.centerX(), y, size, faded(palette.hint), false, b.width() - dp(8f))
-            icons.draw(c, b.left + dp(13f), b.centerY(), palette.hint, scale = .55f, build = Icons.back)
-            icons.draw(c, b.right - dp(13f), b.centerY(), palette.hint, scale = .55f, build = Icons.forward)
+            icons.draw(c, b.left + dp(13f), b.centerY(), palette.hint, scale = .7f, build = Icons.back)
+            icons.draw(c, b.right - dp(13f), b.centerY(), palette.hint, scale = .7f, build = Icons.forward)
             return
         }
         val far = b.width() * .62f

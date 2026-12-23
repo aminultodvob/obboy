@@ -49,10 +49,8 @@ class MainActivity : PageActivity() {
         var taps = 0
         list.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(text(34f, R.string.app_name, bold = true).apply {
-                includeFontPadding = false
-                setOnClickListener { if (++taps % 7 == 0) showFeel(prefs) }
-            }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(logo().apply { setOnClickListener { if (++taps % 7 == 0) showFeel(prefs) } }, LinearLayout.LayoutParams(WRAP_CONTENT, dp(42)))
+            addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
             addView(state, LinearLayout.LayoutParams(WRAP_CONTENT, dp(34)))
         }, wide(top = 8, bottom = 8))
 

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">অব্যয়</string>
-    <string name="subtype">বাংলা ও ইংরেজি</string>
+    <string name="service">অব্যয় কিবোর্ড</string>
     <string name="step_enable">১. অব্যয় চালু করুন</string>
     <string name="step_choose">২. কিবোর্ড হিসেবে অব্যয় বেছে নিন</string>
     <string name="done">হয়ে গেছে</string>
@@ -194,8 +194,8 @@
     <string name="signs_always">সব সময় দেখাও</string>
     <string name="signs_never">কখনো দেখিও না</string>
     <string name="welcome_line">বাংলা আর ইংরেজি, এক কিবোর্ডে</string>
-    <string name="step_enable_note">তালিকায় অব্যয় চালু করুন। যে সতর্কবার্তা আসবে, তা সব নতুন কিবোর্ডেই আসে। অব্যয়ের ইন্টারনেট অনুমতি নেই, আপনার লেখা কোথাও যায় না।</string>
-    <string name="step_choose_note">ছোট তালিকাটি থেকে অব্যয় চাপুন।</string>
+    <string name="step_enable_note">তালিকায় অব্যয় কিবোর্ড চালু করুন। সতর্কবার্তাটি সব নতুন কিবোর্ডেই আসে। অব্যয়ের ইন্টারনেট অনুমতি নেই, আপনার লেখা কোথাও যায় না।</string>
+    <string name="step_choose_note">ছোট তালিকাটি থেকে অব্যয় কিবোর্ড চাপুন।</string>
     <string name="step_of">ধাপ %1$d, মোট %2$d</string>
     <string name="other_language">English</string>
     <string name="other_language_tag">en</string>

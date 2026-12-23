@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.provider.Settings
@@ -15,6 +16,7 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.SeekBar
@@ -77,6 +79,13 @@ abstract class PageActivity : Activity() {
         return true
     }
 
+    /** Our name as it is drawn, in the page's own colours. */
+    internal fun logo() = ImageView(this).apply {
+        tag = LOGO
+        adjustViewBounds = true
+        contentDescription = getString(R.string.app_name)
+    }
+
     internal fun colour(v: View) {
         val p = worn ?: return
         if (v is Preview || v is ThemeCard) return
@@ -87,6 +96,10 @@ abstract class PageActivity : Activity() {
             v.progressBackgroundTintList = ColorStateList.valueOf(p.hint)
         }
         if (v.background != null && v.tag == CARD) v.background = card(p.chosen)
+        if (v is ImageView && v.tag == LOGO) {
+            val name = if (Languages.isBangla(this)) R.drawable.name_bn to R.drawable.tip_bn else R.drawable.name_en to R.drawable.tip_en
+            v.setImageDrawable(LayerDrawable(arrayOf(name.first to p.ink, name.second to if (p.dark) SUN_AT_NIGHT else SUN).map { (id, c) -> getDrawable(id)!!.mutate().apply { setTint(c) } }.toTypedArray()))
+        }
         if (v is TextView) {
             v.setTextColor(if (v.tag == LINK) p.accent else if (v.tag == NOTE) p.hint else p.ink)
             v.setHintTextColor(p.hint)
@@ -215,6 +228,10 @@ abstract class PageActivity : Activity() {
     companion object {
         const val CARD = "card"
         const val LINK = "link"
+        const val LOGO = "logo"
+        /** The red in our name, in every theme. */
+        private const val SUN = 0xFFE0223A.toInt()
+        private const val SUN_AT_NIGHT = 0xFFFF4D57.toInt()
         const val NOTE = "note"
     }
 }

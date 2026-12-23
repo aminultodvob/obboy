@@ -32,6 +32,16 @@ class StoreTest {
     @Test @Config(qualifiers = "bn-w360dp-h720dp-xxhdpi") fun bangla() = pictures("bn")
     @Test @Config(qualifiers = "en-w360dp-h720dp-xxhdpi") fun english() = pictures("en")
 
+    /** The icon as a round launcher cuts it, to look at. */
+    @Test fun icon() {
+        val icon = app.getDrawable(R.mipmap.icon) as android.graphics.drawable.AdaptiveIconDrawable
+        val b = Bitmap.createBitmap(432, 432, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        c.clipPath(android.graphics.Path().apply { addCircle(216f, 216f, 216f, android.graphics.Path.Direction.CW) })
+        for (d in listOf(icon.background, icon.foreground)) d.apply { setBounds(-108, -108, 540, 540) }.draw(c)
+        File(System.getProperty("shots")!!, "icon.png").apply { parentFile!!.mkdirs() }.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     private fun pictures(name: String) {
         val service = "com.obboy.keyboard.ObboyService"
         shadowOf(app.getSystemService(InputMethodManager::class.java)).setEnabledInputMethodInfoList(listOf(InputMethodInfo(app.packageName, service, "Obboy", null)))

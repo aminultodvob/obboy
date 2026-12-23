@@ -5,8 +5,7 @@
     <color name="ink">#332E29</color>
     <color name="soft">#504942</color>
     <color name="accent">#85522F</color>
-    <color name="kadam">#FFC629</color>
-    <color name="on_kadam">#06272B</color>
+    <color name="icon_ground">#00523C</color>
     <style name="App" parent="android:Theme.DeviceDefault.Light.NoActionBar">
         <item name="android:windowBackground">@color/ground</item>
         <item name="android:colorBackground">@color/ground</item>

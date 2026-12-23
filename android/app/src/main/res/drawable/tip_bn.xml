@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The fingertip in the name. Written by scripts/logo.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="134.886dp"
+    android:height="48dp"
+    android:viewportWidth="222"
+    android:viewportHeight="79">
+    <group android:scaleX="1" android:scaleY="1" android:translateX="-6" android:translateY="-16">
+        <path android:pathData="M32.7 57a8.8 8.8 0 1 0 17.6 0a8.8 8.8 0 1 0 -17.6 0Z"
+            android:fillColor="#000" />
+    </group>
+</vector>

@@ -15,7 +15,7 @@ Everything we use that we did not write. Add a line here **before** adding the t
 | Bangla word list (about 159,000 words) | riti `data/dictionary.json`, December 2026 | MPL-2.0 | https://github.com/OpenBangla/riti | **Unmodified source**, packed into `bn.dict` by `data/build_dict.py`. The licence asks us to say where the source is: the link here, and later in the app's licences page. riti does not say where it got the list |
 | English word list | SCOWL 2020.12.07, sizes up to 60 | Own permissive licence, notice must be shown | http://wordlist.aspell.net | Its notice is in the app's licences page |
 
-The app icon uses the outline of the letter অ from Noto Sans Bengali. The other icons are our own drawings.
+The logo, the app icon and all other icons are our own drawings. The logo comes from `scripts/logo.py`.
 MIT and Apache ask for their notices to be shown. They are in `android/app/src/main/assets/licences.txt`, shown by "Open source licences" in the app.
 
 ## Used only to build or test, never shipped

@@ -1,12 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- No subtype on purpose: the phone's list then shows one line, our name, and nothing above it. -->
 <input-method xmlns:android="http://schemas.android.com/apk/res/android"
     android:settingsActivity="com.obboy.keyboard.MainActivity"
-    android:supportsSwitchingToNextInputMethod="true">
-    <subtype
-        android:icon="@mipmap/icon"
-        android:imeSubtypeLocale="bn_BD"
-        android:imeSubtypeMode="keyboard"
-        android:isAsciiCapable="true"
-        android:label="@string/subtype"
-        android:languageTag="bn-BD" />
-</input-method>
+    android:supportsSwitchingToNextInputMethod="true" />

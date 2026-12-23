@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Obboy</string>
-    <string name="subtype">Bangla and English</string>
+    <string name="service">Obboy Keyboard</string>
     <string name="step_enable">1. Turn on Obboy</string>
     <string name="step_choose">2. Choose Obboy as your keyboard</string>
     <string name="done">Done</string>
@@ -194,8 +194,8 @@
     <string name="signs_always">Always show</string>
     <string name="signs_never">Never show</string>
     <string name="welcome_line">Bangla and English, on one keyboard</string>
-    <string name="step_enable_note">Switch Obboy on in the list. The warning you see comes with every new keyboard. Obboy has no internet permission, so what you type goes nowhere.</string>
-    <string name="step_choose_note">Tap Obboy in the small list.</string>
+    <string name="step_enable_note">Switch Obboy Keyboard on in the list. The warning you see comes with every new keyboard. Obboy has no internet permission, so what you type goes nowhere.</string>
+    <string name="step_choose_note">Tap Obboy Keyboard in the small list.</string>
     <string name="step_of">Step %1$d of %2$d</string>
     <string name="other_language">বাংলা</string>
     <string name="other_language_tag">bn</string>
