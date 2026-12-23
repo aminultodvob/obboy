@@ -3,12 +3,16 @@ package com.obboy.keyboard
 import android.content.Context
 import android.media.AudioManager
 import android.os.Build
+import android.os.Process
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.View
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /** Every number that decides how touch feels. Lengths are in dp, times in milliseconds. */
 object Feel {
@@ -52,14 +56,18 @@ class Feedback(private val view: View) {
 
     fun key(kind: Kind) {
         shake(HapticFeedbackConstants.KEYBOARD_TAP)
-        if (sound == 0 || audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+        if (sound != 0) aside { play(kind, sound / 100f) }
+    }
+
+    private fun play(kind: Kind, loud: Float) {
+        if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
         val which = when (kind) {
             Kind.SPACE -> AudioManager.FX_KEYPRESS_SPACEBAR
             Kind.BACKSPACE -> AudioManager.FX_KEYPRESS_DELETE
             Kind.ENTER -> AudioManager.FX_KEYPRESS_RETURN
             else -> AudioManager.FX_KEYPRESS_STANDARD
         }
-        audio.playSoundEffect(which, sound / 100f)
+        audio.playSoundEffect(which, loud)
     }
 
     fun tap() = shake(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -67,13 +75,20 @@ class Feedback(private val view: View) {
     fun tick() = shake(HapticFeedbackConstants.CLOCK_TICK)
 
     private fun shake(what: Int) {
-        if (buzz == 0) return
-        if (buzz == 2) {
-            view.performHapticFeedback(what)
-            return
+        val how = buzz
+        when {
+            how == 0 -> Unit
+            how != 2 -> aside { drive(what, how) }
+            // Since Android 15 the phone passes it on without keeping us waiting.
+            Build.VERSION.SDK_INT >= 35 -> view.performHapticFeedback(what)
+            // Before, every buzz held up the next letter, by 5 to 30 ms on Android 11.
+            else -> aside { view.performHapticFeedback(what) }
         }
+    }
+
+    private fun drive(what: Int, how: Int) {
         val m = motor?.takeIf { it.hasVibrator() } ?: return
-        val light = buzz == 1 || what == HapticFeedbackConstants.CLOCK_TICK
+        val light = how == 1 || what == HapticFeedbackConstants.CLOCK_TICK
         val effect = when {
             Build.VERSION.SDK_INT >= 29 ->
                 VibrationEffect.createPredefined(if (light) VibrationEffect.EFFECT_TICK else VibrationEffect.EFFECT_HEAVY_CLICK)
@@ -86,5 +101,18 @@ class Feedback(private val view: View) {
             @Suppress("DEPRECATION")
             if (Settings.System.getInt(view.context.contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) != 0) m.vibrate(effect)
         }
+    }
+
+    private companion object {
+        /** One buzz and one sound may wait. On a phone that cannot keep up the rest are dropped, not felt long after. */
+        val hands = ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, ArrayBlockingQueue(2), { act ->
+            Thread({
+                Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY)
+                act.run()
+            }, "feel").apply { isDaemon = true }
+        }, ThreadPoolExecutor.DiscardPolicy())
+
+        /** The keyboard may be put away in the meantime. Then there is nothing left to feel. */
+        fun aside(act: () -> Unit) = hands.execute { runCatching(act) }
     }
 }

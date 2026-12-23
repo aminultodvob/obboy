@@ -8,7 +8,6 @@ import android.graphics.Path
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
-import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -19,6 +18,9 @@ import android.widget.TextView
 @SuppressLint("ViewConstructor")
 abstract class Sheet(context: Context, worn: Palette) : LinearLayout(context) {
     protected val palette = worn.page
+
+    /** The keys' own, once the panel is put together, so that the person's setting holds here too. */
+    var feedback = Feedback(this)
 
     interface Listener {
         fun closeSheet()
@@ -97,7 +99,7 @@ abstract class Sheet(context: Context, worn: Palette) : LinearLayout(context) {
             setPadding(dp(14), 0, dp(14), 0)
         }
         setOnClickListener {
-            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            feedback.tap()
             act()
         }
     }

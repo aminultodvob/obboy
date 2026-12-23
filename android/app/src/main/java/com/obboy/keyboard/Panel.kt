@@ -54,6 +54,8 @@ class Panel(
         clips = ClipView(context, p, clipStore, host)
         themes = ThemeView(context, p, host)
         size = SizeView(context, p, host) { keys }
+        emoji.feedback = keys.feedback
+        for (v in listOf(clips, themes, size)) v.feedback = keys.feedback
         for (v in layers) addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         insets?.let { i -> layers.forEach { it.dispatchApplyWindowInsets(i) } }
         show(layers[front])

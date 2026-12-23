@@ -44,6 +44,7 @@ one_tap() {
     [ -n "$box" ] || { echo "REVIEW $1: the field was not found on the screen" | tee -a phone-review.txt; return; }
     read -r x1 y1 x2 y2 <<<"$box"
     x=$(((x1 + x2) / 2)) y=$(((y1 + y2) / 2))
+    if adb shell dumpsys input_method | grep -q "mInputShown=true"; then echo "REVIEW $1: the keyboard was open before the tap" | tee -a phone-review.txt; fi
     adb shell input tap "$x" "$y"
     for i in $(seq 40); do
         if adb shell dumpsys input_method | grep -q "mInputShown=true"; then echo "REVIEW $1: one tap opened the keyboard, seen at look $i" | tee -a phone-review.txt; return; fi

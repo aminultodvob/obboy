@@ -86,3 +86,4 @@ Newest last. Each has the choice and the reason.
 | 80 | The height is dragged after a tap on ↕ in the strip, not by the keyboard's edge itself | An edge that always drags would be caught by thumbs reaching for a word |
 | 81 | A copied text to paste hides ↕ for its five minutes | On a narrow phone there is no room for both, and pasting is what one wants just then |
 | 82 | "Larger letters" starts switched on where the phone's own letters are at 130% or more | Someone who needs large letters has said so once already |
+| 83 | Vibration and key sound run on a thread of their own, and late ones are dropped | Android 8 and 11 keep the app waiting for each, up to 29 ms for the slowest twentieth on a virtual Android 11 phone. Nothing may stand between touch and letter |

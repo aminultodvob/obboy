@@ -5,7 +5,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
@@ -21,6 +20,8 @@ import kotlin.math.min
 class EmojiView(context: Context, worn: Palette, private val listener: Listener) : View(context) {
     private val palette = worn.page
 
+    /** The keys' own, once the panel is put together, so that the person's setting holds here too. */
+    var feedback = Feedback(this)
 
     interface Listener {
         fun emoji(s: String)
@@ -302,7 +303,7 @@ class EmojiView(context: Context, worn: Palette, private val listener: Listener)
             hold = Runnable {
                 tones = listOf(e.base) + e.tones
                 tone = 0
-                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                feedback.hold()
                 invalidate()
             }.also { postDelayed(it, HOLD) }
         }
@@ -310,7 +311,7 @@ class EmojiView(context: Context, worn: Palette, private val listener: Listener)
     }
 
     private fun erase() {
-        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        feedback.tap()
         listener.backspace()
         hold = object : Runnable {
             override fun run() {
@@ -362,14 +363,14 @@ class EmojiView(context: Context, worn: Palette, private val listener: Listener)
     }
 
     private fun pick(s: String) {
-        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        feedback.tap()
         listener.emoji(s)
     }
 
     private fun tapTab(x: Float) {
         val t = tabs().first + ((x - side - dp(4f)) / tabWidth()).toInt()
         val row = rows.firstOrNull { it.tab == t } ?: return
-        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        feedback.tap()
         scroll = min(row.top, limit())
     }
 

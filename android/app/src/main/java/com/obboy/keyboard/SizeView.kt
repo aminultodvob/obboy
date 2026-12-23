@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -95,7 +94,7 @@ class SizeView(context: Context, palette: Palette, private val listener: Listene
         val now = to.coerceIn(LOWEST, keys().tallest)
         if (now != percent) {
             // The usual height can be felt in passing.
-            if (now == 100 || (now > 100) != (percent > 100)) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            if (now == 100 || (now > 100) != (percent > 100)) feedback.tick()
             tell(now)
         } else if (!settled) return
         listener.resize(now, settled)

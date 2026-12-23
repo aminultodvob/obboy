@@ -268,7 +268,7 @@ class ReviewTest {
                     }
                     time("the core") { core.key(c) }
                     time("the strip") { view.update(Core.PHONETIC, false, words) }
-                    time("the vibration") { real.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP) }
+                    time("the vibration") { real.feedback.tap() }
                     time("the field alone") {
                         straight.beginBatchEdit()
                         straight.setComposingText(words[took.getValue("the core").size % 2], 1)
@@ -293,21 +293,24 @@ class ReviewTest {
         repeat(3) { for (c in "obboyish ") { tap(c); SystemClock.sleep(80) } }
         device.pressBack()
         SystemClock.sleep(1500)
-        assertTrue("nothing was kept", java.io.File(app.filesDir, "words").length() > 20)
+        assertTrue("the word was not kept", kept())
     }
 
+    private fun kept() = java.io.File(app.filesDir, "words").let { it.exists() && "\tobboyish\t" in it.readText() }
+
     @Test fun remember() {
+        assertTrue("the word is gone from the phone", kept())
         Prefs(app).layout = Core.ENGLISH
         start()
         main { field().setText("") }
         SystemClock.sleep(500)
         for (c in "obboyi") { tap(c); SystemClock.sleep(120) }
-        SystemClock.sleep(1000)
-        // At the start of a sentence, so with a capital.
-        assertEquals("Obboyish", main {
-            val offered = KeyboardView::class.java.getDeclaredField("candidates").apply { isAccessible = true }.get(panel()!!.keys) as List<*>
-            offered.firstOrNull { it == "Obboyish" }
-        })
+        val typed = SystemClock.uptimeMillis()
+        // At the start of a sentence, so with a capital. A phone that has just started may be slow to answer.
+        fun offered() = main { KeyboardView::class.java.getDeclaredField("candidates").apply { isAccessible = true }.get(panel()!!.keys) as List<*> }
+        while ("Obboyish" !in offered() && SystemClock.uptimeMillis() < typed + 15_000) SystemClock.sleep(50)
+        assertTrue("offered ${offered()} for ${main { field().text.toString() }}, still kept: ${kept()}", "Obboyish" in offered())
+        say("the learnt word was offered ${SystemClock.uptimeMillis() - typed} ms after the last key")
         say("a learnt word was still there after an update and a restart")
     }
 
