@@ -154,6 +154,8 @@ object Recipes {
 
     fun remove(context: Context, id: String) = write(context, own(context).filter { it.id != id })
 
+    fun removeAll(context: Context) = write(context, emptyList())
+
     private fun write(context: Context, all: List<Recipe>) {
         Prefs(context).ownThemes = JSONArray(all.map { it.json() }).toString()
         val kept = all.mapNotNull { it.photo?.name }

@@ -1,16 +1,19 @@
 package com.obboy.keyboard
 
 import android.app.Activity
+import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.RadioButton
@@ -20,10 +23,24 @@ import android.widget.TextView
 
 /** A page of the app. It wears the keyboard's own theme, and draws behind the system's bars. */
 abstract class PageActivity : Activity() {
-    protected val density by lazy { resources.displayMetrics.density }
-    protected fun dp(v: Int) = (v * density).toInt()
-    protected var worn: Palette? = null
+    internal val density by lazy { resources.displayMetrics.density }
+    internal fun dp(v: Int) = (v * density).toInt()
+    internal var worn: Palette? = null
         private set
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        spoken = Prefs(base).language
+        Languages.speak(this, spoken)
+    }
+
+    private var spoken = ""
+
+    override fun onRestart() {
+        super.onRestart()
+        // Another page changed the language. From Android 13 on the phone sees to that.
+        if (Build.VERSION.SDK_INT < 33 && spoken != Prefs(this).language) recreate()
+    }
 
     /** Call once the content is set. [pads] gets the room the system's bars need. */
     protected fun spread(pads: (left: Int, top: Int, right: Int, bottom: Int) -> Unit) {
@@ -50,7 +67,7 @@ abstract class PageActivity : Activity() {
     }
 
     /** True if the look changed. */
-    protected fun wear(theme: Palette = Themes.current(this)): Boolean {
+    internal fun wear(theme: Palette = Themes.current(this)): Boolean {
         val p = theme.page
         if (p === worn) return false
         worn = p
@@ -60,7 +77,7 @@ abstract class PageActivity : Activity() {
         return true
     }
 
-    protected fun colour(v: View) {
+    internal fun colour(v: View) {
         val p = worn ?: return
         if (v is Preview || v is ThemeCard) return
         if (v is ViewGroup) for (i in 0 until v.childCount) colour(v.getChildAt(i))
@@ -83,19 +100,58 @@ abstract class PageActivity : Activity() {
         }
     }
 
-    protected fun card(color: Int, round: Int = 18) = RippleDrawable(
+    internal fun card(color: Int, round: Int = 18) = RippleDrawable(
         ColorStateList.valueOf(worn?.pressed ?: Color.GRAY),
         GradientDrawable().apply { setColor(color); cornerRadius = round * density }, null,
     )
 
-    protected fun text(size: Float, string: Int = 0, bold: Boolean = false) = TextView(this).apply {
+    internal fun text(size: Float, string: Int = 0, bold: Boolean = false) = TextView(this).apply {
         textSize = size
         if (string != 0) setText(string)
         typeface = Fonts.page(context, if (bold) 700 else 500)
     }
 
+    internal fun wide(top: Int = 0, bottom: Int = 0) =
+        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top); bottomMargin = dp(bottom) }
+
+    /** Something to do. */
+    internal fun button(string: Int, act: () -> Unit) = text(17f, string, bold = true).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        minHeight = dp(60)
+        setPadding(dp(18), dp(8), dp(18), dp(8))
+        setOnClickListener { act() }
+    }
+
+    /** What is to be done now is lit up like the keyboard's own action key. */
+    internal fun lit(v: TextView) {
+        val p = worn ?: return
+        v.setTextColor(p.onAction)
+        v.background = card(p.action)
+    }
+
+    /** One of the two steps that turn the keyboard on. */
+    internal fun step(button: TextView, text: Int, done: Boolean) = button.run {
+        val p = worn ?: return
+        val next = !done && isEnabled
+        setText(text)
+        setTextColor(if (next) p.onAction else if (done) p.ink else p.hint)
+        background = card(if (next) p.action else p.chosen)
+        val tick = if (done) getDrawable(R.drawable.tick)!!.mutate().apply { setTint(p.accent) } else null
+        setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, tick, null)
+        contentDescription = if (done) "${getString(text)}. ${getString(R.string.done)}" else getString(text)
+    }
+
+    internal val input: InputMethodManager by lazy { getSystemService(InputMethodManager::class.java) }
+
+    /** The phone knows of this keyboard. */
+    internal val enabled get() = input.enabledInputMethodList.any { it.packageName == packageName }
+
+    /** It is the one that opens. */
+    internal val chosen get() = enabled &&
+        Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)?.startsWith("$packageName/") == true
+
     /** The way back, the page's name, and at the end whatever the page needs there. */
-    protected fun topBar(title: Int, end: View? = null) = LinearLayout(this).apply {
+    internal fun topBar(title: Int, end: View? = null) = LinearLayout(this).apply {
         gravity = Gravity.CENTER_VERTICAL
         addView(IconButton(this@PageActivity, Icons.back, R.string.go_back) { finish() }, LinearLayout.LayoutParams(dp(52), dp(56)))
         addView(text(22f, title, bold = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -104,7 +160,7 @@ abstract class PageActivity : Activity() {
 
     /** One of our line icons, in the page's own ink. */
     @android.annotation.SuppressLint("ViewConstructor")
-    protected class IconButton(private val page: PageActivity, private val icon: android.graphics.Path.() -> Unit, name: Int, private val lit: Boolean = false, act: () -> Unit) : View(page) {
+    internal class IconButton(private val page: PageActivity, private val icon: android.graphics.Path.() -> Unit, name: Int, private val lit: Boolean = false, act: () -> Unit) : View(page) {
         private val icons = Icons(page.density)
         init {
             contentDescription = page.getString(name)

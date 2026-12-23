@@ -1331,7 +1331,7 @@ class KeyboardView(
         private val LAYOUT_NAMES = listOf("অভ্র", "প্রভাত", "English")
 
         /** An empty place for a sign to sit on. Without it the phone draws a dotted circle there. */
-        private const val SEAT = "\u00a0"
+        const val SEAT = "\u00a0"
 
         /** Signs stand alone, as on every Bangla phone keyboard. */
         fun visible(s: String): String = when {

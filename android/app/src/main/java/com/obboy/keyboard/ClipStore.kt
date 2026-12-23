@@ -59,6 +59,7 @@ class ClipStore(private val context: Context, private val now: () -> Long = Syst
         disk.execute {
             val saved = runCatching { read() }.getOrDefault(emptyList())
             main.post {
+                if (wiped) return@post
                 clips = merge(clips + saved)
                 prune()
                 tell()
@@ -91,6 +92,17 @@ class ClipStore(private val context: Context, private val now: () -> Long = Syst
 
     /** Everything that is not pinned. */
     fun clear() = update(clips.filter { it.pinned })
+
+    /** Everything, pinned or not, and the file it was in. */
+    fun wipe() {
+        // What is still being read must not come back.
+        wiped = !loaded || clips.isEmpty()
+        loaded = true
+        clips = emptyList()
+        disk.execute { file.delete() }
+        tell()
+    }
+    private var wiped = false
 
     fun prune() {
         val kept = clips.filter { it.pinned || now() - it.at < KEEP }

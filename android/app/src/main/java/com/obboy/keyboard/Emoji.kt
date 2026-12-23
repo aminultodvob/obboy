@@ -56,6 +56,8 @@ object EmojiStore {
     fun recent(context: Context): List<String> =
         Prefs(context).store.getString("recentEmoji", "")!!.split(' ').filter { it.isNotEmpty() }
 
+    fun forget(context: Context) = Prefs(context).store.edit().remove("recentEmoji").apply()
+
     /** Never called for private fields. */
     fun remember(context: Context, emoji: String) {
         val list = (listOf(emoji) + recent(context)).distinct().take(RECENT)

@@ -11,7 +11,6 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -49,8 +48,6 @@ class VoiceActivity : PageActivity() {
         setContentView(root)
         spread { l, t, r, b -> root.setPadding(dp(18) + l, t, dp(18) + r, b) }
     }
-
-    private fun wide(bottom: Int) = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(bottom) }
 
     private fun ask() {
         // Asked before and refused for good: only the phone's settings can change it now.

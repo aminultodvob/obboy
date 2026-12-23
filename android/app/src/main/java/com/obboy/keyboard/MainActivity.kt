@@ -13,7 +13,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -23,7 +22,6 @@ import android.widget.TextView
 
 /** The front page: turning the keyboard on, how it looks now, and a door to everything else. */
 class MainActivity : PageActivity() {
-    private val input by lazy { getSystemService(InputMethodManager::class.java) }
     private val prefs by lazy { Prefs(this) }
     private val preview by lazy { Preview(this, null) }
     private lateinit var state: TextView
@@ -34,6 +32,9 @@ class MainActivity : PageActivity() {
 
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
+        // Someone who already types with it knows the way.
+        if (prefs.welcome == Prefs.NEVER && chosen) prefs.welcome = Prefs.DONE
+        if (saved == null && prefs.welcome != Prefs.DONE) open(WelcomeActivity::class.java)
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val page = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
@@ -55,8 +56,8 @@ class MainActivity : PageActivity() {
             addView(state, LinearLayout.LayoutParams(WRAP_CONTENT, dp(34)))
         }, wide(top = 8, bottom = 8))
 
-        enable = stepButton { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
-        choose = stepButton { input.showInputMethodPicker() }
+        enable = button(R.string.step_enable) { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
+        choose = button(R.string.step_choose) { input.showInputMethodPicker() }
         list.addView(enable, wide(top = 4))
         list.addView(choose, wide(top = 8))
 
@@ -91,6 +92,21 @@ class MainActivity : PageActivity() {
             }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }, wide(top = 12))
 
+        list.addView(LinearLayout(this).apply {
+            tag = CARD
+            background = card(0)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            addView(Glyph(Icons.pen, 1.1f), LinearLayout.LayoutParams(dp(34), dp(36)))
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), 0, 0, 0)
+                addView(text(16f, R.string.practice, bold = true))
+                addView(text(14f, R.string.practice_note).apply { tag = NOTE })
+            }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            setOnClickListener { open(PracticeActivity::class.java) }
+        }, wide(top = 12))
+
         val doors = listOf(
             door(Icons.palette, R.string.themes) { open(ThemesActivity::class.java) },
             door(Icons.keyboard, R.string.keys) { open(SettingsActivity.Part.KEYS) },
@@ -99,8 +115,9 @@ class MainActivity : PageActivity() {
             door(Icons.buzz, R.string.touch) { open(SettingsActivity.Part.TOUCH) },
             door(Icons.clipboard, R.string.clips) { open(SettingsActivity.Part.CLIPS) },
         )
-        // Three in a row, or all six where there is room.
-        val columns = if (resources.configuration.screenWidthDp >= 600) 6 else 3
+        // Three in a row, all six where there is room, and two where large letters need more of it.
+        val room = resources.configuration.run { screenWidthDp / fontScale }
+        val columns = if (room >= 600) 6 else if (room >= 290) 3 else 2
         for ((i, line) in doors.chunked(columns).withIndex()) list.addView(LinearLayout(this).apply {
             line.forEachIndexed { j, v ->
                 addView(v, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f).apply { if (j > 0) marginStart = dp(8) })
@@ -112,19 +129,19 @@ class MainActivity : PageActivity() {
             gravity = Gravity.CENTER
             setPadding(dp(12), dp(20), dp(12), 0)
         }, wide())
-        list.addView(text(14f, R.string.licences, bold = true).apply {
+        fun link(name: Int, act: () -> Unit) = list.addView(text(14f, name, bold = true).apply {
             tag = LINK
             gravity = Gravity.CENTER
             minHeight = dp(48)
-            setOnClickListener { showLicences() }
+            setOnClickListener { act() }
         }, wide())
+        link(R.string.privacy_title) { open(PrivacyActivity::class.java) }
+        link(R.string.other_language) { Languages.choose(this, getString(R.string.other_language_tag)) }
+        link(R.string.licences) { showLicences() }
 
         setContentView(page)
         spread { l, t, r, b -> page.setPadding(dp(16) + l, dp(8) + t, dp(16) + r, dp(8) + b) }
     }
-
-    private fun wide(top: Int = 0, bottom: Int = 0) =
-        LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(top); bottomMargin = dp(bottom) }
 
     private fun open(page: Class<*>) = startActivity(Intent(this, page))
     private fun open(part: SettingsActivity.Part) =
@@ -234,10 +251,8 @@ class MainActivity : PageActivity() {
 
     private fun showSteps() {
         val p = worn ?: return
-        val enabled = input.enabledInputMethodList.any { it.packageName == packageName }
-        val current = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
-        val chosen = enabled && current?.startsWith("$packageName/") == true
         // Once it is on there is nothing left to do here.
+        val chosen = chosen
         enable.visibility = if (chosen) View.GONE else View.VISIBLE
         choose.visibility = enable.visibility
         choose.isEnabled = enabled
@@ -246,25 +261,6 @@ class MainActivity : PageActivity() {
         state.setText(if (chosen) R.string.active else R.string.not_active)
         state.setTextColor(if (chosen) p.onAction else p.ink)
         state.background = card(if (chosen) p.action else p.chosen, 17)
-    }
-
-    private fun stepButton(act: () -> Unit) = text(17f, bold = true).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        minHeight = dp(60)
-        setPadding(dp(18), dp(8), dp(18), dp(8))
-        setOnClickListener { act() }
-    }
-
-    /** What is still to do is lit up like the keyboard's own action key. */
-    private fun step(button: TextView, text: Int, done: Boolean) = button.run {
-        val p = worn ?: return
-        val next = !done && isEnabled
-        setText(text)
-        setTextColor(if (next) p.onAction else if (done) p.ink else p.hint)
-        background = card(if (next) p.action else p.chosen)
-        val tick = if (done) getDrawable(R.drawable.tick)!!.mutate().apply { setTint(p.accent) } else null
-        setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, tick, null)
-        contentDescription = if (done) "${getString(text)}. ${getString(R.string.done)}" else getString(text)
     }
 
     private companion object {

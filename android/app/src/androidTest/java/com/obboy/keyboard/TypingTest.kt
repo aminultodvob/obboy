@@ -35,7 +35,7 @@ class TypingTest {
         val id = "${app.packageName}/.ObboyService"
         device.executeShellCommand("ime enable $id")
         device.executeShellCommand("ime set $id")
-        Prefs(app).run { layout = Core.PHONETIC; dayTheme = "muslin"; nightTheme = "kohl"; autoTheme = true; hand = 0 }
+        Prefs(app).run { layout = Core.PHONETIC; dayTheme = "muslin"; nightTheme = "kohl"; autoTheme = true; hand = 0; welcome = Prefs.DONE; smart = true; hints = false }
         app.startActivity(
             Intent(app, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
@@ -134,6 +134,47 @@ class TypingTest {
         SystemClock.sleep(500)
         val dir = app.getExternalFilesDir("shots")!!
         device.takeScreenshot(File(dir, "$name.png"))
+    }
+
+    /** From opening the app for the first time to a right Bangla sentence, with the system's own pages in between. */
+    @Test fun theFirstRunLeadsToASentence() {
+        val id = "${app.packageName}/.ObboyService"
+        device.executeShellCommand("ime disable $id")
+        Prefs(app).welcome = Prefs.NEVER
+        val began = SystemClock.uptimeMillis()
+        app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        fun find(string: Int, wait: Long = WAIT) = device.wait(Until.findObject(By.text(app.getString(string))), wait)
+        assertNotNull("no first run", find(R.string.step_enable_note))
+        shot("first-1")
+        find(R.string.step_enable)!!.click()
+        assertTrue("the phone's settings did not open", device.wait(Until.gone(By.text(app.getString(R.string.step_enable_note))), WAIT))
+        SystemClock.sleep(1000)
+        // The switch itself looks different on every phone.
+        device.executeShellCommand("ime enable $id")
+        val alone = find(R.string.step_choose_note, 5000) != null
+        if (!alone) device.pressBack()
+        assertNotNull("did not come back", find(R.string.step_choose_note))
+        shot("first-2")
+        find(R.string.step_choose)!!.click()
+        SystemClock.sleep(1500)
+        shot("first-3")
+        device.executeShellCommand("ime set $id")
+        if (find(R.string.how, 3000) == null) device.pressBack()
+        assertNotNull("not asked how they type", find(R.string.how))
+        shot("first-4")
+        find(R.string.how_loose)!!.click()
+        until("the keyboard did not open") { view()?.isShown == true && view()!!.height > 0 }
+        SystemClock.sleep(800)
+        shot("first-5")
+        type("obboy ")
+        assertNotNull("the first word was not right", find(R.string.right))
+        SystemClock.sleep(1500)
+        type("ami banglay likhchi ")
+        assertNotNull("the sentence was not right", find(R.string.well_done))
+        shot("first-6")
+        test.sendStatus(0, android.os.Bundle().apply {
+            putString("stream", "\nFirst run: came back by itself: $alone, ${(SystemClock.uptimeMillis() - began) / 1000} s from opening to a sentence\n")
+        })
     }
 
     @Test fun typesBanglaAndEnglish() {

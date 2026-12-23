@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Nothing leaves the phone: not to a backup, and not to a new phone either. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" />
@@ -6,5 +7,20 @@
         <exclude domain="database" />
         <exclude domain="file" />
         <exclude domain="external" />
+        <exclude domain="device_root" />
+        <exclude domain="device_sharedpref" />
+        <exclude domain="device_database" />
+        <exclude domain="device_file" />
     </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" />
+        <exclude domain="sharedpref" />
+        <exclude domain="database" />
+        <exclude domain="file" />
+        <exclude domain="external" />
+        <exclude domain="device_root" />
+        <exclude domain="device_sharedpref" />
+        <exclude domain="device_database" />
+        <exclude domain="device_file" />
+    </device-transfer>
 </data-extraction-rules>

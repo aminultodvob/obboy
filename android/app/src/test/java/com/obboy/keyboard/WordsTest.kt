@@ -25,7 +25,7 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w360dp-h640dp-xhdpi")
 class WordsTest {
-    private inner class Rig(type: Int = InputType.TYPE_CLASS_TEXT, ime: Int = 0, val layout: Int = Core.PHONETIC) {
+    private inner class Rig(type: Int = InputType.TYPE_CLASS_TEXT, ime: Int = 0, val layout: Int = Core.PHONETIC, smart: Boolean = true) {
         val activity: Activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val edit = EditText(activity).apply { inputType = type; imeOptions = ime }
         val info = EditorInfo()
@@ -41,7 +41,7 @@ class WordsTest {
             activity.setContentView(FrameLayout(activity).apply { addView(edit) })
             words.load()
             editor.begin(0, 0)
-            core.assist(Fields.wantsWords(info), smart = true, learn = true)
+            core.assist(Fields.wantsWords(info), smart = smart, learn = true)
             core.layout(layout)
             core.field(Fields.kind(info), Fields.isPrivate(info), "")
             settle()
@@ -83,6 +83,20 @@ class WordsTest {
         r.apply(r.core.pick(r.strip.indexOf("apni")))
         assertEquals("আমরা apni ", r.text)
         assertEquals("the ", Rig(layout = Core.ENGLISH).type("teh ").text)
+    }
+
+    /** Whoever does what a lesson says must be told it is right. */
+    @Test fun everyLessonCanBeDone() {
+        val bad = ArrayList<String>()
+        for (layout in listOf(Core.PHONETIC, Core.PROBHAT)) for (smart in listOf(true, false)) for (lesson in Lessons.of(layout)) for (line in lesson.lines) {
+            val r = Rig(layout = layout, smart = smart)
+            for ((i, t) in line.withIndex()) {
+                val before = r.text
+                r.type(t.keys + " ")
+                if (Lessons.done(line, r.text) != i + 1) bad += "$layout smart=$smart ${t.keys}: ${t.word}, got ${r.text.removePrefix(before)}"
+            }
+        }
+        assertEquals("", bad.joinToString("\n"))
     }
 
     @Test fun learnsKeepsAndForgets() {

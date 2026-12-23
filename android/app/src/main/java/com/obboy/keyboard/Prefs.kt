@@ -8,6 +8,21 @@ class Prefs(context: Context) {
     val store: SharedPreferences =
         context.createDeviceProtectedStorageContext().getSharedPreferences("settings", Context.MODE_PRIVATE)
 
+    /** How far the first run went. */
+    var welcome: Int
+        get() = store.getInt("welcome", NEVER)
+        set(v) = store.edit().putInt("welcome", v).apply()
+
+    /** The language of the app's own pages, empty for the phone's. */
+    var language: String
+        get() = store.getString("language", null).orEmpty()
+        set(v) = store.edit().putString("language", v).apply()
+
+    /** The practice lessons that were finished, as "layout-number". */
+    var lessons: Set<String>
+        get() = store.getStringSet("lessons", null).orEmpty()
+        set(v) = store.edit().putStringSet("lessons", v).apply()
+
     /** The layout in use when the keyboard was last open. */
     var layout: Int
         get() = store.getInt("layout", Core.PHONETIC)
@@ -108,4 +123,10 @@ class Prefs(context: Context) {
     var voice: Boolean
         get() = store.getBoolean("voice", true)
         set(v) = store.edit().putBoolean("voice", v).apply()
+
+    companion object {
+        const val NEVER = 0
+        const val STARTED = 1
+        const val DONE = 2
+    }
 }

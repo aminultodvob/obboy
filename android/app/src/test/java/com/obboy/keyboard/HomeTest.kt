@@ -27,6 +27,8 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w360dp-h640dp-xhdpi")
 class HomeTest {
+    @org.junit.Before fun known() { Prefs(org.robolectric.RuntimeEnvironment.getApplication()).welcome = Prefs.DONE }
+
     private fun home() = Robolectric.buildActivity(MainActivity::class.java).setup().get()
     private fun page(p: SettingsActivity.Part): Activity =
         Robolectric.buildActivity(SettingsActivity::class.java, android.content.Intent().putExtra(SettingsActivity.PART, p.ordinal)).setup().get()
