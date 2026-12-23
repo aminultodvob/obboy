@@ -55,3 +55,11 @@ Newest last. Each has the choice and the reason.
 | 49 | Sentences in the old written language (করিয়া, তাহার) are left out of the counts | They come from old books and pushed modern words down |
 | 50 | Rude words are not offered unless typed in full | Nobody wants them by surprise. Typing them is never blocked |
 | 51 | A new word is learnt after it was used twice, or picked once | A slip should not become a suggestion |
+| 52 | Voice typing uses the phone's own speech service. Obboy still has no internet permission | Owner's request. A good Bangla speech model of our own would add hundreds of MB, and sending sound ourselves would break rule 1. The cost: that service, usually Google's, may send the voice over the internet |
+| 53 | If the phone has the language installed, speech is recognised on the phone. A page explains where a voice goes before the microphone is asked for | People must be able to say no before anything is sent |
+| 54 | The keys stay while listening, and any key ends it and keeps the words | Nothing to go back from. Tapping wins over everything else |
+| 55 | The microphone is not there in password, incognito and number fields | Rule 2 |
+| 56 | The table of conjuncts moved to the core. A conjunct picked in Avro becomes part of the word being typed | Rule 3. Before, it broke the word in two and suggestions stopped |
+| 57 | Forgiving targets use how often one letter follows another, counted from our own word files (2.6 KB). They act only near the edge of a key | The middle always wins, so a careful tap is never changed. The user's own words are not used |
+| 58 | Vibration as the phone does it, sound off, both hands: the defaults | The phone's owner has already chosen how much it shakes |
+| 59 | The app opens on a front page with six doors, and each subject has its own page | Owner's request: one long list was hard to search. The idea of a front page with doors is common; the drawing, colours and arrangement are ours |

@@ -8,11 +8,13 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
 
 /** Every theme, all free. A tap puts one on, here and on the keyboard. */
 class ThemesActivity : PageActivity() {
     private val list by lazy { LinearLayout(this).apply { orientation = LinearLayout.VERTICAL } }
     private var cards = emptyList<ThemeCard>()
+    private var auto: Switch? = null
     private var shown: List<Recipe>? = null
 
     override fun onCreate(state: Bundle?) {
@@ -40,6 +42,20 @@ class ThemesActivity : PageActivity() {
         shown = own
         list.removeAllViews()
         cards = emptyList()
+        list.addView(Switch(this).apply {
+            setText(R.string.theme_auto)
+            textSize = 17f
+            tag = CARD
+            background = card(0)
+            minHeight = dp(56)
+            setPadding(dp(16), 0, dp(16), 0)
+            isChecked = Prefs(context).autoTheme
+            setOnCheckedChangeListener { _, on ->
+                if (on != Prefs(context).autoTheme) Themes.follow(context, on)
+                look()
+            }
+            auto = this
+        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { marginStart = dp(5); marginEnd = dp(5); topMargin = dp(4) })
         group(R.string.themes_own, own.map { it.palette }, own)
         group(R.string.themes_scenes, Themes.SCENES)
         group(R.string.themes_lights, Themes.LIGHTS)
@@ -47,6 +63,12 @@ class ThemesActivity : PageActivity() {
         wear()
         colour(list)
         cards.forEach { it.on(worn!!) }
+    }
+
+    private fun look() {
+        wear()
+        cards.forEach { it.on(worn!!) }
+        list.invalidateAll()
     }
 
     private fun group(title: Int, themes: List<Palette>, own: List<Recipe>? = null) {
@@ -58,9 +80,9 @@ class ThemesActivity : PageActivity() {
                 this.theme = theme
                 setOnClickListener {
                     Themes.choose(context, theme)
-                    wear()
-                    cards.forEach { c -> c.on(worn!!) }
-                    list.invalidateAll()
+                    look()
+                    // Choosing by day a dark one ends the changing by itself.
+                    auto?.isChecked = Prefs(context).autoTheme
                 }
             }
             cards = cards + card

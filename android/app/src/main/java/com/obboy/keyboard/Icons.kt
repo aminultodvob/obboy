@@ -119,6 +119,28 @@ class Icons(private val density: Float) {
             lines(12f, 17f, 12f, 20.8f)
         }
         /** A keyboard moved to one side. */
+        val keyboard: Path.() -> Unit = {
+            addRoundRect(2.5f, 5.5f, 21.5f, 18.5f, 3f, 3f, CW)
+            for (x in listOf(6.5f, 10.2f, 13.9f, 17.6f)) lines(x, 9.6f, x + .01f, 9.6f)
+            lines(8.5f, 14.4f, 15.5f, 14.4f)
+        }
+        /** Lines of writing, and the cursor. */
+        val words: Path.() -> Unit = {
+            lines(3.5f, 7f, 13f, 7f)
+            lines(3.5f, 12f, 10f, 12f)
+            lines(3.5f, 17f, 12f, 17f)
+            lines(18f, 5.5f, 18f, 18.5f)
+            lines(16f, 4f, 18f, 5.5f, 20f, 4f)
+            lines(16f, 20f, 18f, 18.5f, 20f, 20f)
+        }
+        /** A phone that shakes. */
+        val buzz: Path.() -> Unit = {
+            addRoundRect(8f, 4f, 16f, 20f, 2.2f, 2.2f, CW)
+            lines(4.8f, 8.5f, 4.8f, 15.5f)
+            lines(19.2f, 8.5f, 19.2f, 15.5f)
+            lines(1.8f, 10.5f, 1.8f, 13.5f)
+            lines(22.2f, 10.5f, 22.2f, 13.5f)
+        }
         val hand: Path.() -> Unit = {
             addRoundRect(3f, 6f, 21f, 18f, 2.5f, 2.5f, CW)
             lines(9f, 6f, 9f, 18f)

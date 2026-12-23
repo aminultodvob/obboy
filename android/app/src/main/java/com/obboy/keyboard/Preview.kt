@@ -36,12 +36,15 @@ class Preview(context: Context, attrs: AttributeSet?) : FrameLayout(context, att
         }
         val prefs = Prefs(context)
         core.digits(prefs.digits)
+        core.layout(prefs.layout)
         keys?.run {
             numberRow = prefs.numberRow
             languageKey = prefs.languageKey
             living = prefs.hints
+            hand = prefs.hand
+            hears = prefs.voice
             tallness = prefs.height / 100f
-            startField(Core.PHONETIC, Core.TEXT, KeyboardView.Action.SEND, false)
+            startField(prefs.layout, Core.TEXT, KeyboardView.Action.SEND, false)
         }
     }
 

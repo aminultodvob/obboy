@@ -44,6 +44,7 @@ android {
             System.getenv("ROBOLECTRIC_REPO")?.let { u -> it.systemProperty("robolectric.dependency.repo.url", u) }
             it.maxHeapSize = "2g"
             it.setForkEvery(1)
+            it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
             it.testLogging.quiet {
                 events("failed")
                 exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

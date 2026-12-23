@@ -18,7 +18,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     private var info = EditorInfo()
     private var switcher = false
     private val words by lazy { Words(this, core, ::apply) }
-    private val clips by lazy { ClipStore(this) }
+    private val clips by lazy { ClipStore.of(this) }
     private val clipboard by lazy { getSystemService(ClipboardManager::class.java) }
     private val copied = ClipboardManager.OnPrimaryClipChangedListener(::lookAtClipboard)
     private val speech by lazy { Voice(this, this) }
@@ -33,6 +33,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
 
     override fun onDestroy() {
         clipboard.removePrimaryClipChangedListener(copied)
+        clips.changed = {}
         words.close()
         speech.stop()
         super.onDestroy()

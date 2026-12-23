@@ -68,10 +68,44 @@ Not done: joining the parts of a word when the cursor is inside it, two-word con
 Put the sources named in `docs/LICENSES.md` in one folder, then `python3 data/build_dict.py FOLDER bn` and `en`.
 Measure: `cd core && cargo run --release --example measure -- ../android/app/src/main/assets/bn.dict ../testdata/golden_casual.tsv show`.
 
+## Phase 4: the feel, and voice typing. Built, waiting for a real phone
+- **Voice typing** (owner's request, moved forward from "Later"). A microphone at the end of the strip. The keys stay, the words appear in the field while they are spoken, and it goes on after a pause until nothing more is said. It follows the layout: Bangla in Avro and Probhat, English in English. Pressing any key stops it and keeps the words. Never in password, incognito or number fields.
+- **Conjunct menu**: hold a consonant. In Avro the conjunct becomes part of the word being typed, so suggestions still work.
+- **Backspace slide**: slide left to mark words, slide back to undo, lift to delete.
+- **One-handed mode**, left or right, from the strip or the settings.
+- **Forgiving targets**: a tap near the edge of a key leans to the likelier letter. The middle of a key is always that key.
+- **Vibration** (off, light, the phone's own, strong) and **key sound** (off by default).
+- **TalkBack** reads each key's name and types with it. What holding a key offers is in TalkBack's actions menu.
+- **Hidden page**: tap the name Obboy seven times in the app. Every distance and time of the gestures can be changed there, live. They all live in `Feel.kt`.
+- **New front page** (owner's request): on or not, the keyboard as it looks now, the theme and layout in use, and six doors: themes, keys and size, words, voice, vibration and sound, clipboard.
+
+### Tap accuracy, before and after forgiving targets
+Simulated taps scattered around the middle of each key on a 360 dp wide screen. "Scatter" is one standard deviation. This is **not** a measurement of real thumbs.
+
+| Scatter | Avro before | after | English before | after |
+|---|---|---|---|---|
+| 7 dp | 99.0% | 99.2% | 98.9% | 98.9% |
+| 9 dp | 95.8% | 97.4% | 95.9% | 96.8% |
+| 11 dp | 87.8% | 91.7% | 88.1% | 92.2% |
+| 13 dp | 79.9% | 84.9% | 80.7% | 85.8% |
+
+Not done: dragging the keyboard's edge to change its height (there is a slider), a separate height for a phone on its side, larger letters on keys.
+**Not tested:** voice with a real speech service (the tests use a stand-in), TalkBack by a person who uses it, vibration, sound and speed on a real phone.
+
+### Try by hand
+1. Tap the microphone, read the page, allow it. Then say a Bangla sentence. Slide the space bar to English and say an English one.
+2. Tap the microphone and say nothing: it stops by itself. Turn the internet off and try again: it says so, unless Bangla is on the phone.
+3. Type `r`, hold `k` and slide to ক্ষ, type `a`: রক্ষা.
+4. Slide left from backspace and back, then left again and lift.
+5. Tap the hand in the strip. The two buttons in the empty side make it wide again or move it over.
+6. Turn TalkBack on and type a word.
+7. If a gesture feels wrong, tap the name Obboy seven times and tell us which numbers feel right.
+
 ## Later
+- Voice: offering to download Bangla speech to the phone, and saying "comma" or "new line".
+- A practice page with the gestures (Phase 6).
 - English words in Bangla letters by how they sound (`scholarship` for স্কলারশিপ). They need a pronunciation list.
 - Stickers. They need their own drawings by an artist, and an app-side way to send pictures. No borrowed art.
 - Moving a photo inside its frame in the theme maker. More drawn scenes.
-- Phase 4: a gesture for moving the cursor, backspace slide to select, one-handed mode, height, TalkBack, sound and haptic settings.
 - Pictures in the clipboard. A sideways scroll through emoji search results. More Bangla search words (ঈদ finds no moon yet).
 - Memory and speed on a real low-cost phone.

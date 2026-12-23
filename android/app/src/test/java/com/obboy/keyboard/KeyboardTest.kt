@@ -2,6 +2,7 @@ package com.obboy.keyboard
 
 import android.app.Activity
 import android.content.ClipData
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -701,12 +702,29 @@ class KeyboardTest {
         for ((look, theme) in listOf("bn-notnight" to "autumn", "night" to "new_moon", "en-night" to "dusk", "en-notnight" to "moonlight")) {
             RuntimeEnvironment.setQualifiers("+$look")
             Themes.choose(RuntimeEnvironment.getApplication(), Themes.ALL.first { it.id == theme })
-            val window = Robolectric.buildActivity(MainActivity::class.java).setup().get().window
-            save("settings-$look", window.decorView)
-            val page = window.decorView.findViewById<ViewGroup>(R.id.root).getChildAt(0)
-            page.background = Skin(Themes.current(page.context), 2f).drawable()
-            save("settings-$look-all", page)
+            val home = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+            save("home-$look", home.window.decorView)
+            turnOn()
+            save("home-$look-on", Robolectric.buildActivity(MainActivity::class.java).setup().get().window.decorView)
+            for (part in SettingsActivity.Part.entries) {
+                val ask = Intent(home, SettingsActivity::class.java).putExtra(SettingsActivity.PART, part.ordinal)
+                if (part == SettingsActivity.Part.CLIPS) listOf("01700-000000", "মিটিং বিকাল ৪টায়, অফিসে। দেরি করবেন না।").forEach { ClipStore.of(home).add(copy(it, System.currentTimeMillis())) }
+                val window = Robolectric.buildActivity(SettingsActivity::class.java, ask).setup().get().window
+                save("settings-$look-${part.name.lowercase()}", window.decorView)
+                if (part != SettingsActivity.Part.KEYS) continue
+                val page = window.decorView.findViewById<ViewGroup>(R.id.page).getChildAt(0)
+                page.background = Skin(Themes.current(page.context), 2f).drawable()
+                save("settings-$look-all", page)
+            }
         }
+    }
+
+    private fun turnOn() {
+        val app = RuntimeEnvironment.getApplication()
+        val name = android.content.ComponentName(app, ObboyService::class.java)
+        val method = android.view.inputmethod.InputMethodInfo(name.packageName, name.className, "Obboy", null)
+        shadowOf(app.getSystemService(android.view.inputmethod.InputMethodManager::class.java)).setEnabledInputMethodInfoList(listOf(method))
+        android.provider.Settings.Secure.putString(app.contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD, name.flattenToShortString())
     }
 
     @Test fun picturesSmall() = shots("small")

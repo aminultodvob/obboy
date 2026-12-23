@@ -38,6 +38,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".SettingsActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".MakerActivity"
             android:exported="false" />
 

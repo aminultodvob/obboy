@@ -1,0 +1,291 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One part shows at a time, see SettingsActivity. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/page"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToPadding="false"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/part_keys"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <com.obboy.keyboard.Preview
+                android:id="@+id/preview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="10dp"
+                android:importantForAccessibility="no" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/card"
+                android:orientation="vertical"
+                android:paddingTop="14dp"
+                android:paddingBottom="14dp"
+                android:tag="card">
+
+                <TextView
+                    android:id="@+id/height_label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="18dp"
+                    android:paddingEnd="18dp"
+                    android:textSize="17sp" />
+
+                <SeekBar
+                    android:id="@+id/height"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/Head"
+                android:text="@string/hand" />
+
+            <RadioGroup
+                android:id="@+id/hand"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/card"
+                android:tag="card"
+                android:padding="8dp">
+
+                <RadioButton
+                    android:id="@+id/hand_wide"
+                    style="@style/Choice"
+                    android:text="@string/hand_wide" />
+
+                <RadioButton
+                    android:id="@+id/hand_left"
+                    style="@style/Choice"
+                    android:text="@string/hand_left" />
+
+                <RadioButton
+                    android:id="@+id/hand_right"
+                    style="@style/Choice"
+                    android:text="@string/hand_right" />
+            </RadioGroup>
+
+            <TextView
+                style="@style/Head"
+                android:text="@string/digits" />
+
+            <RadioGroup
+                android:id="@+id/digits"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/card"
+                android:tag="card"
+                android:padding="8dp">
+
+                <RadioButton
+                    android:id="@+id/digits_auto"
+                    style="@style/Choice"
+                    android:text="@string/digits_auto" />
+
+                <RadioButton
+                    android:id="@+id/digits_bangla"
+                    style="@style/Choice"
+                    android:text="@string/digits_bangla" />
+
+                <RadioButton
+                    android:id="@+id/digits_english"
+                    style="@style/Choice"
+                    android:text="@string/digits_english" />
+            </RadioGroup>
+
+            <TextView
+                style="@style/Head"
+                android:text="@string/keys_more" />
+
+            <Switch
+                android:id="@+id/number_row"
+                style="@style/Option" />
+
+            <Switch
+                android:id="@+id/key_shapes"
+                style="@style/Option" />
+
+            <Switch
+                android:id="@+id/language_key"
+                style="@style/Option" />
+
+            <Switch
+                android:id="@+id/hints"
+                style="@style/Option" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/part_words"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <Switch
+                android:id="@+id/suggest"
+                style="@style/Option" />
+
+            <Switch
+                android:id="@+id/smart"
+                style="@style/Option" />
+
+            <Switch
+                android:id="@+id/learn"
+                style="@style/Option" />
+
+            <TextView
+                android:id="@+id/forget"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:gravity="center_vertical"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:tag="link"
+                android:text="@string/forget"
+                android:textSize="16sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/part_voice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <Switch
+                android:id="@+id/voice"
+                style="@style/Option" />
+
+            <TextView
+                android:id="@+id/voice_allow"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:gravity="center_vertical"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:tag="link"
+                android:text="@string/voice_allow"
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/voice_none"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="18dp"
+                android:tag="note"
+                android:text="@string/voice_none"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/part_touch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/card"
+                android:orientation="vertical"
+                android:paddingTop="14dp"
+                android:paddingBottom="14dp"
+                android:tag="card">
+
+                <TextView
+                    android:id="@+id/buzz_label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="18dp"
+                    android:paddingEnd="18dp"
+                    android:textSize="17sp" />
+
+                <SeekBar
+                    android:id="@+id/buzz"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/card"
+                android:orientation="vertical"
+                android:paddingTop="14dp"
+                android:paddingBottom="14dp"
+                android:tag="card">
+
+                <TextView
+                    android:id="@+id/sound_label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="18dp"
+                    android:paddingEnd="18dp"
+                    android:textSize="17sp" />
+
+                <SeekBar
+                    android:id="@+id/sound"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/part_clips"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <Switch
+                android:id="@+id/clips"
+                style="@style/Option" />
+
+            <TextView
+                android:id="@+id/clips_empty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="18dp"
+                android:tag="note"
+                android:text="@string/clips_empty"
+                android:textSize="15sp" />
+
+            <LinearLayout
+                android:id="@+id/clips_list"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/clips_clear"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:gravity="center_vertical"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:tag="link"
+                android:text="@string/clips_clear"
+                android:textSize="16sp" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

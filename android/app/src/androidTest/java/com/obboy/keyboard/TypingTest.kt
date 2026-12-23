@@ -35,7 +35,7 @@ class TypingTest {
         val id = "${app.packageName}/.ObboyService"
         device.executeShellCommand("ime enable $id")
         device.executeShellCommand("ime set $id")
-        Prefs(app).run { layout = Core.PHONETIC; dayTheme = "monsoon"; nightTheme = "monsoon_night"; autoTheme = true }
+        Prefs(app).run { layout = Core.PHONETIC; dayTheme = "monsoon"; nightTheme = "monsoon_night"; autoTheme = true; hand = 0 }
         app.startActivity(
             Intent(app, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
@@ -233,6 +233,28 @@ class TypingTest {
         type(" ")
         shows("আমরা টাকা অব্যয় ".replace("য\u09bc", "\u09df"))
         shot("next-word")
+    }
+
+    @Test fun aConjunctByHoldingAndWordsBySliding() {
+        type("r")
+        val k = at('k')
+        val now = SystemClock.uptimeMillis()
+        val side = Point(k.x - (48 * app.resources.displayMetrics.density).toInt(), k.y)
+        touch(MotionEvent.ACTION_DOWN, now, k)
+        SystemClock.sleep(700)
+        shot("conjuncts")
+        touch(MotionEvent.ACTION_MOVE, now, side)
+        touch(MotionEvent.ACTION_UP, now, side)
+        type("a ")
+        shows("রক্ষা ")
+        slide(at(Kind.BACKSPACE), -36)
+        shows("")
+        test.runOnMainSync { service().hand(2) }
+        SystemClock.sleep(500)
+        shot("one-hand")
+        type("ami ")
+        shows("আমি ")
+        test.runOnMainSync { service().hand(0) }
     }
 
     @Test fun movingTheCursorWhileComposing() {

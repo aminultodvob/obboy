@@ -2,7 +2,6 @@
 <resources>
     <string name="app_name">Obboy</string>
     <string name="subtype">Bangla and English</string>
-    <string name="tagline">Bangla and English keyboard</string>
     <string name="step_enable">1. Turn on Obboy</string>
     <string name="step_choose">2. Choose Obboy as your keyboard</string>
     <string name="done">Done</string>
@@ -15,7 +14,7 @@
     <string name="digits_bangla">Always Bangla ১২৩</string>
     <string name="digits_english">Always English 123</string>
     <string name="try_here">Try typing here</string>
-    <string name="privacy">What you type never leaves this phone. The app has no internet permission. Free for everyone, with no ads.</string>
+    <string name="privacy">What you type never leaves this phone. The app has no internet permission. Voice typing uses the phone\'s own speech service. Free for everyone, with no ads.</string>
     <string name="settings">Settings</string>
     <string name="emoji_search">Search emoji</string>
     <string name="letters">abc</string>
@@ -78,8 +77,7 @@
     <string name="theme_paper">Paper</string>
     <string name="theme_molasses">Date molasses</string>
     <string name="theme_lime">Lime</string>
-    <string name="active">On, and ready to type</string>
-    <string name="themes_all">See all</string>
+    <string name="active">On</string>
     <string name="go_back">Back</string>
     <string name="themes_own">Your own</string>
     <string name="themes_scenes">Drawn scenes</string>
@@ -115,7 +113,7 @@
     <string name="colour_n">Colour %d</string>
     <string name="colour_any">Any other colour</string>
     <string name="colour_use">Use it</string>
-    <string name="words">Words</string>
+    <string name="words">Words and spelling</string>
     <string name="suggest">Suggest words</string>
     <string name="suggest_note">Above the keys, while you type</string>
     <string name="smart">Smart spelling</string>
@@ -170,4 +168,16 @@
     <string name="enter_search">Search</string>
     <string name="enter_next">Next</string>
     <string name="enter_go">Go</string>
+    <string name="keys">Keys and size</string>
+    <string name="keys_more">On the keys</string>
+    <string name="hand">One-handed use</string>
+    <string name="hand_wide">Full width</string>
+    <string name="hand_left">Keys to the left</string>
+    <string name="hand_right">Keys to the right</string>
+    <string name="theme">Theme</string>
+    <string name="layout">Layout</string>
+    <string name="layout_choose">Which layout do you use most?</string>
+    <string name="not_active">Not on yet</string>
+    <string name="clips_copied">Copied. Now paste it anywhere</string>
+    <string name="voice_none">This phone has no speech service. Google\'s app brings one.</string>
 </resources>

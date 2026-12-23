@@ -21,8 +21,8 @@ Many use low-cost Android phones with 2 to 3 GB of RAM, one hand, on a bus, in s
 |---|---|---|
 | Phonetic (Avro rules), Probhat, English QWERTY | National (Jatiyo) layout, after a rights check | Bijoy, UniBijoy |
 | Suggestions, autocorrect, on-device learning | Swipe typing | Ads |
-| Numbers, symbols, emoji with search | Voice typing | Accounts and login |
-| Clipboard (Android) | Stickers, GIFs, translation | Cloud sync of typed words |
+| Numbers, symbols, emoji with search | Stickers, GIFs, translation | Accounts and login |
+| Clipboard, voice typing (Android) | | Cloud sync of typed words |
 | Themes, height, one-handed mode | Theme store, tablet split | Any typing analytics |
 | Onboarding, practice screen, settings | Other languages | |
 
@@ -114,6 +114,8 @@ Gestures must never make plain tapping slower or less accurate. If they conflict
 **Look:** calm and high contrast, readable in sunlight, light and dark following the system. Choose a Bangla font whose conjuncts stay clear at key-hint size, with an open licence. Its own identity, not a copy of Gboard or Ridmik.
 
 **Themes** (owner's decision, December 2026): all free, changed from the keyboard itself or in the app, and optionally light and dark with the phone. Drawn scenes, light and glass, plain colours, and a theme maker with the person's own colours or photo. A switch takes the boxes off the keys in any theme. Every theme meets the contrast rule below, and a test measures it.
+
+**Voice typing** (owner's decision, December 2026, Android): a microphone in the strip. The keys stay in sight and the words appear in the field as they are heard. It uses the phone's own speech service, on the phone where the language is installed, and the app says before asking for the microphone that this service may use the internet. The app itself never gets the internet permission. Never in password, incognito or number fields.
 
 **Accessibility:** TalkBack and VoiceOver read each key's Bangla name, large-key option, contrast of at least 4.5:1 for labels, reduce-motion respected.
 

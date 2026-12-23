@@ -2,7 +2,6 @@
 <resources>
     <string name="app_name">অব্যয়</string>
     <string name="subtype">বাংলা ও ইংরেজি</string>
-    <string name="tagline">বাংলা ও ইংরেজি কিবোর্ড</string>
     <string name="step_enable">১. অব্যয় চালু করুন</string>
     <string name="step_choose">২. কিবোর্ড হিসেবে অব্যয় বেছে নিন</string>
     <string name="done">হয়ে গেছে</string>
@@ -15,7 +14,7 @@
     <string name="digits_bangla">সব সময় বাংলা ১২৩</string>
     <string name="digits_english">সব সময় ইংরেজি 123</string>
     <string name="try_here">এখানে লিখে দেখুন</string>
-    <string name="privacy">আপনি যা লেখেন তা এই ফোনের বাইরে যায় না। অ্যাপটির ইন্টারনেট ব্যবহারের অনুমতিই নেই। সবার জন্য ফ্রি, কোনো বিজ্ঞাপন নেই।</string>
+    <string name="privacy">আপনি যা লেখেন তা এই ফোনের বাইরে যায় না। অ্যাপটির ইন্টারনেট ব্যবহারের অনুমতিই নেই। মুখে বলা লেখা হয় ফোনের নিজের ভয়েস সেবায়। সবার জন্য ফ্রি, কোনো বিজ্ঞাপন নেই।</string>
     <string name="settings">সেটিংস</string>
     <string name="emoji_search">ইমোজি খুঁজুন</string>
     <string name="letters">কখগ</string>
@@ -78,8 +77,7 @@
     <string name="theme_paper">কাগজ</string>
     <string name="theme_molasses">খেজুরের গুড়</string>
     <string name="theme_lime">কাগজি লেবু</string>
-    <string name="active">চালু আছে, লেখা শুরু করুন</string>
-    <string name="themes_all">সব দেখুন</string>
+    <string name="active">চালু আছে</string>
     <string name="go_back">ফিরে যান</string>
     <string name="themes_own">নিজের বানানো</string>
     <string name="themes_scenes">আঁকা দৃশ্য</string>
@@ -115,7 +113,7 @@
     <string name="colour_n">রঙ %d</string>
     <string name="colour_any">অন্য যেকোনো রঙ</string>
     <string name="colour_use">এটাই নিন</string>
-    <string name="words">শব্দ</string>
+    <string name="words">শব্দ ও বানান</string>
     <string name="suggest">শব্দের পরামর্শ</string>
     <string name="suggest_note">লেখার সময় কিবোর্ডের উপরে</string>
     <string name="smart">স্মার্ট বানান</string>
@@ -170,4 +168,16 @@
     <string name="enter_search">খুঁজুন</string>
     <string name="enter_next">পরেরটি</string>
     <string name="enter_go">যান</string>
+    <string name="keys">কি ও মাপ</string>
+    <string name="keys_more">কি-এর উপরে</string>
+    <string name="hand">এক হাতে লেখা</string>
+    <string name="hand_wide">পুরো চওড়া</string>
+    <string name="hand_left">বাঁ পাশে</string>
+    <string name="hand_right">ডান পাশে</string>
+    <string name="theme">থিম</string>
+    <string name="layout">লেআউট</string>
+    <string name="layout_choose">কোন লেআউটে বেশি লেখেন?</string>
+    <string name="not_active">এখনো চালু হয়নি</string>
+    <string name="clips_copied">কপি হয়েছে। এখন যেকোনো জায়গায় পেস্ট করুন</string>
+    <string name="voice_none">এই ফোনে ভয়েস সেবা নেই। Google অ্যাপ থাকলে পাওয়া যায়।</string>
 </resources>

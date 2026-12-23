@@ -104,7 +104,7 @@ abstract class PageActivity : Activity() {
 
     /** One of our line icons, in the page's own ink. */
     @android.annotation.SuppressLint("ViewConstructor")
-    protected class IconButton(private val page: PageActivity, private val icon: android.graphics.Path.() -> Unit, name: Int, act: () -> Unit) : View(page) {
+    protected class IconButton(private val page: PageActivity, private val icon: android.graphics.Path.() -> Unit, name: Int, private val lit: Boolean = false, act: () -> Unit) : View(page) {
         private val icons = Icons(page.density)
         init {
             contentDescription = page.getString(name)
@@ -112,7 +112,7 @@ abstract class PageActivity : Activity() {
             setOnClickListener { act() }
         }
         override fun onDraw(c: android.graphics.Canvas) =
-            icons.draw(c, width / 2f, height / 2f, page.worn?.quiet ?: 0, build = icon)
+            icons.draw(c, width / 2f, height / 2f, page.worn?.let { if (lit) it.accent else it.quiet } ?: 0, filled = lit, build = icon)
     }
 
     private fun barIcons(dark: Boolean) {

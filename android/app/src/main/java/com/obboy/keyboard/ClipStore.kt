@@ -25,6 +25,14 @@ class ClipStore(private val context: Context, private val now: () -> Long = Syst
     private var clips: List<Clip> = emptyList()
     private var loaded = false
 
+    /** Others who want to know. */
+    val watchers = LinkedHashSet<() -> Unit>()
+
+    private fun tell() {
+        changed()
+        watchers.toList().forEach { it() }
+    }
+
     /** Told whenever the list changes. */
     var changed: () -> Unit = {}
 
@@ -41,7 +49,7 @@ class ClipStore(private val context: Context, private val now: () -> Long = Syst
 
     fun used(c: Clip) {
         if (c === clips.firstOrNull()) pasted = c.at
-        changed()
+        tell()
     }
 
     fun load() {
@@ -53,7 +61,7 @@ class ClipStore(private val context: Context, private val now: () -> Long = Syst
             main.post {
                 clips = merge(clips + saved)
                 prune()
-                changed()
+                tell()
             }
         }
     }
@@ -97,7 +105,7 @@ class ClipStore(private val context: Context, private val now: () -> Long = Syst
     private fun update(list: List<Clip>) {
         clips = list
         if (loaded) disk.execute { runCatching { write(list) } }
-        changed()
+        tell()
     }
 
     private fun read(): List<Clip> {
@@ -120,6 +128,12 @@ class ClipStore(private val context: Context, private val now: () -> Long = Syst
     }
 
     companion object {
+        @android.annotation.SuppressLint("StaticFieldLeak") // Holds the application, which never goes away.
+        private var shared: ClipStore? = null
+
+        /** The keyboard and the app show the same list. */
+        fun of(context: Context) = shared ?: ClipStore(context.applicationContext).also { shared = it }
+
         const val KEEP = 24 * 60 * 60 * 1000L
         private const val FRESH = 5 * 60 * 1000L
         private const val MOST = 300
