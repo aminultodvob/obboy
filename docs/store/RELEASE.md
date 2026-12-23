@@ -4,11 +4,11 @@
 1. **Developer account.** play.google.com/console, a one-time fee, and your identity papers. For Bangladesh Google lists a government photo ID and proof of address.
 2. **The label "অভ্র" stays: decided by the owner, December 2026.** It is the name of someone else's keyboard, and it is on the space bar and in the screenshots. Ask its owners (OmicronLab) for leave in writing, and keep the answer: Google may ask for it if someone complains. If it ever has to go, "ফনেটিক" is a small change in the two `strings.xml` files, `KeyboardView.kt` and `ThemeCard.kt`.
 3. **Put the website on the web.** It holds the privacy policy Google asks for.
-   - Fill in `site/details.json`: your name as on Google Play, an email anyone may see, and the date the policy starts.
-   - On GitHub: Settings, Pages, Source: "GitHub Actions". Once only.
-   - Actions, "website", Run workflow. It refuses while a detail is empty, and never runs by itself.
-   - In Play Console, the website is `https://aminultodvob.github.io/obboy/` and the privacy policy is `https://aminultodvob.github.io/obboy/privacy.html`.
-   - When the app is public, set `on_google_play` to `true` and run it again: "Coming to Google Play" becomes a link.
+   - `site/details.json` holds your name as on Google Play, an email anyone may see, the date the policy starts, and the site's address. Check that the address is the one Vercel gave.
+   - Vercel builds it at every push to the main branch: preset Other, build command `python3 scripts/site.py release`, output `build/site`. It refuses while a detail is empty.
+   - GitHub Pages is ready as a second way: Settings, Pages, Source "GitHub Actions", then Actions, "website", Run workflow. Change the address first.
+   - In Play Console, the website is `https://obboy.vercel.app/` and the privacy policy is `https://obboy.vercel.app/privacy.html`.
+   - When the app is public, set `on_google_play` to `true` and push: "Coming to Google Play" becomes a link.
 4. **Create the app** in Play Console: name and texts from `listing.md`, app, free. An app published as free can never become a paid one. The ID `com.obboy.keyboard` can never change after the first upload.
 5. **Answer the forms** with `declarations.md`.
 6. **Upload the `.aab`** to Internal testing first, and install it on your own phone from there. Remove the copy you installed by hand first: it has another signature. Its learnt words and themes go with it.

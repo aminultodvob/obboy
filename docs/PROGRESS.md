@@ -119,11 +119,11 @@ Done: a signed App Bundle, with the key outside this repository; the bundle is c
 Tried with a throwaway key: the bundle builds and signs, and on an English phone Bangla is still inside.
 Not done: nothing is uploaded. The privacy policy needs a name, an address, a date and a web page. The owner has decided to keep the label "অভ্র"; asking its owners for leave is on the list in `docs/store/RELEASE.md`.
 
-## Website. Built, not published
+## Website. Built, goes out through Vercel
 One page in Bangla (`/`) and English (`/en/`), and the privacy policy. Words in `site/bn.json` and `site/en.json`, layout in `site/page.html`.
 It loads nothing from other sites and counts nobody. The moving keyboard plays back answers recorded from the real engine; it converts nothing itself.
 Try it: `python3 scripts/site.py`, then open `build/site/index.html`. New store pictures: `python3 scripts/site_art.py`.
-Not done: the owner's name, email and date in `site/details.json`, and turning on GitHub Pages. See `docs/store/RELEASE.md`, step 3.
+Not checked: that it opens without a login at the address in `site/details.json`. See `docs/store/RELEASE.md`, step 3.
 
 ## Phase 7: trying to break it. Reviewed, and the five faults fixed
 The list, with a test for each fix: `docs/REVIEW.md`. `scripts/phone_test.sh` now also gives the virtual phones 10,000 random touches, turns them, changes light and dark, updates the app, restarts the phone, and measures times and memory.
