@@ -32,3 +32,14 @@ password=...
 3. `cd android && OBBOY_SIGNING=/safe/place/signing.properties ./gradlew bundleRelease`
 4. `python3 scripts/check_apk.py android/app/build/outputs/bundle/release/app-release.aab`
 5. Upload `app-release.aab`. Google takes the file that explains crash reports out of it by itself.
+
+## Signing without building
+If somebody else built the bundle, you can sign it on your own computer, and the key never leaves it. Java (a JDK, for example from adoptium.net) brings both `keytool` and `jarsigner`. In the folder with the key and the unsigned `obboy.aab`:
+```
+jarsigner -keystore obboy-upload.jks obboy.aab upload
+```
+It asks for the password and ends with "jar signed." The warnings about a self-signed certificate and a missing timestamp are normal for Google Play. Check it with:
+```
+jarsigner -verify obboy.aab
+```
+Tried with a throwaway key; not tried with an upload to Google.
