@@ -35,7 +35,19 @@ December 2026, Android. Ordered by harm to the person typing. The owner read the
 ## On virtual phones
 A small phone with Android 11 (Nexus 4) and a large one with Android 16 (Pixel 7 Pro), on GitHub's computers, with the debug build. They tell whether something breaks, and only roughly how fast it is.
 
-@@
+| On December 23 | Small, Android 11 | Large, Android 16 |
+|---|---|---|
+| The 9 typing tests | pass | pass |
+| 10,000 random touches, turning the phone and changing light and dark in between | still types | still types |
+| A learnt word after an update and a restart | still there | still there |
+| Touch to letter, half / 95% | 28 / 45 ms | 47 / 184 ms |
+| Of that on the main thread, text field included, half / 95% | 9 / 24 ms | 9 / 61 ms |
+| Keyboard shown again, worst of 8 | 29 ms | 92 ms |
+| Memory with the app's page and emoji open, all / own | 117 / 90 MB | 123 / 96 MB |
+
+The 16 ms target for touch to letter is **not met here**. It is meant for a release build on a real phone, which nobody has measured yet. The core itself takes about a thousandth of a millisecond for a key (`bench`, on a computer), so the time goes to drawing, the text field and the virtual phone. The next run measures each part by itself, on a build like the release.
+
+Right after the test runner has stopped the app by force, the keyboard was not there within 5 seconds of the first tap, and the test tapped again. The typing tests, which wait longer, need one tap every time. The next run writes down how long it takes.
 
 ## Not measured
 Speed, first opening after a restart, vibration and sound on a real low-cost phone. The phone's own speech service. TalkBack used by someone who needs it. A phone call while typing.

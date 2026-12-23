@@ -47,10 +47,12 @@ class ReviewTest {
             val field = device.wait(Until.findObject(By.res(app.packageName, "try_here")), 20_000) ?: error("the app did not open")
             // The page may be drawn anew between the two, after a turn of the phone. Then the next try finds it.
             runCatching { field.click() }
-            val end = SystemClock.uptimeMillis() + 5000
+            val tapped = SystemClock.uptimeMillis()
+            val end = tapped + 15_000
             while (SystemClock.uptimeMillis() < end) {
                 if (main { panel()?.isShown == true && panel()!!.height > 0 }) {
-                    if (tries > 1) say("the keyboard opened at tap number $tries")
+                    val took = SystemClock.uptimeMillis() - tapped
+                    if (tries > 1 || took > 2000) say("the keyboard opened at tap number $tries, after $took ms")
                     return SystemClock.sleep(800)
                 }
                 SystemClock.sleep(50)
