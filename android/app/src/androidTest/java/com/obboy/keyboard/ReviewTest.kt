@@ -44,7 +44,7 @@ class ReviewTest {
         app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         // Starting the tests stops the app by force, and the phone needs a moment to find the keyboard again.
         for (tries in 1..4) {
-            val field = device.wait(Until.findObject(By.res(app.packageName, "try_here")), 20_000) ?: error("the app did not open")
+            val field = device.wait(Until.findObject(By.res(app.packageName, "try_here")), 20_000) ?: broken("the app did not open")
             // The page may be drawn anew between the two, after a turn of the phone. Then the next try finds it.
             runCatching { field.click() }
             val tapped = SystemClock.uptimeMillis()
@@ -100,8 +100,19 @@ class ReviewTest {
 
     private fun shot(name: String) = runCatching { device.takeScreenshot(java.io.File(app.filesDir, "review-$name.png")) }
 
+    /** The window that has the phone's attention, and the keyboard in use. Names only, never text. */
+    private fun front(): String {
+        val window = device.executeShellCommand("dumpsys window").lines()
+            .filter { "mCurrentFocus" in it }.joinToString { it.substringAfter("mCurrentFocus=").trim() }
+        val chosen = device.executeShellCommand("settings get secure default_input_method").trim().substringAfterLast('.')
+        return "$window with $chosen"
+    }
+
     private fun broken(why: String): Nothing {
         shot("broken")
+        say("in front: ${front()}")
+        device.executeShellCommand("dumpsys activity activities").lines().filter { "ResumedActivity" in it }.take(4).forEach { say("  ${it.trim()}") }
+        device.executeShellCommand("logcat -d -b events").lines().filter { "am_anr" in it || "am_crash" in it }.takeLast(4).forEach { say("  ${it.take(160)}") }
         val screen = "${device.displayWidth}x${device.displayHeight}"
         val state = main {
             val v = panel()
@@ -150,7 +161,7 @@ class ReviewTest {
             if (round % 50 == 25) device.setOrientationLeft() else if (round % 50 == 40) device.setOrientationNatural()
             if (round % 40 == 39) device.executeShellCommand("cmd uimode night ${if (round % 80 == 39) "yes" else "no"}")
             val there = runCatching { main { panel()?.isShown == true } }.getOrDefault(false)
-            if (!there) { away++; start() }
+            if (!there) { away++; say("round $round left for ${front()}"); start() }
             main {
                 val v = panel() ?: return@main
                 repeat(50) {
