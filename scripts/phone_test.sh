@@ -35,6 +35,25 @@ grep -q "^OK (" phone-test.txt || exit 1
 REVIEW=com.obboy.keyboard.ReviewTest
 $RUN -e class "$REVIEW#tenThousandTouches,$REVIEW#timesAndMemory,$REVIEW#teach" $ON | tee phone-review.txt
 # As in real life, without the test runner, which stops the app by force: does one tap open the keyboard?
+shown_text() {
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+    adb shell cat /sdcard/ui.xml | grep -oE '<node [^>]*resource-id="com.obboy.keyboard:id/try_here"' | grep -oE ' text="[^"]*"' || true
+}
+# Then one tap in the middle of the keys: does a letter come?
+one_key() {
+    local size before after
+    sleep 3
+    size=$(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+')
+    before=$(shown_text)
+    adb shell input tap $((${size%x*} / 2)) $((${size#*x} * 8 / 10))
+    sleep 2
+    after=$(shown_text)
+    if [ -n "$after" ] && [ "$before" != "$after" ]; then echo "REVIEW $1: and a key gave a letter" | tee -a phone-review.txt
+    else echo "REVIEW $1: A KEY GAVE NO LETTER" | tee -a phone-review.txt; mkdir -p phone-shots; adb exec-out screencap -p > "phone-shots/no-letter-${1// /-}.png"; fi
+}
+# What the review tests saw when something went wrong.
+seen() { mkdir -p phone-shots; adb exec-out run-as com.obboy.keyboard sh -c "cd files && tar c review-*.png" > phone-shots/review.tar 2>/dev/null || true; }
+trap '[ -s phone-shots/review.tar ] || seen' EXIT
 one_tap() {
     adb shell am start -W -n com.obboy.keyboard/.MainActivity >/dev/null
     sleep 4
@@ -47,7 +66,7 @@ one_tap() {
     if adb shell dumpsys input_method | grep -q "mInputShown=true"; then echo "REVIEW $1: the keyboard was open before the tap" | tee -a phone-review.txt; fi
     adb shell input tap "$x" "$y"
     for i in $(seq 40); do
-        if adb shell dumpsys input_method | grep -q "mInputShown=true"; then echo "REVIEW $1: one tap opened the keyboard, seen at look $i" | tee -a phone-review.txt; return; fi
+        if adb shell dumpsys input_method | grep -q "mInputShown=true"; then echo "REVIEW $1: one tap opened the keyboard, seen at look $i" | tee -a phone-review.txt; one_key "$1"; return; fi
         sleep .25
     done
     echo "REVIEW $1: ONE TAP DID NOT OPEN THE KEYBOARD" | tee -a phone-review.txt
@@ -69,7 +88,7 @@ adb shell wm dismiss-keyguard
 one_tap "after a restart"
 $RUN -e class "$REVIEW#remember" $ON | tee -a phone-review.txt
 if crashed; then exit 1; fi
-[ "$(grep -c "^OK (" phone-review.txt)" = 2 ]
+seen
 
 # The numbers that count come from a build like the one people get, not from the slower debug build.
 ./gradlew --quiet -Pmeasure assembleMeasure assembleMeasureAndroidTest

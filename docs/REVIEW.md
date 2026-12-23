@@ -47,8 +47,8 @@ A small phone with Android 11 (Nexus 4) and a large one with Android 16 (Pixel 7
 
 | | Small, Android 11 | Large, Android 16 |
 |---|---|---|
-| Build like the release | 3 / 14 ms | not reached in that run |
-| Debug build | 4 / 17 ms | 11 / 27 ms |
+| Build like the release | 4 / 15 ms | not reached yet |
+| Debug build | 4 / 17 ms | 5 / 12 ms |
 
 Earlier runs said 28 to 47 ms for half the keys. They counted from the press, with the test tool's own waiting in between.
 
@@ -56,15 +56,18 @@ Earlier runs said 28 to 47 ms for half the keys. They counted from the press, wi
 
 | | |
 |---|---|
-| Finding the key, the core, the strip | 0.14 ms together / less than 0.5 ms |
-| Drawing (recording it, not the graphics chip's part) | 0.3 / 3.9 ms |
-| The app's own text field, which no keyboard can speed up | 2.9 / 14 ms |
-| **The vibration** | **4.0 / 29 ms** |
+| Finding the key, the core, the strip | 0.14 ms together / about 1 ms |
+| Drawing (recording it, not the graphics chip's part) | 0.3 / 0.6 ms |
+| The app's own text field, which no keyboard can speed up | 1.4 / 16 ms |
+| The vibration, before the fix below | 4.0 / 29 ms |
+| The vibration, after it | 0.006 / 0.04 ms |
 
 **Fixed: the vibration held up the letters.** On Android 8 and 11 the phone keeps the app waiting while it passes a vibration on; Android 15 does not (seen in the system's own code; 12 to 14 not looked at, and treated like 11). It now happens on a thread of its own, and so does the key sound. If the phone cannot keep up, late ones are dropped.
 **Fixed: vibration switched off was not off everywhere.** Emoji, copied texts, themes and the height panel buzzed all the same. All go through the setting now. `FeelTest` holds both.
 
 **One tap opens the keyboard** before an update, after it and after a restart, on both phones, without the test runner. Only right after the test runner has stopped the app by force does the first tap sometimes do nothing.
+
+**Open:** on the large phone two review tests found that their taps gave no letters, both right after the page was opened a second time with the keyboard still up. The typing tests and the learnt words were fine. Whether the test tapped too early or the keyboard is at fault is being looked at.
 
 ## Not measured
 Speed, first opening after a restart, vibration and sound on a real low-cost phone. The phone's own speech service. TalkBack used by someone who needs it. A phone call while typing.

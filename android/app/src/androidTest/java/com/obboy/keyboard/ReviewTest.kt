@@ -53,15 +53,63 @@ class ReviewTest {
                 if (main { panel()?.isShown == true && panel()!!.height > 0 }) {
                     val took = SystemClock.uptimeMillis() - tapped
                     if (tries > 1 || took > 2000) say("the keyboard opened at tap number $tries, after $took ms")
-                    return SystemClock.sleep(800)
+                    SystemClock.sleep(800)
+                    return settle()
                 }
                 SystemClock.sleep(50)
             }
+            shot("tap-$tries")
             say("tap $tries did not open it. Field focused: ${main { field().isFocused }}, window focused: ${main { field().hasWindowFocus() }}")
             device.executeShellCommand("dumpsys input_method").lines()
                 .filter { l -> STATE.any { it in l } }.take(16).forEach { say("  ${it.trim()}") }
         }
         error("the keyboard did not open, ${device.executeShellCommand("settings get secure default_input_method").trim()} is chosen")
+    }
+
+    /**
+     * The page may open over an older one that had the keyboard, which then goes away and comes back.
+     * A person looks before typing. So does this: until one page is left, it has the cursor, and the keys stand still.
+     */
+    private fun settle() {
+        var last: List<Int>? = null
+        var still = 0
+        val began = SystemClock.uptimeMillis()
+        while (SystemClock.uptimeMillis() < began + 20_000) {
+            val now = runCatching { main { place() } }.getOrNull()
+            still = if (now != null && now == last) still + 1 else 0
+            last = now
+            if (still == 5) {
+                val took = SystemClock.uptimeMillis() - began
+                if (took > 1500) say("the keyboard needed $took ms to stand still")
+                return
+            }
+            SystemClock.sleep(100)
+        }
+        broken("the keyboard does not stand still")
+    }
+
+    /** Where the keys are, null while they are not ready for the field on the screen. */
+    private fun place(): List<Int>? {
+        val v = panel()?.takeIf { it.isShown } ?: return null
+        val f = fields().singleOrNull()?.takeIf { it.isFocused && it.hasWindowFocus() } ?: return null
+        if (!app.getSystemService(android.view.inputmethod.InputMethodManager::class.java).isActive(f)) return null
+        return IntArray(2).also(v.keys::getLocationOnScreen).toList() + v.width + v.height
+    }
+
+    private fun fields() = WindowInspector.getGlobalWindowViews().mapNotNull { it.findViewById<EditText>(R.id.try_here) }
+
+    private fun shot(name: String) = runCatching { device.takeScreenshot(java.io.File(app.filesDir, "review-$name.png")) }
+
+    private fun broken(why: String): Nothing {
+        shot("broken")
+        val screen = "${device.displayWidth}x${device.displayHeight}"
+        val state = main {
+            val v = panel()
+            val at = IntArray(2).also { v?.keys?.getLocationOnScreen(it) }.toList()
+            "panels shown: ${v?.isShown}, keys at $at of ${v?.width}x${v?.height}, screen $screen, " +
+                fields().joinToString { "field focused ${it.isFocused}, window focused ${it.hasWindowFocus()}, ${it.length()} letters" }
+        }
+        error("$why. $state")
     }
 
     private fun say(s: String) = test.sendStatus(0, android.os.Bundle().apply { putString("stream", "\nREVIEW $s\n") })
@@ -129,7 +177,11 @@ class ReviewTest {
         main { field().setText("") }
         SystemClock.sleep(500)
         for (c in "amar ") tap(c)
-        until("typing is broken after the touches: ${main { field().text.toString() }}") { field().text.toString().trim() == "আমার" }
+        val end = SystemClock.uptimeMillis() + 20_000
+        while (main { field().text.toString().trim() } != "আমার") {
+            if (SystemClock.uptimeMillis() > end) broken("typing is broken after the touches")
+            SystemClock.sleep(50)
+        }
         say("10,000 random touches, 8 turns of the phone, 5 changes of light and dark: still typing. Left the keyboard $away times")
     }
 
@@ -309,7 +361,7 @@ class ReviewTest {
         // At the start of a sentence, so with a capital. A phone that has just started may be slow to answer.
         fun offered() = main { KeyboardView::class.java.getDeclaredField("candidates").apply { isAccessible = true }.get(panel()!!.keys) as List<*> }
         while ("Obboyish" !in offered() && SystemClock.uptimeMillis() < typed + 15_000) SystemClock.sleep(50)
-        assertTrue("offered ${offered()} for ${main { field().text.toString() }}, still kept: ${kept()}", "Obboyish" in offered())
+        if ("Obboyish" !in offered()) broken("offered ${offered()} for ${main { field().text.toString() }}, still kept: ${kept()}")
         say("the learnt word was offered ${SystemClock.uptimeMillis() - typed} ms after the last key")
         say("a learnt word was still there after an update and a restart")
     }
