@@ -79,3 +79,7 @@ Newest last. Each has the choice and the reason.
 | 73 | The space bar shows an arrow on each side and three dots, one lit for the layout in use, in every theme | Owner's request: without them nobody could see that the bar slides |
 | 74 | The logo: the letter অ as one round stroke with a red sun resting in its bowl, on green. The names অব্যয় and Obboy are drawn the same way, the dot in the first letter | Owner's choice: the shape out of four, and the colours of Bangladesh. The green is deeper than the flag's, or the red would not stand out. It is our own drawing |
 | 75 | The logo is drawn once, in `scripts/logo.py`, which writes the app's icon and names and the store's pictures. In the app the names wear the theme's colour, and the sun stays red | One source, so they never drift apart |
+| 76 | The label অভ্র stays for Google Play too (see 26) | Owner's decision. The risk is a complaint by the name's owners, so asking for their leave is on the release list |
+| 77 | An ordinary alarm erases copied text after a day, late by up to an hour | Android gives exact alarms only by special permission, and starting with the phone needs one too. Fewer permissions matter more here than an hour |
+| 78 | A word that leaves the strip under the finger is not typed at all | Nothing is better than the wrong word: a second tap costs less than finding the mistake |
+| 79 | Where capitals go is decided in the core, from what the field asks for | Rule 3. The Android side only knew one of the three kinds |

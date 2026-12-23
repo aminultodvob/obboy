@@ -117,8 +117,17 @@ Gone through on a small screen with large letters. Fixed: long notes that pushed
 ## Phase 8, Android half: ready for closed testing on Google Play
 Done: a signed App Bundle, with the key outside this repository; the bundle is checked like the APK. Store text, pictures, privacy policy, answers for the forms, and the owner's list of steps, all in `docs/store/`.
 Tried with a throwaway key: the bundle builds and signs, and on an English phone Bangla is still inside.
-Not done: nothing is uploaded. The privacy policy needs a name, an address, a date and a web page. The label "অভ্র" needs the owner's decision about rights.
-**Phase 7, the strict review, has not been done.** Do it during the closed test, before production.
+Not done: nothing is uploaded. The privacy policy needs a name, an address, a date and a web page. The owner has decided to keep the label "অভ্র"; asking its owners for leave is on the list in `docs/store/RELEASE.md`.
+
+## Phase 7: trying to break it. Reviewed, and the five faults fixed
+The list, with a test for each fix: `docs/REVIEW.md`. `scripts/phone_test.sh` now also gives the virtual phones 10,000 random touches, turns them, changes light and dark, updates the app, restarts the phone, and measures times and memory.
+
+Not done: a real low-cost phone, a phone call while typing, TalkBack with someone who needs it.
+
+### Try by hand
+1. Copy a word inside a browser's incognito address bar. Open Obboy's clipboard in another app: it is not there.
+2. English, a "Full name" field in Contacts: every word starts with a capital.
+3. Type fast and tap words in the strip: always the word you touched.
 
 ## Later
 - Voice: offering to download Bangla speech to the phone, and saying "comma" or "new line".

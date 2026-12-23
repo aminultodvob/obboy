@@ -1,19 +1,21 @@
 # Phase 7: trying to break it
 
-December 2026, Android. Ordered by harm to the person typing. **Nothing here is fixed yet**: the owner reads the list first.
+December 2026, Android. Ordered by harm to the person typing. The owner read the list first, and then asked for all five to be fixed. **All five are fixed.** Each has a test that failed before its fix.
 
 ## Faults
-| # | What goes wrong | How to see it | Evidence |
-|---|---|---|---|
-| 1 | **Text copied inside an incognito field is kept in the clipboard list.** It is left out at first, but the next ordinary field looks at the phone's clipboard again and keeps it. Breaks rule 2 and our privacy policy | Open a browser's incognito tab, type in the address or a form, select it and copy. Then tap a text field in any ordinary app and open the clipboard | Reproduced in a test: nothing kept during incognito, "hush" kept after an ordinary field opened. `ObboyService.onStartInputView`, `lookAtClipboard` |
-| 2 | **Very long speech loses its beginning.** Above about 4,000 bytes, some 1,600 Bangla letters said without a pause, only the end is written | Dictate for well over a minute without pausing | Reproduced: 3,199 letters in, 1,639 out. `Core.put` |
-| 3 | **Copied text can lie in the phone longer than the 24 hours we promise.** It is no longer shown, but it is erased only when the keyboard or the app is next opened | Copy something, do not open the keyboard for a day | Reproduced: still in the file after three days. `ClipStore.prune` |
-| 4 | A tap in the word strip takes the word that is there when the finger lifts. If the strip changes in between, it is the wrong word | Type fast and tap a word at once | Read in the code (`KeyboardView.tapStrip`), not reproduced |
-| 5 | Name fields that ask for a capital on every word get one only at the start | English, a "Full name" field | Read in the code (`Fields.wantsCapitals`) |
+| # | What went wrong | How to see it in the build before | Now | Test |
+|---|---|---|---|---|
+| 1 | **Text copied inside an incognito field was kept in the clipboard list.** It was left out at first, but the next ordinary field looked at the phone's clipboard again and kept it. Broke rule 2 and our privacy policy | Type in a browser's incognito tab, select it and copy. Tap a text field in an ordinary app and open the clipboard | It is remembered as "never this one", without its text being read. Also with the keyboard put away, and also if the list is turned on only later | `PromisesTest`, the first four |
+| 2 | **Very long speech lost its beginning.** Above some 1,600 Bangla letters said without a pause, only the end was written: 3,199 in, 1,639 out | Dictate for well over a minute without pausing | Written whole, tested with 80,000 letters | `PromisesTest.longSpeechIsWrittenWhole`, and `long_speech_comes_back_whole` in the core |
+| 3 | **Copied text could lie in the phone longer than the 24 hours we promise.** It was no longer shown, but erased only when the keyboard or the app was next opened | Copy something, do not open the keyboard for a day | The phone wakes the app when the oldest text is a day old, and it is erased from the disk. See the limits | `PromisesTest.aDayLater…`, `alsoAfterARestart` |
+| 4 | A tap in the word strip took the word that was there when the finger lifted. If the strip changed in between, it was the wrong word, or even a tool | Type fast and tap a word at once | The word that was touched goes in, wherever it is now. If it is gone, nothing happens. Sliding off takes the tap back | `KeyboardTest.aTapInTheStrip…` |
+| 5 | Name fields that ask for a capital on every word got none at all (the first version of this list said "only at the start"). The same for codes, all in capitals | English, a "Full name" field | Capitals where the field asks for them, typed or spoken. The rule is in the core | `KeyboardTest.capitalsWhere…`, and two in the core |
 
 ## Limits to know about
 - A password copied from an app that does not mark it as secret is kept like any other text. We cannot tell. Most password managers mark it.
-- The label "অভ্র" is somebody else's name. See `docs/store/RELEASE.md`.
+- What is copied from a *page* in an incognito tab, not from a field, looks to a keyboard like any other copy, and is kept for 24 hours.
+- Erasing after 24 hours may come up to an hour late, or when the phone next wakes. If the phone was restarted, it comes when Obboy next starts. For someone who has gone back to another keyboard and restarted the phone, that is when they next open the app. A permission to start with the phone would close this gap; we chose not to ask for one.
+- The label "অভ্র" is somebody else's name. The owner has decided that it stays. See `docs/store/RELEASE.md`.
 
 ## Promised in the SPEC, missing or partly done
 | Promise | State |
