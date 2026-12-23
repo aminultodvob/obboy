@@ -57,6 +57,9 @@ class ReviewTest {
                 }
                 SystemClock.sleep(50)
             }
+            say("tap $tries did not open it. Field focused: ${main { field().isFocused }}, window focused: ${main { field().hasWindowFocus() }}")
+            device.executeShellCommand("dumpsys input_method").lines()
+                .filter { l -> STATE.any { it in l } }.take(16).forEach { say("  ${it.trim()}") }
         }
         error("the keyboard did not open, ${device.executeShellCommand("settings get secure default_input_method").trim()} is chosen")
     }
@@ -136,14 +139,18 @@ class ReviewTest {
         v.findKey(ok)!!.let { xy[0] + it.box.centerX() to xy[1] + it.box.centerY() }
     }
     private fun tap(c: Char): Long = tap(spot { if (c == ' ') it.kind == Kind.SPACE else it.kind == Kind.CHAR && it.code == c })
+    /** When the finger was lifted, which is when a letter is due. How long it lay there is not the keyboard's doing. */
     private fun tap(at: Pair<Float, Float>): Long {
         val now = SystemClock.uptimeMillis()
+        var lifted = now
         for (a in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
-            val e = MotionEvent.obtain(now, SystemClock.uptimeMillis(), a, at.first, at.second, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
-            test.uiAutomation.injectInputEvent(e, true)
+            lifted = SystemClock.uptimeMillis()
+            val e = MotionEvent.obtain(now, lifted, a, at.first, at.second, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+            // Waiting for the second would count the waiting too.
+            test.uiAutomation.injectInputEvent(e, a == MotionEvent.ACTION_DOWN)
             e.recycle()
         }
-        return now
+        return lifted
     }
 
     @Test fun timesAndMemory() {
@@ -167,26 +174,29 @@ class ReviewTest {
             }
         }
         waits.sort()
-        say("touch to letter, ${waits.size} keys: half within ${waits[waits.size / 2]} ms, 95% within ${waits[waits.size * 95 / 100]} ms, worst ${waits.last()} ms")
+        say("finger lifted to letter, ${waits.size} keys: half within ${waits[waits.size / 2]} ms, 95% within ${waits[waits.size * 95 / 100]} ms, worst ${waits.last()} ms")
 
         // Only what our own code does between the finger and the letter, without the phone's part.
-        val own = ArrayList<Long>()
+        val pressed = ArrayList<Long>()
+        val lifted = ArrayList<Long>()
         repeat(8) {
             for (c in "amra bangla likhi ") {
-                own += main {
+                main {
                     val v = panel()!!
                     val b = v.keys.findKey { if (c == ' ') it.kind == Kind.SPACE else it.kind == Kind.CHAR && it.code == c }!!.box
                     val began = System.nanoTime()
                     val now = SystemClock.uptimeMillis()
                     send(v, MotionEvent.ACTION_DOWN, now, b.centerX() to b.centerY())
+                    val between = System.nanoTime()
                     send(v, MotionEvent.ACTION_UP, now, b.centerX() to b.centerY())
-                    (System.nanoTime() - began) / 1000
+                    pressed += (between - began) / 1000
+                    lifted += (System.nanoTime() - between) / 1000
                 }
                 SystemClock.sleep(60)
             }
         }
-        own.sort()
-        say("of that on the main thread, field included, ${told(own)}")
+        say("on the main thread when pressed, ${told(pressed)}")
+        say("on the main thread when lifted, field included, ${told(lifted)}")
         parts()
 
         val shows = List(8) {
@@ -245,6 +255,8 @@ class ReviewTest {
             took.getOrPut(name) { ArrayList() } += (System.nanoTime() - began) / 1000
         }
         val words = listOf("আমরা", "আমরাই", "amra")
+        // The same edits, straight to the app's field without a keyboard: what no keyboard can save.
+        val straight = main { field().setText(""); field().onCreateInputConnection(android.view.inputmethod.EditorInfo())!! }
         repeat(8) {
             for (c in "amrabanglalikhi") {
                 main {
@@ -257,6 +269,11 @@ class ReviewTest {
                     time("the core") { core.key(c) }
                     time("the strip") { view.update(Core.PHONETIC, false, words) }
                     time("the vibration") { real.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP) }
+                    time("the field alone") {
+                        straight.beginBatchEdit()
+                        straight.setComposingText(words[took.getValue("the core").size % 2], 1)
+                        straight.endBatchEdit()
+                    }
                     time("drawing") {
                         view.draw(node.beginRecording())
                         node.endRecording()
@@ -292,5 +309,10 @@ class ReviewTest {
             offered.firstOrNull { it == "Obboyish" }
         })
         say("a learnt word was still there after an update and a restart")
+    }
+
+    private companion object {
+        /** What the system says about the keyboard. None of it is typed text. */
+        val STATE = listOf("mCurMethodId", "mSelectedMethodId", "mCurId", "mHaveConnection", "mBoundToMethod", "mShowRequested", "mInputShown", "mIsInputViewShown", "mSystemReady", "mLastBindTime")
     }
 }

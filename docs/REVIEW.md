@@ -40,14 +40,19 @@ A small phone with Android 11 (Nexus 4) and a large one with Android 16 (Pixel 7
 | The 9 typing tests | pass | pass |
 | 10,000 random touches, turning the phone and changing light and dark in between | still types | still types |
 | A learnt word after an update and a restart | still there | still there |
-| Touch to letter, half / 95% | 28 / 45 ms | 47 / 184 ms |
-| Of that on the main thread, text field included, half / 95% | 9 / 24 ms | 9 / 61 ms |
 | Keyboard shown again, worst of 8 | 29 ms | 92 ms |
-| Memory with the app's page and emoji open, all / own | 117 / 90 MB | 123 / 96 MB |
+| Memory with the app's page and emoji open, all / own, in a build like the release | 88 / 61 MB | 55 / 39 MB |
 
-The 16 ms target for touch to letter is **not met here**. It is meant for a release build on a real phone, which nobody has measured yet. The core itself takes about a thousandth of a millisecond for a key (`bench`, on a computer), so the time goes to drawing, the text field and the virtual phone. The next run measures each part by itself, on a build like the release.
+**Touch to letter: not known yet.** The first runs said 28 to 47 ms for half the keys and up to 200 ms for the slowest, but they counted from the press, with the test tool's own waiting in between, while a letter comes when the finger lifts. The next run counts from there. Our own parts of a key press, in a build like the release, half / 95%:
 
-Right after the test runner has stopped the app by force, the keyboard was not there within 5 seconds of the first tap, and the test tapped again. The typing tests, which wait longer, need one tap every time. The next run writes down how long it takes.
+| | Small, Android 11 | Large, Android 16 |
+|---|---|---|
+| Finding the key | 0.1 / 0.1 ms | 0.2 / 0.4 ms |
+| The core | 0.04 / 0.05 ms | 0.07 / 0.1 ms |
+| The strip | 0.04 / 0.1 ms | 0.07 / 0.1 ms |
+| Drawing (recording it, not the graphics chip's part) | 0.3 / 0.4 ms | 0.5 / 1.4 ms |
+
+**Open:** right after the test runner has stopped the app by force, the first tap in a field often does not open the keyboard, even after 15 seconds; the second does within half a second. The typing tests never needed a second tap. The next run taps once after a real update and after a restart, without the test runner, to see whether a person would meet this.
 
 ## Not measured
 Speed, first opening after a restart, vibration and sound on a real low-cost phone. The phone's own speech service. TalkBack used by someone who needs it. A phone call while typing.

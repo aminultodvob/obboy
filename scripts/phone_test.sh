@@ -34,7 +34,28 @@ grep -q "^OK (" phone-test.txt || exit 1
 # Trying to break it, and measuring. Update and restart in between: what was learnt must stay.
 REVIEW=com.obboy.keyboard.ReviewTest
 $RUN -e class "$REVIEW#tenThousandTouches,$REVIEW#timesAndMemory,$REVIEW#teach" $ON | tee phone-review.txt
+# As in real life, without the test runner, which stops the app by force: does one tap open the keyboard?
+one_tap() {
+    adb shell am start -W -n com.obboy.keyboard/.MainActivity >/dev/null
+    sleep 4
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+    local box x y x1 y1 x2 y2 i
+    box=$(adb shell cat /sdcard/ui.xml | grep -oE 'resource-id="com.obboy.keyboard:id/try_here"[^>]*bounds="[^"]+"' | grep -oE '[0-9]+' | tail -4 | tr '\n' ' ') || true
+    [ -n "$box" ] || { echo "REVIEW $1: the field was not found on the screen" | tee -a phone-review.txt; return; }
+    read -r x1 y1 x2 y2 <<<"$box"
+    x=$(((x1 + x2) / 2)) y=$(((y1 + y2) / 2))
+    adb shell input tap "$x" "$y"
+    for i in $(seq 40); do
+        if adb shell dumpsys input_method | grep -q "mInputShown=true"; then echo "REVIEW $1: one tap opened the keyboard, seen at look $i" | tee -a phone-review.txt; return; fi
+        sleep .25
+    done
+    echo "REVIEW $1: ONE TAP DID NOT OPEN THE KEYBOARD" | tee -a phone-review.txt
+    adb shell dumpsys input_method | grep -E "mCurMethodId|mSelectedMethodId|mHaveConnection|mShowRequested|mInputShown|mIsInputViewShown" | head -12 || true
+}
+one_tap "before the update"
+adb shell input keyevent KEYCODE_HOME
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+one_tap "after an update"
 crashed() { adb logcat -d -b crash | grep -q com.obboy.keyboard && adb logcat -d -b crash | tail -60; }
 if crashed; then exit 1; fi
 adb reboot
@@ -44,6 +65,7 @@ for _ in $(seq 90); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | t
 sleep 15
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
+one_tap "after a restart"
 $RUN -e class "$REVIEW#remember" $ON | tee -a phone-review.txt
 if crashed; then exit 1; fi
 [ "$(grep -c "^OK (" phone-review.txt)" = 2 ]
