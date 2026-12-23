@@ -44,7 +44,9 @@ class ReviewTest {
         app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         // Starting the tests stops the app by force, and the phone needs a moment to find the keyboard again.
         for (tries in 1..4) {
-            device.wait(Until.findObject(By.res(app.packageName, "try_here")), 20_000)!!.click()
+            val field = device.wait(Until.findObject(By.res(app.packageName, "try_here")), 20_000) ?: error("the app did not open")
+            // The page may be drawn anew between the two, after a turn of the phone. Then the next try finds it.
+            runCatching { field.click() }
             val end = SystemClock.uptimeMillis() + 5000
             while (SystemClock.uptimeMillis() < end) {
                 if (main { panel()?.isShown == true && panel()!!.height > 0 }) {
@@ -164,6 +166,25 @@ class ReviewTest {
         }
         waits.sort()
         say("touch to letter, ${waits.size} keys: half within ${waits[waits.size / 2]} ms, 95% within ${waits[waits.size * 95 / 100]} ms, worst ${waits.last()} ms")
+
+        // Only what our own code does between the finger and the letter, without the phone's part.
+        val own = ArrayList<Long>()
+        repeat(8) {
+            for (c in "amra bangla likhi ") {
+                own += main {
+                    val v = panel()!!
+                    val b = v.keys.findKey { if (c == ' ') it.kind == Kind.SPACE else it.kind == Kind.CHAR && it.code == c }!!.box
+                    val began = System.nanoTime()
+                    val now = SystemClock.uptimeMillis()
+                    send(v, MotionEvent.ACTION_DOWN, now, b.centerX() to b.centerY())
+                    send(v, MotionEvent.ACTION_UP, now, b.centerX() to b.centerY())
+                    (System.nanoTime() - began) / 1000
+                }
+                SystemClock.sleep(60)
+            }
+        }
+        own.sort()
+        say("of that our own work, ${own.size} keys: half within ${own[own.size / 2] / 1000f} ms, 95% within ${own[own.size * 95 / 100] / 1000f} ms")
 
         val shows = List(8) {
             device.pressBack()
