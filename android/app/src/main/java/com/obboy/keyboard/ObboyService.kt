@@ -298,11 +298,13 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     // ---- Clipboard ----
 
     private fun lookAtClipboard() {
-        if (!prefs.clips) return
-        // What is copied inside an incognito or password field stays out.
-        if (isInputViewShown && Fields.isPrivate(info)) return
-        clips.add(clipboard.primaryClip)
+        // What is copied inside an incognito or password field stays out, also when we look again later.
+        if (inPrivate()) return clips.ignore(clipboard.primaryClipDescription)
+        if (prefs.clips) clips.add(clipboard.primaryClip)
     }
+
+    /** Also with the keyboard put away, as long as the field is still the one in use. A page has no field. */
+    private fun inPrivate() = Fields.isPrivate(info) && (isInputViewShown || currentInputStarted && info.inputType != 0)
 
     private fun showClips() {
         view?.fresh = if (Fields.isPrivate(info)) null else clips.fresh()?.text

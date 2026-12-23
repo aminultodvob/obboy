@@ -1,6 +1,7 @@
 package com.obboy.keyboard
 
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -73,13 +74,18 @@ class ClipStore(private val context: Context, private val now: () -> Long = Syst
         if (d.extras?.getBoolean(SENSITIVE) == true) return false
         val text = (0 until data.itemCount).mapNotNull { data.getItemAt(it).text }.joinToString("\n").take(LONGEST)
         if (text.isBlank()) return false
+        // Copied before, and since cleared or removed by hand, or copied in private: do not bring it back.
+        if (d.timestamp > 0 && d.timestamp == lastSeen) return false
+        lastSeen = d.timestamp
         val at = if (d.timestamp > 0) min(d.timestamp, now()) else now()
-        // Copied before, and since cleared or removed by hand: do not bring it back.
-        if (at == lastSeen) return false
-        lastSeen = at
         val old = clips.firstOrNull { it.text == text }
         update(merge(listOf(Clip(text, at, old?.pinned == true)) + clips))
         return true
+    }
+
+    /** Never keeps this one, however often it is looked at. Its text is not even read. */
+    fun ignore(copied: ClipDescription?) {
+        if (copied != null) lastSeen = copied.timestamp
     }
 
     private var lastSeen
