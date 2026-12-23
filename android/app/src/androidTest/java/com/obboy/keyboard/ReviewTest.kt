@@ -42,9 +42,19 @@ class ReviewTest {
 
     private fun start() {
         app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-        device.wait(Until.findObject(By.res(app.packageName, "try_here")), 20_000)!!.click()
-        until("the keyboard did not open") { panel()?.isShown == true && panel()!!.height > 0 }
-        SystemClock.sleep(800)
+        // Starting the tests stops the app by force, and the phone needs a moment to find the keyboard again.
+        for (tries in 1..4) {
+            device.wait(Until.findObject(By.res(app.packageName, "try_here")), 20_000)!!.click()
+            val end = SystemClock.uptimeMillis() + 5000
+            while (SystemClock.uptimeMillis() < end) {
+                if (main { panel()?.isShown == true && panel()!!.height > 0 }) {
+                    if (tries > 1) say("the keyboard opened at tap number $tries")
+                    return SystemClock.sleep(800)
+                }
+                SystemClock.sleep(50)
+            }
+        }
+        error("the keyboard did not open, ${device.executeShellCommand("settings get secure default_input_method").trim()} is chosen")
     }
 
     private fun say(s: String) = test.sendStatus(0, android.os.Bundle().apply { putString("stream", "\nREVIEW $s\n") })
