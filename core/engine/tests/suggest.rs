@@ -135,6 +135,25 @@ fn space_takes_the_best_word() {
 }
 
 #[test]
+fn a_real_word_spelt_exactly_is_not_taken_away_lightly() {
+    let mut p = Phone::new(Layout::Phonetic);
+    // The word file knows a more common word close to each of the first three.
+    for (typed, want) in [("asbo", "আসব"), ("basa", "বাসা"), ("mane", "মানে")]
+    {
+        p.keys(typed);
+        assert_eq!(p.strip()[0], want, "{typed}");
+        assert!(p.strip().len() > 2, "the others are still offered");
+        p.keys(" ");
+    }
+    // A word nobody uses gives way as before: what was typed is hardly what was meant.
+    for (typed, want) in [("chok", "চোখ"), ("taka", "টাকা")] {
+        p.keys(typed);
+        assert_eq!(p.strip()[0], want, "{typed}");
+        p.keys(" ");
+    }
+}
+
+#[test]
 fn double_letters_and_silent_ones() {
     for (typed, want) in [
         ("bishshobidyaloy", "বিশ্ববিদ্যালয়"),

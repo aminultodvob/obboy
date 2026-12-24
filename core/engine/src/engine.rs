@@ -5,6 +5,12 @@ use crate::dict::{Dict, Node};
 use crate::suggest::{Endings, Found, Script, Search};
 use crate::user::User;
 
+/// A word this near is another spelling of the same one: ন for ণ, ি for ী.
+const SAME: i32 = 10;
+/// Words up to this weight are so rare that spelling one exactly says little.
+const RARE: i32 = 50;
+/// The most another word must be ahead. This and [`RARE`] were chosen on Dakshina's dev list.
+const LEAD: i32 = 45;
 /// Words to offer besides the exact ones.
 const WORDS: usize = 3;
 const SHOWN: usize = 5;
@@ -190,9 +196,26 @@ impl Engine {
             30 + 18 * size as i32
         };
         match found.first() {
-            Some(f) if a.smart && !f.longer && f.cost <= far => vec![f.word.clone()],
+            Some(f)
+                if a.smart
+                    && !f.longer
+                    && f.cost <= far
+                    && (f.cost <= SAME || f.score >= self.keep(&exact, found)) =>
+            {
+                vec![f.word.clone()]
+            }
             _ => vec![a.exact.clone()],
         }
+    }
+
+    /// The score another word needs to take the place of a real one that was spelt by the rules.
+    /// The more common that one is, the surer it is that it was meant.
+    fn keep(&self, exact: &str, found: &[Found]) -> i32 {
+        let Some(f) = found.iter().find(|f| f.word == exact && !f.longer) else {
+            return i32::MIN;
+        };
+        let known = self.shipped(exact).map_or(0, |n| n.own as i32);
+        f.score + (known - RARE).clamp(0, LEAD)
     }
 
     fn english_words(&self, a: &Ask, found: &[Found], size: usize) -> Vec<String> {
