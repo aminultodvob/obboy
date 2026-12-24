@@ -382,8 +382,9 @@ class Stage(
         val parts = text.split(' ', '\n').filter { it.isNotEmpty() }
         var best = 0f
         var lines = listOf(text)
+        val wide = FloatArray(parts.size) { pen.measureText(parts[it]) }
         for (n in 1..min(4, parts.size)) {
-            val broken = split(parts, n, pen)
+            val broken = split(parts, wide, pen.measureText(" "), n)
             val size = min(w / (broken.maxOf { pen.measureText(it) } / 100 + .2f), h / (n * step + around))
             if (size > best) {
                 best = size
@@ -403,21 +404,26 @@ class Stage(
         return Setting(best, all, all.sumOf { it.letters.size }).also { settings.put(key, it) }
     }
 
-    /** Into [n] lines whose widths are as even as can be. */
-    private fun split(parts: List<String>, n: Int, pen: Paint): List<String> {
-        if (n == 1) return listOf(parts.joinToString(" "))
-        var best = listOf(parts.joinToString(" "))
-        var least = Float.MAX_VALUE
-        for (cut in 1..parts.size - n + 1) {
-            val now = listOf(parts.take(cut).joinToString(" ")) + split(parts.drop(cut), n - 1, pen)
-            val w = now.maxOf { pen.measureText(it) }
-            // Of two that are as good, the one whose first lines are fuller.
-            if (w <= least) {
-                least = w
-                best = now
+    /** Into [n] lines, the widest of them as narrow as can be. The words are so [wide], with [gap] between them. */
+    private fun split(parts: List<String>, wide: FloatArray, gap: Float, n: Int): List<String> {
+        // For so many lines, from each word on: how wide the widest is, and with which word the second begins.
+        val least = Array(n + 1) { FloatArray(parts.size + 1) { Float.MAX_VALUE } }
+        val next = Array(n + 1) { IntArray(parts.size + 1) }
+        least[0][parts.size] = 0f
+        for (lines in 1..n) for (from in 0..parts.size - lines) {
+            var w = -gap
+            for (to in from + 1..parts.size - lines + 1) {
+                w += wide[to - 1] + gap
+                val widest = max(w, least[lines - 1][to])
+                // Of two that are as good, the one whose first lines are fuller.
+                if (widest <= least[lines][from]) {
+                    least[lines][from] = widest
+                    next[lines][from] = to
+                }
             }
         }
-        return best
+        var at = 0
+        return List(n) { i -> parts.subList(at, next[n - i][at]).joinToString(" ").also { at = next[n - i][at] } }
     }
 
     /** How large the letters would be in a box. */

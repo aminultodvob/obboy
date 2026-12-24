@@ -14,8 +14,8 @@ emoji (Emoji 18) with tabs, recents, skin tones and Bangla or English search,
 a clipboard that keeps 24 hours, 36 themes (eight of them calm and minimal) with a gallery and a theme maker (own colours or photo), boxes on or off,
 shift and shift lock, two-thumb typing, backspace repeat, light and dark, rotation, the correct Enter key.
 
-**Tested** on two virtual phones by GitHub Actions, 9 of 9 on each: a small one with Android 11 and a large one with Android 16.
-They type, slide, rotate, search emoji and paste, through the real keyboard.
+**Tested** on virtual phones by GitHub Actions: Android 8 (the oldest the app is made for), 11 and 16, small and large.
+They type, slide, rotate, search emoji, paste, and send pictures and screenshots to another app, through the real keyboard.
 
 **Not tested:** a real phone, and WhatsApp, Messenger, Chrome and Gmail. The virtual phones have none of them signed in.
 Speed on a phone is not measured either.

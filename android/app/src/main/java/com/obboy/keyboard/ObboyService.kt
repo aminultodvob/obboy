@@ -309,6 +309,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     /** Typing ends listening, and what was heard so far stays. */
     private inline fun typing(act: () -> Core.Result?) {
         speech.stop()
+        if (panel?.box?.full == true) return
         ready()
         apply(act())
     }
@@ -412,8 +413,9 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         ToolsView.Tool.HAND, ToolsView.Tool.NUMBERS -> !resources.low
         ToolsView.Tool.CORRECTS -> corrects() != null
         ToolsView.Tool.VOICE -> canHear()
-        // What stands in a password field is nobody's business, not even ours.
-        ToolsView.Tool.EDIT, ToolsView.Tool.GIFS, ToolsView.Tool.STICKERS -> !Fields.isSecret(info)
+        // What stands in a password field is nobody's business, not even ours. The words for a picture are out of sight here.
+        ToolsView.Tool.EDIT -> !Fields.isSecret(info) && outside == null
+        ToolsView.Tool.GIFS, ToolsView.Tool.STICKERS -> !Fields.isSecret(info)
         else -> true
     }
 
@@ -590,7 +592,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
 
     private fun hand(shot: Shot) {
         shots.used(shot.at)
-        clips.fresh()?.let { if (it.picture != null && it.at < shot.at + SAME) clips.used(it) }
+        clips.fresh()?.let { if (it.picture != null && it.at in shot.at - SAME..shot.at + SAME) clips.used(it) }
         send(shot.uri, shot.type)
     }
 
@@ -655,12 +657,14 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     override fun paste(c: Clip) {
         if (c.picture != null) {
             clips.used(c)
-            shots.used(c.at + SAME)
+            // The same picture as a file, if the phone copied it by itself. What is taken from now on is another one.
+            shots.used(minOf(c.at + SAME, System.currentTimeMillis()))
             closeSheet()
             return send(Uri.fromFile(clips.file(c)), c.type)
         }
         ready()
-        editor.paste(c.text)
+        // The words for a picture stand on one line, and there are few of them.
+        editor.paste(if (outside == null) c.text else c.text.take(WordBox.MOST).replace('\n', ' '))
         apply(core.cursorMoved(if (Fields.isSecret(info)) "" else editor.textBefore()))
         clips.used(c)
         closeSheet()
@@ -785,8 +789,9 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         }
     }
 
-    /** A picture that is there already: copied, or taken of the screen. */
+    /** A picture that is there already: copied, or taken of the screen. It is for the app, whatever is being written here. */
     private fun send(from: Uri, has: String) {
+        endWriting()
         val type = Pictures.kind(info.contentMimeTypes, has)
         val field = info
         Pictures.copy(this, from, has, type ?: has) { handOver(it, type ?: has, field, type == null) }

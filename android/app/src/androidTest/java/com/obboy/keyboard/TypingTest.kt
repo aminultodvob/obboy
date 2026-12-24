@@ -11,11 +11,9 @@ import android.text.TextWatcher
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
-import android.view.inspector.WindowInspector
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
@@ -32,7 +30,6 @@ import java.util.regex.Pattern
 
 /** The installed keyboard, opened by the system, typed on by touching the screen. */
 @RunWith(AndroidJUnit4::class)
-@SdkSuppress(minSdkVersion = Build.VERSION_CODES.Q)
 class TypingTest {
     private val test = InstrumentationRegistry.getInstrumentation()
     private val device = UiDevice.getInstance(test)
@@ -61,7 +58,7 @@ class TypingTest {
     }
 
     private fun view(): KeyboardView? =
-        WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { it.findViewByClass() }
+        windows().firstNotNullOfOrNull { it.findViewByClass() }
 
     private fun View.findViewByClass(): KeyboardView? = when (this) {
         is KeyboardView -> this
@@ -102,7 +99,7 @@ class TypingTest {
     private fun story(): String {
         var now = ""
         test.runOnMainSync {
-            now = WindowInspector.getGlobalWindowViews().joinToString("\n") { w ->
+            now = windows().joinToString("\n") { w ->
                 val xy = IntArray(2).also(w::getLocationOnScreen)
                 "window ${w.width}x${w.height} at ${xy[0]},${xy[1]} shown ${w.isShown} focus ${w.hasWindowFocus()} box ${w.findViewById<EditText>(R.id.try_here)?.run { "[$text] $isFocused" }}"
             } + "\nkeys ${view()?.run { "${hashCode()} shown $isShown ${width}x$height" }}"
@@ -154,7 +151,7 @@ class TypingTest {
     private fun text(): String {
         var s = ""
         test.runOnMainSync {
-            s = WindowInspector.getGlobalWindowViews().firstNotNullOf { it.findViewById<EditText>(R.id.try_here) }.text.toString()
+            s = windows().firstNotNullOf { it.findViewById<EditText>(R.id.try_here) }.text.toString()
         }
         return s
     }
@@ -338,7 +335,7 @@ class TypingTest {
     }
 
     private fun onField(act: (EditText) -> Unit) = test.runOnMainSync {
-        act(WindowInspector.getGlobalWindowViews().firstNotNullOf { it.findViewById(R.id.try_here) })
+        act(windows().firstNotNullOf { it.findViewById(R.id.try_here) })
     }
     private fun has(match: (Key) -> Boolean) = view()?.findKey(match) != null
     private fun page(to: Page): (Key) -> Boolean = { it.kind == Kind.PAGE && it.page == to }
@@ -445,6 +442,25 @@ class TypingTest {
         assertEquals("image/png 320x200", given(2))
     }
 
+    private fun offered() {
+        val end = SystemClock.uptimeMillis() + WAIT
+        while (SystemClock.uptimeMillis() < end) {
+            var there = false
+            test.runOnMainSync { there = view()!!.fresh?.picture != null }
+            if (there) return
+            SystemClock.sleep(200)
+        }
+        error("the picture is not offered\n${shots()}\n${story()}")
+    }
+
+    /** What the phone has in its folder, and what the keyboard knows of it: names and times. */
+    private fun shots(): String {
+        val folder = device.executeShellCommand("ls -lla /sdcard/Pictures/Screenshots").trim()
+        val own = (ObboyService::class.java.getDeclaredField("shots\$delegate").apply { isAccessible = true }.get(service()) as Lazy<*>).value
+        val known = listOf("used", "unseen").joinToString { "$it ${Shots::class.java.getDeclaredField(it).apply { isAccessible = true }.get(own)}" }
+        return "now ${System.currentTimeMillis()}, $known, told ${Prefs(app).shotsTold} times\n$folder"
+    }
+
     /** All of it for real: the phone takes the picture, its own page lends us the folder, and the other app gets it. */
     @Test fun aScreenshotIsOneTapAway() {
         test.runOnMainSync { Shots.refuse(app) }
@@ -458,6 +474,7 @@ class TypingTest {
             test.runOnMainSync { told = view()!!.fresh != null }
         }
         say("Without the folder, the phone tells of a new screenshot: $told")
+        if (!told) say(shots())
         shot("chat-offer")
         // The phone's own small picture of it lies over the keys for a while.
         SystemClock.sleep(8000)
@@ -471,16 +488,26 @@ class TypingTest {
         assertNotNull("the phone's page for folders did not open\n${story()}", use)
         shot("folder-2")
         use.click()
-        val allow = device.wait(Until.findObject(By.copy(yes).text(Pattern.compile("(?i)allow"))), WAIT)
-        assertNotNull("not asked\n${story()}", allow)
+        // Androids before 10 do not ask again.
+        val allow = device.wait(Until.findObject(By.copy(yes).text(Pattern.compile("(?i)allow"))), if (Build.VERSION.SDK_INT >= 29) WAIT else 4000)
+        assertTrue("not asked\n${story()}", allow != null || Build.VERSION.SDK_INT < 29)
         shot("folder-3")
-        allow.click()
+        allow?.click()
         // Our own app is open too, but this began in the chat.
         tapChat()
-        until("the picture is not offered") { view()!!.fresh?.picture != null }
+        offered()
         shot("chat-screenshot")
         tapChip()
-        assertEquals("image/png ${device.displayWidth}x${device.displayHeight}", given(1))
+        val whole = "image/png ${device.displayWidth}x${device.displayHeight}"
+        assertEquals(whole, given(1))
+        until("still offered") { view()!!.fresh == null }
+        // Another one, while the keyboard stays open.
+        SystemClock.sleep(2000)
+        device.executeShellCommand("input keyevent 120")
+        offered()
+        SystemClock.sleep(8000)
+        tapChip()
+        assertEquals(whole, given(2))
         test.runOnMainSync { Shots.refuse(app) }
     }
 
@@ -488,7 +515,7 @@ class TypingTest {
         type("bangla")
         shows("বাংলা")
         test.runOnMainSync {
-            WindowInspector.getGlobalWindowViews()
+            windows()
                 .firstNotNullOf { it.findViewById<EditText>(R.id.try_here) }.setSelection(0)
         }
         SystemClock.sleep(500)

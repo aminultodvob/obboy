@@ -312,6 +312,57 @@ class ToolsTest {
         assertEquals(1, p.given.size)
     }
 
+    /** Two different ones, a while apart: first the screenshot, then what was copied before it. */
+    @Test fun aCopiedPictureWaitsBehindTheScreenshot() {
+        val storage = Storage.on(app)
+        Shots.allow(app, Storage.TREE)
+        storage.add("new.png", "image/png", now - 5000, picture())
+        val p = phone().open(text)
+        copy(picture(90, 90), at = now - 60_000)
+        until("not kept") { ClipStore.of(app).all.size == 1 }
+        until("not offered") { chip(p)?.words == "স্ক্রিনশট" }
+        p.tapChip()
+        until("given") { p.given.size == 1 }
+        until("the other one is gone") { chip(p)?.words == "ছবি" }
+        p.tapChip()
+        until("given") { p.given.size == 2 }
+        rest()
+        assertNull("offered a second time", chip(p))
+    }
+
+    /** What is taken after something was pasted is new, however soon after. */
+    @Test fun aScreenshotRightAfterAPastedPicture() {
+        val storage = Storage.on(app)
+        Shots.allow(app, Storage.TREE)
+        val p = phone().open(text)
+        copy(picture(90, 90), at = now - 2000)
+        until("not offered") { chip(p)?.words == "ছবি" }
+        p.tapChip()
+        until("given") { p.given.isNotEmpty() }
+        // Android 11 tells a file's time in whole seconds, rounded down.
+        val second = now / 1000
+        until("no new second") { now / 1000 > second }
+        storage.add("new.png", "image/png", now / 1000 * 1000, picture())
+        shadowOf(app.contentResolver).getContentObservers(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI).forEach { it.dispatchChange(false, null) }
+        until("taken for the one that was pasted") { chip(p)?.words == "স্ক্রিনশট" }
+    }
+
+    /** The line for a picture's words can hold no picture itself. It goes to the app, whose field it is. */
+    @Test fun aPictureWhileWordsAreWritten() {
+        val p = phone().open(text, EditorInfo.IME_ACTION_SEND).type("ami")
+        p.service.writeWords(false)
+        idle(400)
+        assertFalse("its line could not be seen", find(p.tools(), "লেখা সম্পাদনা")!!.isEnabled)
+        p.service.closeSheet()
+        copy(picture(90, 90))
+        until("not offered") { chip(p)?.picture != null }
+        p.tapChip()
+        until("given") { p.given.isNotEmpty() }
+        assertNull("the line stays", p.panel.box)
+        assertNull("another app was asked", shadowOf(app).nextStartedActivity)
+        assertEquals("আমি", p.text)
+    }
+
     // ---- The page of tools ----
 
     private fun Phone.tools(): ToolsView {

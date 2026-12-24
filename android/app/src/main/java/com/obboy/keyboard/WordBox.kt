@@ -49,8 +49,17 @@ class WordBox(context: Context, worn: Palette, val moving: Boolean, private val 
 
     /** What has been written, with the open word underlined. */
     private val letters = SpannableStringBuilder().also { Selection.setSelection(it, 0) }
-    val words get() = letters.trim().toString()
     val empty get() = letters.isEmpty()
+    val full get() = letters.length >= MOST
+
+    /** No more than can be read on a picture, and no letter cut in two. */
+    val words: String
+        get() {
+            val all = letters.trim().toString()
+            var n = 0
+            for (l in Core.letters(all.take(MOST + 1))) if (n + l.length <= MOST) n += l.length else break
+            return all.take(n).trimEnd()
+        }
 
     val field: InputConnection = object : BaseInputConnection(this, true) {
         override fun getEditable() = letters
@@ -177,4 +186,9 @@ class WordBox(context: Context, worn: Palette, val moving: Boolean, private val 
     }
 
     override fun getAccessibilityNodeProvider() = nodes
+
+    companion object {
+        /** Longer words could not be read on a picture. */
+        const val MOST = 90
+    }
 }

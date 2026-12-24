@@ -246,6 +246,29 @@ class PicturesTest {
         assertEquals("আমি", p.type("ami").text)
     }
 
+    /** Whole pages can be copied, and cats walk over phones. */
+    @Test fun noMoreWordsThanCanBeRead() {
+        val p = phone().open(text)
+        p.service.writeWords(true)
+        p.settle()
+        repeat(40) { p.type("amra ") }
+        assertTrue(p.panel.box!!.words.length in 60..WordBox.MOST)
+        p.service.leaveWords()
+        p.service.writeWords(true)
+        p.settle()
+        p.service.paste(Clip("ক্ষমা\nচাই ".repeat(9000), 0))
+        p.service.paste(Clip("ক্ষমা\nচাই ".repeat(9000), 0))
+        val words = p.panel.box!!.words
+        assertTrue("${words.length}", words.length in 60..WordBox.MOST)
+        assertTrue("no letter is cut in two: $words", words.split(' ').all { it in setOf("ক্ষমা", "চাই", "ক্ষ", "চা") })
+        p.press { it.kind == Kind.ENTER }
+        idle(400)
+        assertTrue(p.panel.drawer.gifs.place { it is Piece && it.words == words } != null)
+        val began = System.nanoTime()
+        p.panel.drawer.gifs.draw(Canvas(Bitmap.createBitmap(720, 600, Bitmap.Config.ARGB_8888)))
+        assertTrue("it takes too long to set them", System.nanoTime() - began < 3_000_000_000)
+    }
+
     @Test fun nothingOfAPrivateFieldIsKept() {
         val p = phone().open(text, incognito)
         val page = p.page(false)

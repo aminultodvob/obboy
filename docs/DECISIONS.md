@@ -120,3 +120,6 @@ Newest last. Each has the choice and the reason.
 | 114 | Pages that the keyboard opens (voice, screenshots, theme maker) stand apart from the app | Before, the way back led to the app's front page and not to the chat |
 | 115 | The box to try the keyboard in the app takes pictures | It is the first place where people try a sticker, and there it opened the list of apps |
 | 116 | No "নমস্কার" on any sticker or GIF, and TalkBack calls 🙏 "জোড় হাত", as it calls it "folded hands" in English (owner's decision) | It stays in the word list, for those who type it |
+| 117 | At most 90 letters on a GIF or sticker of one's own | More cannot be read on it, and the drawing of a very long text pasted there would never have ended |
+| 118 | After a copied picture is sent, every screenshot taken from then on is new | Some phones copy each screenshot by themselves, and the same picture must not be offered twice. So everything within six seconds of the copy counted as the same, and a screenshot taken in those seconds was never offered. The virtual Android 11 phone found it |
+| 119 | A third virtual phone, with Android 8, the oldest the app is made for | Many people have old phones, and what an old Android does differently cannot be seen on a new one |

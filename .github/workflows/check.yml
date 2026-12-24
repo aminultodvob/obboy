@@ -40,6 +40,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # The oldest Android the app is made for, one in the middle, and the newest.
+          - { name: old, api: 26, profile: "Nexus 4", target: default }
           - { name: small, api: 30, profile: "Nexus 4", target: default }
           - { name: large, api: 36, profile: pixel_7_pro, target: google_apis }
     steps:

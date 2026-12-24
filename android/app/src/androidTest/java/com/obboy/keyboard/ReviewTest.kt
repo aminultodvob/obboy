@@ -9,10 +9,8 @@ import android.text.TextWatcher
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
-import android.view.inspector.WindowInspector
 import android.widget.EditText
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
@@ -26,7 +24,6 @@ import java.util.Random
 
 /** Tries to break the installed keyboard, and measures it. Numbers from a virtual phone are not a real phone's. */
 @RunWith(AndroidJUnit4::class)
-@SdkSuppress(minSdkVersion = Build.VERSION_CODES.Q)
 class ReviewTest {
     private val test = InstrumentationRegistry.getInstrumentation()
     private val device = UiDevice.getInstance(test)
@@ -113,7 +110,7 @@ class ReviewTest {
         return IntArray(2).also(v.keys::getLocationOnScreen).toList() + v.width + v.height
     }
 
-    private fun fields() = WindowInspector.getGlobalWindowViews().mapNotNull { it.findViewById<EditText>(R.id.try_here) }
+    private fun fields() = windows().mapNotNull { it.findViewById<EditText>(R.id.try_here) }
 
     private fun shot(name: String) = runCatching { device.takeScreenshot(java.io.File(app.filesDir, "review-$name.png")) }
 
@@ -171,8 +168,8 @@ class ReviewTest {
         v is android.view.ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { find(v.getChildAt(it), ok) }
         else -> null
     }
-    private fun panel() = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { seek<Panel>(it) }
-    private fun field() = WindowInspector.getGlobalWindowViews().firstNotNullOf { it.findViewById<EditText>(R.id.try_here) }
+    private fun panel() = windows().firstNotNullOfOrNull { seek<Panel>(it) }
+    private fun field() = windows().firstNotNullOf { it.findViewById<EditText>(R.id.try_here) }
 
     private fun send(v: View, action: Int, down: Long, vararg at: Pair<Float, Float>) {
         val p = Array(at.size) { i -> MotionEvent.PointerProperties().apply { id = i; toolType = MotionEvent.TOOL_TYPE_FINGER } }
@@ -345,7 +342,8 @@ class ReviewTest {
                 layout(0, 0, measuredWidth, measuredHeight)
             }
         }
-        val node = android.graphics.RenderNode("keys").apply { setPosition(0, 0, view.width, view.height) }
+        // Android has let apps measure this since version 10.
+        val node = if (Build.VERSION.SDK_INT >= 29) android.graphics.RenderNode("keys").apply { setPosition(0, 0, view.width, view.height) } else null
         val took = LinkedHashMap<String, ArrayList<Long>>()
         fun time(name: String, act: () -> Unit) {
             val began = System.nanoTime()
@@ -372,7 +370,7 @@ class ReviewTest {
                         straight.setComposingText(words[took.getValue("the core").size % 2], 1)
                         straight.endBatchEdit()
                     }
-                    time("drawing") {
+                    if (node != null) time("drawing") {
                         view.draw(node.beginRecording())
                         node.endRecording()
                     }
