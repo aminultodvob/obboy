@@ -3,7 +3,7 @@ from PIL import Image,ImageDraw,ImageFont,ImageFilter
 import re,os
 import logo
 R=str(__import__('pathlib').Path(__file__).resolve().parents[1])+'/'; O=R+'docs/store/'; os.makedirs(O,exist_ok=True)
-B=R+'android/app/src/main/assets/NotoSansBengali.ttf'; L=[f for f in os.listdir(R+'android/app/src/main/assets') if f.endswith('.ttf') and 'Bengali' not in f]
+B=R+'android/app/src/main/assets/NotoSansBengali.ttf'; E='Figtree.ttf'
 def font(sz,w=700,f=B):
     t=ImageFont.truetype(f,sz)
     try: t.set_variation_by_axes([w,100] if len(t.get_variation_axes())==2 else [w])
@@ -27,7 +27,7 @@ def feature(line,name,out,shot):
     m,k=(logo.ENGLISH,2.9) if name=='Obboy' else (logo.BANGLA,3.1)
     w,h=[int(v*k)+8 for v in m['size']]; n=Image.new('RGB',(w*3,h*3),'#EFE9DF'); logo.paint(n,m,12,12,k*3,logo.LEAF,logo.RED); im.paste(n.resize((w,h),Image.LANCZOS),(108,246)); d=ImageDraw.Draw(im)
     ls=line.split('\n')
-    for i,l in enumerate(ls): d.text((118,610+i*82),l,font=font(58,500) if name!='Obboy' else font(58,500,R+'android/app/src/main/assets/'+L[0]),fill='#5E5346',anchor='lm')
+    for i,l in enumerate(ls): d.text((118,610+i*82),l,font=font(58,500) if name!='Obboy' else font(58,500,R+'android/app/src/main/assets/'+E),fill='#5E5346',anchor='lm')
     im.resize((1024,500),Image.LANCZOS).save(out)
 feature('বাংলা আর ইংরেজি,\nএক কিবোর্ডে','অব্যয়',O+'feature-bn.png','bn')
 feature('Bangla and English,\non one keyboard','Obboy',O+'feature-en.png','en')

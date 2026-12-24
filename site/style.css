@@ -84,7 +84,7 @@ body:lang(en) .hero h1{font-size:clamp(2.8rem,5.5vw,4.9rem);max-width:8.4em}
 .probhat img{width:100%;border-radius:22px}
 .themes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(14px,2vw,28px);margin-top:clamp(40px,5vw,72px)}
 .themes img{width:100%;border-radius:9%/13.7%;box-shadow:0 0 0 1px #0000001f}.themes figcaption{margin-top:12px;font:400 1.35rem/1.5 Tiro,Bengali,serif}
-.daily{margin-top:clamp(64px,9vw,128px)}.daily figure+figure{margin-top:0}.daily img{width:100%;border-radius:20px;box-shadow:0 0 0 1px #0000001f}.daily figcaption{margin-top:16px;color:var(--soft)}.daily h3{color:var(--ink)}
+.daily{margin-top:clamp(64px,9vw,128px);grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(36px,3.4vw,52px)}.daily figure+figure{margin-top:0}.daily img{width:100%;border-radius:20px;box-shadow:0 0 0 1px #0000001f}.daily figcaption{margin-top:16px;color:var(--soft)}.daily h3{color:var(--ink)}
 .facts-list div{border-top:1px solid #3a3634;padding:20px 0}.facts-list dt{font-weight:600;font-size:1.15rem}
 .policy{display:inline-flex;align-items:center;min-height:44px;margin-top:18px}
 .steps{counter-reset:n;margin-top:34px}.steps li{counter-increment:n;position:relative;padding:0 0 28px 3.4rem}

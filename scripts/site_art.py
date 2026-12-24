@@ -16,7 +16,7 @@ def save(im, name):
 
 
 for lang in ("en", "bn"):
-    for shot in ("6-emoji", "7-clipboard"):
+    for shot in ("5-stickers", "6-emoji", "7-clipboard"):
         im = Image.open(STORE / lang / f"{shot}.png").convert("RGB").crop((0, 1360, 1080, 2160))
         save(im.resize((810, 600), Image.LANCZOS), f"{lang}-{shot[2:]}.webp")
     shutil.copy(STORE / f"feature-{lang}.png", OUT)

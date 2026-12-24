@@ -57,7 +57,7 @@ class StoreTest {
         picture("$name-3-joined", word, keyboard(Core.PHONETIC, listOf("শিক্ষা", "শিখি", "শি"), hold = 'k'))
         wear("muslin")
         picture("$name-4-themes", start(ThemesActivity::class.java))
-        picture("$name-5-practice", start(LessonActivity::class.java, 4), keyboard(Core.PHONETIC, emptyList()))
+        picture("$name-5-stickers", page("কাল ঈদ! দাদুবাড়ি যাচ্ছি, সকালেই রওনা। "), panel { openDrawer(Drawer.Part.STICKERS) })
         wear("sal")
         picture("$name-6-emoji", page("শুভ সকাল! আজ ছুটির দিন "), panel { openDrawer(Drawer.Part.EMOJI) })
         wear("mist")
@@ -73,10 +73,7 @@ class StoreTest {
     private fun idle(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(ms, TimeUnit.MILLISECONDS)
     private fun wear(id: String) = Themes.choose(app, Themes.ALL.first { it.id == id })
 
-    private fun start(page: Class<out Activity>, lesson: Int = 0): Activity {
-        val ask = LessonActivity.ask(app, Core.PHONETIC, lesson).setClass(app, page)
-        return Robolectric.buildActivity(page, ask).setup().get()
-    }
+    private fun start(page: Class<out Activity>): Activity = Robolectric.buildActivity(page).setup().get()
 
     /** Something being written, in whatever app. */
     private fun page(text: String): Activity = Robolectric.buildActivity(Activity::class.java).setup().get().apply {
@@ -124,6 +121,13 @@ class StoreTest {
             open()
             idle(500)
             lay(this, a)
+            // Pictures are made one by one, on other threads, once they are to be seen.
+            val nowhere = Canvas(Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888))
+            repeat(40) {
+                draw(nowhere)
+                Thread.sleep(20)
+                idle(30)
+            }
         }
     }
 
