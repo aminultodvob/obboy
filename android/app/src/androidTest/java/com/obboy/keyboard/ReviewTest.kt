@@ -308,7 +308,7 @@ class ReviewTest {
         }.sorted()
         say("keyboard shown again: half within ${shows[4]} ms, worst ${shows.last()} ms (looked at every 50 ms)")
 
-        main { panel()!!.run { show(emoji) } }
+        main { panel()!!.openDrawer(Drawer.Part.EMOJI) }
         SystemClock.sleep(3000)
         val m = Debug.MemoryInfo().also(Debug::getMemoryInfo)
         say("memory with the app's page, the keyboard and emoji open: ${m.totalPss / 1024} MB in all, own ${m.totalPrivateDirty / 1024} MB")

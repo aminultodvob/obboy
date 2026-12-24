@@ -10,6 +10,7 @@ import android.text.InputType
 import android.text.TextWatcher
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.View
 import android.view.inspector.WindowInspector
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -27,6 +28,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.regex.Pattern
 
 /** The installed keyboard, opened by the system, typed on by touching the screen. */
 @RunWith(AndroidJUnit4::class)
@@ -61,7 +63,7 @@ class TypingTest {
     private fun view(): KeyboardView? =
         WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { it.findViewByClass() }
 
-    private fun android.view.View.findViewByClass(): KeyboardView? = when (this) {
+    private fun View.findViewByClass(): KeyboardView? = when (this) {
         is KeyboardView -> this
         // The app's own small picture of the keyboard is one too.
         is Preview -> null
@@ -69,15 +71,18 @@ class TypingTest {
         else -> null
     }
 
-    private fun at(match: (Key) -> Boolean): Point {
+    /** Where on the screen something is that a view knows the place of. */
+    private fun <V : View> placeIn(find: () -> V, place: (V) -> Pair<Float, Float>?): Point {
         var p: Point? = null
         test.runOnMainSync {
-            val v = view()!!
+            val v = find()
             val xy = IntArray(2).also(v::getLocationOnScreen)
-            v.findKey(match)?.let { p = Point(xy[0] + it.box.centerX().toInt(), xy[1] + it.box.centerY().toInt()) }
+            place(v)?.let { (x, y) -> p = Point(xy[0] + x.toInt(), xy[1] + y.toInt()) }
         }
-        return p ?: error("no such key")
+        return p ?: error("it is not on the screen\n${story()}")
     }
+
+    private fun at(match: (Key) -> Boolean) = placeIn({ view()!! }) { v -> v.findKey(match)?.box?.run { centerX() to centerY() } }
 
     private fun at(k: Kind) = at { it.kind == k }
     private fun at(c: Char) = at { it.kind == Kind.CHAR && it.code == c }
@@ -109,10 +114,11 @@ class TypingTest {
     @get:org.junit.Rule val clock = object : org.junit.rules.TestWatcher() {
         private var began = 0L
         override fun starting(d: org.junit.runner.Description) { began = SystemClock.uptimeMillis() }
-        override fun finished(d: org.junit.runner.Description) = test.sendStatus(0, android.os.Bundle().apply {
-            putString("stream", "\nTook ${(SystemClock.uptimeMillis() - began) / 1000} s: ${d.methodName}\n")
-        })
+        override fun finished(d: org.junit.runner.Description) = say("Took ${(SystemClock.uptimeMillis() - began) / 1000} s: ${d.methodName}")
     }
+
+    /** Into the record of the run. */
+    private fun say(s: String) = test.sendStatus(0, android.os.Bundle().apply { putString("stream", "\n$s\n") })
 
     private fun touch(action: Int, down: Long, p: Point) {
         val e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, p.x.toFloat(), p.y.toFloat(), 0)
@@ -214,9 +220,7 @@ class TypingTest {
         type("ami banglay likhchi ")
         assertNotNull("the sentence was not right", find(R.string.well_done))
         shot("first-6")
-        test.sendStatus(0, android.os.Bundle().apply {
-            putString("stream", "\nFirst run: came back by itself: $alone, ${(SystemClock.uptimeMillis() - began) / 1000} s from opening to a sentence\n")
-        })
+        say("First run: came back by itself: $alone, ${(SystemClock.uptimeMillis() - began) / 1000} s from opening to a sentence")
     }
 
     @Test fun typesBanglaAndEnglish() {
@@ -239,9 +243,9 @@ class TypingTest {
         }
         test.runOnMainSync { board.setPrimaryClip(secret) }
         SystemClock.sleep(1000)
-        test.runOnMainSync { assertEquals(null, view()!!.fresh.takeIf { it == "secret-word" }) }
+        test.runOnMainSync { assertEquals(null, view()!!.fresh?.takeIf { it.words == "secret-word" }) }
         test.runOnMainSync { board.setPrimaryClip(android.content.ClipData.newPlainText("", "কপি করা লেখা")) }
-        until("not offered") { view()!!.fresh == "কপি করা লেখা" }
+        until("not offered") { view()!!.fresh?.words == "কপি করা লেখা" }
         shot("chip")
         test.runOnMainSync { service().openClips() }
         shot("clipboard")
@@ -297,15 +301,7 @@ class TypingTest {
     private fun emojiView(): EmojiView? = (view()?.parent as? Panel)?.emoji
     private fun service() = view()!!.context as ObboyService
 
-    private fun emojiAt(s: String): Point {
-        var p: Point? = null
-        test.runOnMainSync {
-            val v = emojiView()!!
-            val xy = IntArray(2).also(v::getLocationOnScreen)
-            v.find(s)?.let { (x, y) -> p = Point(xy[0] + x.toInt(), xy[1] + y.toInt()) }
-        }
-        return p ?: error("$s is not on screen")
-    }
+    private fun emojiAt(s: String) = placeIn({ emojiView()!! }) { it.find(s) }
 
     @Test fun suggestions() {
         type("amra")
@@ -326,11 +322,7 @@ class TypingTest {
         SystemClock.sleep(700)
         shot("conjuncts")
         // Which side it opens to depends on the width of the phone.
-        var side = k
-        test.runOnMainSync {
-            val xy = IntArray(2).also(view()!!::getLocationOnScreen)
-            side = Point(xy[0] + view()!!.findInMenu("ক্ষ")!!.first.toInt(), k.y)
-        }
+        val side = Point(placeIn({ view()!! }) { it.findInMenu("ক্ষ") }.x, k.y)
         touch(MotionEvent.ACTION_MOVE, now, side)
         touch(MotionEvent.ACTION_UP, now, side)
         type("a ")
@@ -400,6 +392,96 @@ class TypingTest {
         shows("আমার বাংলা আমরা ")
         tap(at(Kind.BACKSPACE))
         shows("আমার বাংলা আম্রা")
+    }
+
+    // ---- With another app, which has a process and rights of its own ----
+
+    private val chat = test.context.packageName
+
+    private fun openChat() {
+        app.startActivity(Intent().setClassName(chat, "com.obboy.keyboard.ChatActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        tapChat()
+    }
+
+    private fun tapChat() {
+        val box = device.wait(Until.findObject(By.pkg(chat).clazz(EditText::class.java)), WAIT)
+        assertNotNull("the other app is not in front\n${story()}", box)
+        box.click()
+        until("no keyboard in the other app") { view()?.isShown == true && view()!!.height > 0 && service().currentInputEditorInfo?.packageName == chat }
+        SystemClock.sleep(800)
+    }
+
+    /** The kind and size of what came there, as the [n]th thing. */
+    private fun given(n: Int): String {
+        val line = device.wait(Until.findObject(By.pkg(chat).text(Pattern.compile("$n: .*"))), WAIT) ?: error("nothing came\n${story()}")
+        return line.text.substringAfter(": ")
+    }
+
+    private fun tapChip() = tap(placeIn({ view()!! }) { it.chipPlace() })
+
+    @Test fun picturesReachAnotherApp() {
+        openChat()
+        tap(at(Kind.EMOJI))
+        for ((part, what) in listOf(Drawer.Part.STICKERS to "image/webp.wasticker 512x512", Drawer.Part.GIFS to "image/gif 400x300")) {
+            device.wait(Until.findObject(By.desc(app.getString(part.title))), WAIT)!!.click()
+            fun page() = (view()!!.parent as Panel).drawer.run { if (part == Drawer.Part.GIFS) gifs else stickers }
+            until("$part did not open") { page().isShown && page().place { it is Piece } != null }
+            SystemClock.sleep(1500)
+            shot("chat-$part".lowercase())
+            tap(placeIn(::page) { v -> v.place { it is Piece } })
+            assertEquals(what, given(if (part == Drawer.Part.GIFS) 2 else 1))
+        }
+    }
+
+    @Test fun aPictureCopiedInAnotherApp() {
+        openChat()
+        device.findObject(By.pkg(chat).text("copy")).click()
+        until("not offered") { view()!!.fresh?.picture != null }
+        shot("chat-copied")
+        tapChip()
+        assertEquals("image/png 320x200", given(1))
+        test.runOnMainSync { service().openClips() }
+        device.wait(Until.findObject(By.desc(app.getString(R.string.picture))), WAIT)!!.click()
+        assertEquals("image/png 320x200", given(2))
+    }
+
+    /** All of it for real: the phone takes the picture, its own page lends us the folder, and the other app gets it. */
+    @Test fun aScreenshotIsOneTapAway() {
+        test.runOnMainSync { Shots.refuse(app) }
+        Prefs(app).shotsTold = 0
+        openChat()
+        device.executeShellCommand("input keyevent 120")
+        val end = SystemClock.uptimeMillis() + WAIT
+        var told = false
+        while (!told && SystemClock.uptimeMillis() < end) {
+            SystemClock.sleep(200)
+            test.runOnMainSync { told = view()!!.fresh != null }
+        }
+        say("Without the folder, the phone tells of a new screenshot: $told")
+        shot("chat-offer")
+        // The phone's own small picture of it lies over the keys for a while.
+        SystemClock.sleep(8000)
+        if (told) tapChip() else app.startActivity(Intent(app, ShotsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val show = device.wait(Until.findObject(By.text(app.getString(R.string.shots_allow))), WAIT)
+        assertNotNull("the page did not open\n${story()}", show)
+        shot("folder-1")
+        show.click()
+        val yes = By.res("android:id/button1")
+        val use = device.wait(Until.findObject(yes), WAIT)
+        assertNotNull("the phone's page for folders did not open\n${story()}", use)
+        shot("folder-2")
+        use.click()
+        val allow = device.wait(Until.findObject(By.copy(yes).text(Pattern.compile("(?i)allow"))), WAIT)
+        assertNotNull("not asked\n${story()}", allow)
+        shot("folder-3")
+        allow.click()
+        // Our own app is open too, but this began in the chat.
+        tapChat()
+        until("the picture is not offered") { view()!!.fresh?.picture != null }
+        shot("chat-screenshot")
+        tapChip()
+        assertEquals("image/png ${device.displayWidth}x${device.displayHeight}", given(1))
+        test.runOnMainSync { Shots.refuse(app) }
     }
 
     @Test fun movingTheCursorWhileComposing() {

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Another app for the tests on a phone, with a process and rights of its own. See ChatActivity. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name="com.obboy.keyboard.ChatActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
+        <provider
+            android:name="com.obboy.keyboard.ChatPictures"
+            android:authorities="com.obboy.keyboard.test.chat"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>
