@@ -48,12 +48,12 @@ Copy something in WhatsApp, open the keyboard and tap the text offered above the
 | Measured on the build machine | Target | Result |
 |---|---|---|
 | `golden_casual.tsv`, right word first / in the first three | 85% / 95% | 94.5% / 98.2% |
-| 300 other words, never tuned on | 75% / 90% | 79.7% / 92.0% |
+| 300 other words, never tuned on | 75% / 90% | 81.3% / 92.0% |
 | Time for suggestions, 95th percentile | 30 ms on a phone | 0.35 ms here. **Not measured on a phone** |
 
 The 300 words are spellings that at least two people gave in Google's Dakshina list, for words seen at least 10 times
 in everyday sentences. Costs were chosen on a different part of that list. The first run on the 300 gave 79.3% / 87.7%;
-the rules added after it came from the other part.
+the rules added after it came from the other part. Later the rule about words spelt exactly (decision 102) brought 79.7% to 81.3%.
 
 Not done: joining the parts of a word when the cursor is inside it, two-word context, Bangla autocorrect in Probhat (it only offers).
 
@@ -101,6 +101,28 @@ Since December 23: the height by dragging (↕ in the strip), a separate height 
 6. Turn TalkBack on and type a word.
 7. If a gesture feels wrong, tap the name Obboy seven times and tell us which numbers feel right.
 
+## Pictures, screenshots, tools, and every size of screen (owner's request). Built, waiting for a real phone
+- **Four pages behind the smile**: emoji, GIFs, stickers, and faces made of signs like `:-)`. Each begins with those used last.
+- **GIFs and stickers** with Bangla words, 67 ready ones, and any words of the person's own in 64 looks. They are made on the phone. Pictures and GIFs from the phone can be added.
+- **A new screenshot** waits above the keys for five minutes, one tap away. The person shows the app the folder once. No permission to see photos.
+- **Copied pictures** wait there too, and stay in the clipboard for a day.
+- **All tools on one page**, behind the four squares at the start of the strip.
+- **A page to edit text**: move the cursor, mark, copy, cut, paste.
+- **One-handed use** with three buttons beside the keys: full width, other side, height.
+- **Every size**: `DevicesTest` looks at every page of the keyboard and of the app on 14 screens, from 280 dp to a tablet, upright and on its side, also with large letters. No key may be out of sight or too small, no word cut, and the keyboard may not take more than half of an upright screen.
+
+**Not done, and why:** searching GIFs on the internet, as some keyboards do. The app would need the internet permission, which it promises never to have.
+**Not tested:** the real WhatsApp, Messenger and Imo. The tests send to a small app of their own that takes the same kinds of pictures. Real tablets and folding phones: only their sizes were tried.
+
+### Try by hand
+1. In WhatsApp tap the smile, then GIF, then a picture. Then the sticker page. Both should land in the chat.
+2. On the GIF page tap the pencil, write a name, and see every GIF with it.
+3. Take a screenshot, go back to the chat, tap the offer above the keys and show the folder. From then on each new screenshot is one tap away.
+4. Copy a picture in the gallery or in Chrome, open a chat: it waits above the keys.
+5. Tap the four squares, then "One hand". Try the three buttons beside the keys.
+6. Tap the four squares, then "Edit text". Mark a word with the arrows and copy it.
+7. Turn the phone on its side and open the emoji and the tools.
+
 ## Phase 5: first run, practice, privacy. Built, waiting for a person to try it
 Done: three first steps with a live tick (turn on, choose, "how do you type now?"), then the first sentence with the keys to press shown above it. The app comes back by itself when the keyboard is turned on.
 Seven Avro and seven Probhat lessons; a test types every one with the real core. A privacy page with one button that deletes learnt words, copied text, recent emoji and own themes.
@@ -140,7 +162,7 @@ Not done: a real low-cost phone, a phone call while typing, TalkBack with someon
 - The real engine on the website, so people can type there before installing. The word files make it a 4 MB download.
 - Voice: offering to download Bangla speech to the phone, and saying "comma" or "new line".
 - English words in Bangla letters by how they sound (`scholarship` for স্কলারশিপ). They need a pronunciation list.
-- Stickers. They need their own drawings by an artist, and an app-side way to send pictures. No borrowed art.
+- Undo and redo on the page to edit text. Moving stickers. Dragging a tool from the page onto the strip. Keys in two halves on a tablet.
 - Moving a photo inside its frame in the theme maker. More drawn scenes.
-- Pictures in the clipboard. A sideways scroll through emoji search results. More Bangla search words (ঈদ finds no moon yet).
+- A sideways scroll through emoji search results. More Bangla search words (ঈদ finds no moon yet).
 - Memory and speed on a real low-cost phone.

@@ -31,8 +31,11 @@ EASY ON THE EYES
 
 ALSO INSIDE
 • Bangla and English word suggestions that learn your words on your phone
-• Emoji with search in Bangla and English
+• Emoji with search in Bangla and English, and faces like :-)
+• GIFs and stickers with Bangla words, or with words of your own, made on your phone
+• A new screenshot or a copied picture waits above the keys, one tap from the chat
 • A clipboard that keeps what you copied for 24 hours
+• A page to move the cursor, mark, copy and paste
 • Voice typing through your phone's own speech service
 • Short practice lessons
 • Keys are read out by their Bangla names in TalkBack
@@ -70,8 +73,11 @@ your phone's speech service, which may use the internet.
 
 আরও আছে
 • বাংলা ও ইংরেজি শব্দের পরামর্শ, যা ফোনেই আপনার শব্দ শেখে
-• বাংলা ও ইংরেজিতে ইমোজি খোঁজা
+• বাংলা ও ইংরেজিতে ইমোজি খোঁজা, আর :-) এর মতো মুখ
+• বাংলা লেখা GIF ও স্টিকার, নিজের লেখা দিয়েও। সব তৈরি হয় আপনার ফোনেই
+• নতুন স্ক্রিনশট বা কপি করা ছবি কিবোর্ডের উপরেই থাকে, এক চাপেই চ্যাটে
 • ২৪ ঘণ্টার ক্লিপবোর্ড
+• কার্সর সরানো, বাছাই, কপি আর পেস্টের আলাদা পাতা
 • ফোনের নিজের ভয়েস সেবায় মুখে বলে লেখা
 • ছোট ছোট অনুশীলন
 • টকব্যাকে প্রতিটি কি-র বাংলা নাম শোনা যায়

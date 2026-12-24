@@ -20,7 +20,7 @@ Read each question once more before you press Submit. You are the one who signs 
 | Does the app collect or share any of the required kinds of user data? | **No** | Google calls data collected when it is sent off the phone. The app has no internet permission, checked in the final package by `scripts/check_apk.py` |
 
 **Two things to know before you answer.**
-1. *Learnt words and the clipboard* are kept on the phone only. Google does not count that as collecting.
+1. *Learnt words, the clipboard and copied pictures* are kept on the phone only. Google does not count that as collecting.
 2. *Voice typing* is the one place to think. The phone's speech service (usually Google's) hears the voice, not Obboy, and it may
    use the internet. It happens only when the person taps the microphone, after a page that says so. Google does not count a
    transfer as sharing when the person starts it and expects it, or agreed after a clear notice. We read that as "No". It is our
@@ -32,3 +32,4 @@ Read each question once more before you press Submit. You are the one who signs 
 |---|---|
 | `RECORD_AUDIO` | Voice typing, asked for the first time the microphone is used |
 | `VIBRATE` | A short buzz on a key press |
+| Photos and videos | **Not asked for.** Pictures come through the phone's own picker, and screenshots from one folder the person shows the app in the phone's own page for folders. So the form about photo and video permissions should not come up |
