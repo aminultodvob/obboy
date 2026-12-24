@@ -4,9 +4,11 @@ import android.content.Intent
 import android.graphics.Point
 import android.os.Build
 import android.os.SystemClock
+import android.text.InputType
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.inspector.WindowInspector
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
@@ -302,6 +304,37 @@ class TypingTest {
         type("ami ")
         shows("আমি ")
         test.runOnMainSync { service().hand(0) }
+    }
+
+    private fun onField(act: (EditText) -> Unit) = test.runOnMainSync {
+        act(WindowInspector.getGlobalWindowViews().firstNotNullOf { it.findViewById(R.id.try_here) })
+    }
+    private fun has(match: (Key) -> Boolean) = view()?.findKey(match) != null
+    private fun page(to: Page): (Key) -> Boolean = { it.kind == Kind.PAGE && it.page == to }
+
+    /** A search box that asks for a number and takes a name, with a button of its own that turns it into text. */
+    @Test fun fromNumbersToNamesAndBack() {
+        onField {
+            it.setRawInputType(InputType.TYPE_CLASS_PHONE)
+            app.getSystemService(InputMethodManager::class.java).restartInput(it)
+        }
+        until("no number pad") { has(page(Page.LETTERS)) }
+        shot("number-pad")
+        for (c in "017") tap(at(c))
+        shows("017")
+        tap(at(page(Page.LETTERS)))
+        until("no letters") { has { it.code == 'k' } }
+        type(" ami ")
+        shows("017 আমি ")
+        shot("letters-for-a-number")
+        tap(at(page(Page.PAD)))
+        until("no way back to the numbers") { has(page(Page.LETTERS)) }
+        tap(at('5'))
+        shows("017 আমি 5")
+        onField { it.inputType = InputType.TYPE_CLASS_TEXT }
+        until("the app's own button does nothing") { has { it.code == 'k' } }
+        type(" ami ")
+        shows("017 আমি 5 আমি ")
     }
 
     @Test fun movingTheCursorWhileComposing() {

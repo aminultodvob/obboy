@@ -222,6 +222,46 @@ fn number_fields_get_plain_digits() {
     assert_eq!(got, "15.5");
 }
 
+/// Some search boxes ask for a phone number and take a name too.
+#[test]
+fn number_fields_can_take_letters() {
+    let mut s = Session::new();
+    s.apply(Event::Layout(Layout::Phonetic));
+    assert_eq!(enter_field(&mut s, Field::Number).layout, Layout::Number);
+    assert_eq!(
+        s.apply(Event::Layout(Layout::Phonetic)).layout,
+        Layout::Phonetic
+    );
+    typed(&mut s, "ami");
+    assert_eq!(s.apply(Event::Space).commit, "আমি ");
+    // An app looking for a number knows only these digits, in every layout.
+    for l in [Layout::Phonetic, Layout::Probhat, Layout::English] {
+        s.apply(Event::Layout(l));
+        typed(&mut s, "017");
+        let out = s.apply(Event::Space);
+        assert!(!s.before().contains('০'), "{}", s.before());
+        assert_eq!(out.layout, l);
+        assert_eq!(s.label(l, '1'), '1');
+    }
+    assert!(s.before().ends_with("017 "));
+    // Back to the numbers, keeping what was being written.
+    s.apply(Event::Layout(Layout::Phonetic));
+    typed(&mut s, "ami");
+    let out = s.apply(Event::Layout(Layout::Number));
+    assert_eq!((out.layout, out.commit.as_str()), (Layout::Number, "আমি"));
+    assert_eq!(s.apply(Event::Key('5')).commit, "5");
+    // Every number field begins with numbers.
+    s.apply(Event::Layout(Layout::English));
+    assert_eq!(enter_field(&mut s, Field::Number).layout, Layout::Number);
+    // And the choice there was for there.
+    assert_eq!(enter_field(&mut s, Field::Text).layout, Layout::Phonetic);
+    // Nowhere else is there a number layout to choose.
+    assert_eq!(
+        s.apply(Event::Layout(Layout::Number)).layout,
+        Layout::Phonetic
+    );
+}
+
 #[test]
 fn decimals_and_times() {
     for (l, keys, want) in [

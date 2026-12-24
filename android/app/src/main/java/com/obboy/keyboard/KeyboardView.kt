@@ -48,6 +48,9 @@ class KeyboardView(
         /** A layout from the core's list, or [Menu.SETTINGS]. */
         fun menu(choice: Int)
         fun nextKeyboard()
+        /** In a number field: from the number pad to the person's own letters, and back. */
+        fun letters() = Unit
+        fun numbers() = Unit
         /** Marks the last [words] words before the cursor. False if that cannot be done here. */
         fun mark(words: Int): Boolean = false
         /** Erases what is marked. */
@@ -192,6 +195,9 @@ class KeyboardView(
     private val middle = RectF()
     /** False where only one layout makes sense, as in an address. */
     var slides = false
+
+    /** The layout behind the letters key of the number pad. */
+    var home = Core.PHONETIC
         set(v) {
             field = v
             invalidate()
@@ -235,13 +241,16 @@ class KeyboardView(
         languageMenu = items
     }
 
-    /** A new field: forget fingers and pages left over from the last one. */
-    fun startField(layout: Int, field: Int, action: Action, capital: Boolean) {
+    /**
+     * A new field: forget fingers and pages left over from the last one. Some apps start the same field again
+     * while the person types in it. With [again] the page then stays.
+     */
+    fun startField(layout: Int, field: Int, action: Action, capital: Boolean, again: Boolean = false) {
         cancelAll()
+        if (!again || layout != this.layout || field != this.field) page = Page.LETTERS
         this.layout = layout
         this.field = field
         this.action = action
-        page = Page.LETTERS
         shift = if (capital) Shift.AUTO else Shift.OFF
         candidates = emptyList()
         guessing = false
@@ -321,7 +330,7 @@ class KeyboardView(
     // ---- Keys and sizes ----
 
     private fun rebuild() {
-        val shape = Layouts.build(layout, page, field, numberRow, languageKey)
+        val shape = Layouts.build(layout, page, field, numberRow, languageKey, slides)
         rows = shape
         keys = shape.flatten().filter { it.kind != Kind.GAP }
         val chars = keys.filter { it.kind == Kind.CHAR }
@@ -349,7 +358,7 @@ class KeyboardView(
     private fun hintFor(k: Key, other: String): String = when {
         // In Probhat the second letter belongs to the key. Everywhere else the signs can go.
         clean && !(layout == Core.PROBHAT && k.shifts) -> ""
-        k.up == '\u0000' || layout == Core.NUMBER || k.label == k.up.toString() -> ""
+        k.up == '\u0000' || k.label == k.up.toString() -> ""
         // Flicking to a capital needs no hint. The symbol under a long press does.
         layout != Core.PROBHAT && k.shifts -> Layouts.HELD[k.code].orEmpty()
         k.up == k.code -> k.code.toString()
@@ -369,7 +378,7 @@ class KeyboardView(
         }
 
     /** A calm theme leaves the letters bare. The symbol pages keep their corners: nobody knows those by heart. */
-    private val clean get() = signs == 2 || signs == 0 && palette.calm && page == Page.LETTERS
+    private val clean get() = signs == 2 || signs == 0 && palette.calm && page == Page.LETTERS && layout != Core.NUMBER
 
     private fun ascii(c: Char) = if (c in ' '..'~') c else ' '
 
@@ -556,6 +565,7 @@ class KeyboardView(
     private fun spoken(k: Key): String = when (k.kind) {
         Kind.CHAR -> if (k.code == Layouts.TAB) resources.getString(R.string.key_tab)
         else if (k.code == Layouts.ZWNJ[0]) resources.getString(R.string.key_split)
+        else if (k.code == ' ') resources.getString(R.string.key_blank)
         else {
             val sign = k.label.removePrefix(SEAT)
             val name = signNames[sign] ?: sign
@@ -585,7 +595,7 @@ class KeyboardView(
         )
         Kind.EMOJI -> resources.getString(R.string.emoji)
         Kind.LANGUAGE -> resources.getString(R.string.key_language)
-        Kind.PAGE -> resources.getString(if (k.page == Page.LETTERS) R.string.key_letters else R.string.key_symbols)
+        Kind.PAGE -> resources.getString(when (k.page) { Page.LETTERS -> R.string.key_letters; Page.PAD -> R.string.key_pad; else -> R.string.key_symbols })
         Kind.GAP -> ""
     }
 
@@ -739,7 +749,7 @@ class KeyboardView(
         }
         if (t.steering) return steer(t, x)
         if (t.key.kind == Kind.SPACE) t.at = x
-        if (t.key.kind == Kind.SPACE && slides) {
+        if (t.key.kind == Kind.SPACE && slides && layout != Core.NUMBER) {
             val before = switches(t)
             t.slide = x - t.x
             if (abs(t.slide) > dp(10f)) stop(t)
@@ -824,9 +834,13 @@ class KeyboardView(
             Kind.ENTER -> listener.enter()
             Kind.EMOJI -> listener.openEmoji()
             Kind.LANGUAGE -> listener.language(1)
-            Kind.PAGE -> {
-                page = k.page
-                rebuild()
+            Kind.PAGE -> when {
+                k.page == Page.LETTERS && layout == Core.NUMBER -> listener.letters()
+                k.page == Page.PAD && layout != Core.NUMBER -> listener.numbers()
+                else -> {
+                    page = if (k.page == Page.PAD) Page.LETTERS else k.page
+                    rebuild()
+                }
             }
             else -> Unit
         }
@@ -1191,7 +1205,11 @@ class KeyboardView(
         when (k.kind) {
             Kind.CHAR -> drawLetter(c, k)
             Kind.SPACE -> drawSpace(c, k)
-            Kind.PAGE -> word(c, pageName(k.page), x, y, dp(15.5f), palette.quiet, true, room)
+            Kind.PAGE -> {
+                // The way out of the number pad is what people look for there.
+                val out = layout == Core.NUMBER && k.page == Page.LETTERS
+                word(c, pageName(k.page), x, y, dp(15.5f), if (out) palette.accent else palette.quiet, true, room)
+            }
             Kind.SHIFT -> icons.draw(
                 c, x, y, if (shift == Shift.OFF) palette.quiet else palette.accent, shift != Shift.OFF,
                 build = if (shift == Shift.LOCKED) Icons.shiftLock else Icons.shift,
@@ -1219,6 +1237,8 @@ class KeyboardView(
             icons.draw(c, x + dp(22f), b.centerY(), palette.accent, scale = .8f, build = Icons.forward)
             return
         }
+        // Symbols beside the number pad belong to no language.
+        if (layout == Core.NUMBER) return icons.draw(c, b.centerX(), b.centerY(), palette.hint, build = Icons.space)
         if (!slides) return word(c, name, b.centerX(), b.centerY(), size, palette.hint, false, b.width() - dp(8f))
         val slide = touch?.slide ?: 0f
         val y = b.centerY() - dp(3.5f)
@@ -1269,9 +1289,9 @@ class KeyboardView(
             return
         }
         // Letters without a hint keep the same baseline as their neighbours.
-        val low = k.hint.isNotEmpty() || k.shifts && !clean || page != Page.LETTERS
+        val low = page != Page.LETTERS || layout != Core.NUMBER && (k.hint.isNotEmpty() || k.shifts && !clean)
         val drawn = drawnFor(k.code)
-        if (drawn != null) icons.draw(c, b.centerX(), b.top + tall * if (low) .56f else .5f, if (k.code == Layouts.TAB) palette.quiet else ink, build = drawn)
+        if (drawn != null) icons.draw(c, b.centerX(), b.top + tall * if (low) .56f else .5f, if (k.code == Layouts.TAB || k.code == ' ') palette.quiet else ink, build = drawn)
         else word(c, k.label, b.centerX(), b.top + tall * if (low) (if (large && !latin) .63f else .58f) else .5f, size, ink, false, room)
         val second = small * if (layout == Core.PROBHAT && k.shifts) 1.15f else 1f
         val y = b.top + tall * .2f
@@ -1283,6 +1303,7 @@ class KeyboardView(
     private fun drawnFor(c: Char) = when (c) {
         Layouts.TAB -> Icons.tab
         Layouts.ZWNJ[0] -> Icons.split
+        ' ' -> Icons.space
         else -> null
     }
 
@@ -1328,8 +1349,9 @@ class KeyboardView(
     }
 
     private fun pageName(p: Page) = when (p) {
-        Page.LETTERS -> if (layout == Core.ENGLISH) "abc" else "কখগ"
-        Page.SYMBOLS -> if (layout == Core.ENGLISH) "123" else "১২৩"
+        Page.LETTERS -> if ((if (layout == Core.NUMBER) home else layout) == Core.ENGLISH) "abc" else "কখগ"
+        Page.SYMBOLS -> if (layout == Core.NUMBER) "!#=" else if (layout == Core.ENGLISH || field == Core.NUMBERS) "123" else "১২৩"
+        Page.PAD -> "123"
         Page.MORE -> "=\\<"
     }
 

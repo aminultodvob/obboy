@@ -176,6 +176,8 @@
     <string name="key_letters">Letters</string>
     <string name="key_tab">Tab</string>
     <string name="key_split">Split a conjunct</string>
+    <string name="key_pad">Number pad</string>
+    <string name="key_blank">Space</string>
     <string name="key_symbols">Numbers and symbols</string>
     <string name="enter_line">New line</string>
     <string name="enter_send">Send</string>

@@ -323,7 +323,7 @@ fn nothing_in_private_fields() {
         (Field::Text, true),
         (Field::Url, true),
         (Field::Email, true),
-        (Field::Number, false),
+        (Field::Number, true),
     ] {
         for layout in [Layout::Phonetic, Layout::Probhat, Layout::English] {
             let mut p = Phone::new(layout);
@@ -355,7 +355,7 @@ fn nothing_in_private_fields() {
 /// as anywhere, but what is looked for or opened is never learnt.
 #[test]
 fn address_fields_help_in_bangla_and_learn_nothing() {
-    for field in [Field::Url, Field::Email] {
+    for field in [Field::Url, Field::Email, Field::Number] {
         let enter = |p: &mut Phone, layout| {
             p.ev(Event::Field {
                 field,

@@ -70,7 +70,7 @@ class EverywhereTest {
 
         fun type(s: String) = apply {
             for (c in s) {
-                val b = keys.findKey { if (c == ' ') it.kind == Kind.SPACE else it.kind == Kind.CHAR && it.code == c }!!.box
+                val b = keys.findKey { it.kind == Kind.SPACE && c == ' ' || it.kind == Kind.CHAR && it.code == c }!!.box
                 touch(MotionEvent.ACTION_DOWN, b.centerX(), b.centerY())
                 touch(MotionEvent.ACTION_UP, b.centerX(), b.centerY())
                 settle()
@@ -82,6 +82,27 @@ class EverywhereTest {
             touch(MotionEvent.ACTION_DOWN, b.centerX(), b.centerY())
             for (i in 1..8) touch(MotionEvent.ACTION_MOVE, b.centerX() - i * b.width() / 16, b.centerY())
             touch(MotionEvent.ACTION_UP, b.centerX() - b.width() / 2, b.centerY())
+            settle()
+        }
+
+        /** To another page: letters, symbols or the number pad. */
+        fun turn(to: Page) = apply {
+            val b = keys.findKey { it.kind == Kind.PAGE && it.page == to }!!.box
+            touch(MotionEvent.ACTION_DOWN, b.centerX(), b.centerY())
+            touch(MotionEvent.ACTION_UP, b.centerX(), b.centerY())
+            settle()
+        }
+
+        fun has(to: Page) = keys.findKey { it.kind == Kind.PAGE && it.page == to } != null
+
+        /** What an app's own "numbers or letters" button does: the same field, asked for anew. */
+        fun become(type: Int) = apply {
+            edit.inputType = type
+            val info = EditorInfo()
+            val c = edit.onCreateInputConnection(info)
+            for (f in listOf("mInputConnection", "mStartedInputConnection")) ReflectionHelpers.setField(InputMethodService::class.java, service, f, c)
+            service.onStartInput(info, true)
+            service.onStartInputView(info, true)
             settle()
         }
 
@@ -143,5 +164,81 @@ class EverywhereTest {
         assertEquals("teh ", r.open(InputType.TYPE_CLASS_TEXT).type("teh ").text)
         r.open(password)
         assertEquals("nothing to turn on or off", null, r.keys.corrects)
+    }
+
+    private val phone = InputType.TYPE_CLASS_PHONE
+    private val plain = InputType.TYPE_CLASS_TEXT
+
+    /** A search box that asks for a number and takes a name: nobody may be stuck on the number pad. */
+    @Test fun namesInANumberField() {
+        prefs.layout = Core.PHONETIC
+        val r = Rig().open(phone, EditorInfo.IME_ACTION_SEARCH)
+        // This box takes everything, as WhatsApp's does.
+        r.edit.keyListener = null
+        r.edit.filters = emptyArray()
+        save("pad", r.panel)
+        r.type("017 ")
+        r.turn(Page.LETTERS)
+        save("pad-letters", r.panel)
+        r.type("amra ").type("17")
+        r.turn(Page.PAD).type("5+")
+        assertEquals("017 আমরা 175+", r.text)
+        r.turn(Page.SYMBOLS)
+        save("pad-symbols", r.panel)
+        r.turn(Page.PAD).type("6").turn(Page.SYMBOLS).turn(Page.LETTERS)
+        r.slide()
+        assertEquals("the choice stays", Core.PROBHAT, prefs.layout)
+        assertTrue(r.has(Page.PAD))
+        // The next number field begins with numbers again, and leads to the same letters.
+        r.open(phone)
+        assertTrue(r.has(Page.LETTERS))
+        r.turn(Page.LETTERS)
+        assertEquals("ক", r.keys.findKey { it.code == 'k' }!!.label)
+    }
+
+    /** Every kind of number field has the way out, but not a PIN. */
+    @Test fun everyNumberFieldLeadsToLetters() {
+        val r = Rig()
+        for (t in listOf(phone, InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_DATETIME)) {
+            for (l in listOf(Core.PHONETIC, Core.PROBHAT, Core.ENGLISH)) {
+                prefs.layout = l
+                r.open(t).turn(Page.LETTERS).turn(Page.PAD).turn(Page.SYMBOLS).turn(Page.MORE).turn(Page.SYMBOLS).turn(Page.LETTERS)
+                assertTrue(r.has(Page.PAD))
+                assertEquals(l, prefs.layout)
+            }
+        }
+        r.open(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+        assertFalse(r.has(Page.LETTERS))
+        r.type("12")
+        assertEquals("12", r.text)
+    }
+
+    /** The app's own button turns the box from numbers into text and back. */
+    @Test fun theAppTurnsTheFieldAround() {
+        prefs.layout = Core.PHONETIC
+        val r = Rig().open(phone)
+        r.become(plain).type("amra ")
+        assertEquals("আমরা ", r.text)
+        r.become(phone)
+        assertTrue(r.has(Page.LETTERS))
+        r.turn(Page.LETTERS).become(phone)
+        assertTrue("the same field keeps its letters", r.has(Page.PAD))
+        // English was for the address. The message is still in Avro.
+        r.become(mail).become(plain)
+        assertEquals(Core.PHONETIC, prefs.layout)
+        r.type("ami")
+        assertTrue(r.text.endsWith("আমি"))
+    }
+
+    /** Some apps start the same field again after every letter. The symbols must not run away. */
+    @Test fun theSamePageAfterARestart() {
+        prefs.layout = Core.ENGLISH
+        val r = Rig().open(plain).turn(Page.SYMBOLS)
+        r.type("1").become(plain).type("2").become(plain).type("%")
+        assertEquals("12%", r.text)
+        r.become(mail)
+        assertTrue("another kind of field begins with letters", r.has(Page.SYMBOLS))
+        r.become(plain).turn(Page.SYMBOLS).open(plain)
+        assertTrue("and so does another field", r.has(Page.SYMBOLS))
     }
 }

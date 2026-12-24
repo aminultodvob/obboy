@@ -35,14 +35,15 @@ object Fields {
 
     /**
      * False where the app asks for no suggestions, or would show its own. An address bar asks because of addresses,
-     * and there the core helps with Bangla only.
+     * and there the core helps with Bangla only. So it does with a name in a number field.
      */
-    fun wantsWords(info: EditorInfo): Boolean = !isPrivate(info) &&
-        info.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
-        (info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS == 0 || kind(info) == Core.URL)
+    fun wantsWords(info: EditorInfo): Boolean = !isPrivate(info) && when (kind(info)) {
+        Core.URL, Core.NUMBERS -> true
+        else -> info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS == 0
+    }
 
-    /** Where another layout can be chosen. */
-    fun takesLayouts(info: EditorInfo) = kind(info).let { it == Core.TEXT || it == Core.URL || it == Core.EMAIL }
+    /** Where another layout can be chosen: everywhere but in passwords and PINs. */
+    fun takesLayouts(info: EditorInfo) = !isSecret(info)
 
     /** Where the app wants capitals, as [Core.field] takes it. More than one may be set. */
     fun capitals(info: EditorInfo): Int = when {

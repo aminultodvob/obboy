@@ -72,7 +72,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
 
     /** Never where the words are secret: they may be heard by more than this phone. */
     private fun canHear() = prefs.voice && !Fields.isPrivate(info) && info.inputType != 0 &&
-        Fields.kind(info) != Core.NUMBERS && Voice.available(this)
+        (Fields.kind(info) != Core.NUMBERS || here != null) && Voice.available(this)
 
     private fun settings(it: KeyboardView) {
         it.numberRow = prefs.numberRow
@@ -89,7 +89,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     }
 
     /** Null where there is nothing to correct. */
-    private fun corrects() = prefs.smart.takeIf { prefs.suggest && Fields.wantsWords(info) }
+    private fun corrects() = prefs.smart.takeIf { prefs.suggest && Fields.wantsWords(info) && layout != Core.NUMBER }
 
     /** The system bar takes the keyboard's colour, so the keyboard reaches the edge of the screen. */
     private fun colourSystemBar(p: Palette) {
@@ -125,14 +125,14 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     }
 
     private fun begin(attribute: EditorInfo, restarting: Boolean) {
+        val same = restarting && search == null && attribute.inputType == info.inputType
         if (!restarting) {
             speech.stop()
             closePanels()
-            here = null
         }
+        // A search box may turn from numbers into text while it is open.
+        if (!restarting || Fields.kind(attribute) != Fields.kind(info)) here = null
         info = attribute
-        view?.hears = canHear()
-        view?.corrects = corrects()
         // Whatever was composing belongs to the field that had it.
         currentInputConnection?.finishComposingText()
         editor.begin(attribute.initialSelStart, attribute.initialSelEnd)
@@ -144,7 +144,8 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         var r = core.field(Fields.kind(attribute), Fields.isPrivate(attribute), contextFor(attribute), Fields.capitals(attribute))
         here?.let { r = core.layout(it) }
         r?.let { layout = it.layout }
-        if (r != null && search == null) view?.let { show(it, r) }
+        offers()
+        if (r != null && search == null) view?.let { show(it, r, same) }
     }
 
     override fun onStartInputView(attribute: EditorInfo, restarting: Boolean) {
@@ -164,9 +165,16 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         }
     }
 
-    private fun show(v: KeyboardView, r: Core.Result) {
+    private fun show(v: KeyboardView, r: Core.Result, again: Boolean) {
         v.slides = Fields.takesLayouts(info)
-        v.startField(r.layout, Fields.kind(info), Fields.action(info), r.capital)
+        v.home = prefs.layout
+        v.startField(r.layout, Fields.kind(info), Fields.action(info), r.capital, again)
+    }
+
+    /** What the strip has for this field and layout. */
+    private fun offers() {
+        view?.hears = canHear()
+        view?.corrects = corrects()
     }
 
     /** Text of password fields is never read. */
@@ -309,6 +317,10 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         switchTo(choice)
     }
 
+    override fun letters() = switchTo(prefs.layout)
+
+    override fun numbers() = switchTo(Core.NUMBER)
+
     override fun autocorrect() {
         prefs.smart = !prefs.smart
         core.assist(prefs.suggest && Fields.wantsWords(info), prefs.smart, prefs.learn)
@@ -317,12 +329,17 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     }
 
     private fun switchTo(layout: Int) {
-        if (Fields.kind(info) == Core.EMAIL) here = layout else prefs.layout = layout
+        val kind = if (search == null) Fields.kind(info) else Core.TEXT
+        if (kind == Core.EMAIL || kind == Core.NUMBERS) here = layout.takeIf { it != Core.NUMBER }
+        // An e-mail address in English says nothing about the next message.
+        if (kind != Core.EMAIL && layout != Core.NUMBER) prefs.layout = layout
         val listening = speech.on
         speech.stop()
+        view?.home = prefs.layout
         apply(core.layout(layout))
+        offers()
         // The other language, without another tap.
-        if (listening) speech.start(Voice.language(layout))
+        if (listening && layout != Core.NUMBER) speech.start(Voice.language(layout))
         search?.let { view?.update(it.core.layout(layout)!!.layout, false, emptyList(), false) }
     }
 

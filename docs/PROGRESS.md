@@ -9,7 +9,7 @@ Strict Avro (186 of 186), Probhat, English, the state machine, a command-line to
 One key press takes under 0.001 ms at the 95th percentile. That was measured on the build machine, not on a phone.
 
 ## Phase 2: the Android keyboard. Done, waiting for a day of real use
-Phonetic, Probhat, English, symbols, number pad, email and web address layouts. Two symbol pages, key for key as the owner asked (`SymbolsTest`). Number row, symbols on hold, flick,
+Phonetic, Probhat, English, symbols, number pad (with a way to letters and back), email and web address layouts. Two symbol pages, key for key as the owner asked (`SymbolsTest`). Number row, symbols on hold, flick,
 emoji (Emoji 18) with tabs, recents, skin tones and Bangla or English search,
 a clipboard that keeps 24 hours, 36 themes (eight of them calm and minimal) with a gallery and a theme maker (own colours or photo), boxes on or off,
 shift and shift lock, two-thumb typing, backspace repeat, light and dark, rotation, the correct Enter key.

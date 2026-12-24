@@ -4,7 +4,8 @@ import android.graphics.RectF
 
 enum class Kind { CHAR, SHIFT, BACKSPACE, SPACE, ENTER, EMOJI, LANGUAGE, PAGE, GAP }
 
-enum class Page { LETTERS, SYMBOLS, MORE }
+/** [PAD] is only a way back to the number pad, which is a layout of its own. */
+enum class Page { LETTERS, SYMBOLS, MORE, PAD }
 
 /**
  * One key. [code] and [up] name keys on a computer keyboard; the core decides what they write.
@@ -54,19 +55,26 @@ object Layouts {
     private fun plain(c: Char, w: Float = 1f) = Key(Kind.CHAR, w, code = c, literal = true)
     private fun gap() = Key(Kind.GAP, .5f)
 
-    fun build(layout: Int, page: Page, where: Int, numberRow: Boolean, languageKey: Boolean = false): List<List<Key>> {
+    /** [letters] is false where a number field takes nothing else, as for a PIN. */
+    fun build(
+        layout: Int, page: Page, where: Int, numberRow: Boolean, languageKey: Boolean = false, letters: Boolean = false,
+    ): List<List<Key>> {
         // Bangla in an address field is a search, and wants the usual keys.
         val address = where == Core.URL || where == Core.EMAIL
-        val field = if (address && layout != Core.ENGLISH) Core.TEXT else where
+        // So does a name in a field that asked for a number.
+        val number = where == Core.NUMBERS
+        val field = if (address && layout != Core.ENGLISH || number) Core.TEXT else where
+        val first = page(if (number) Page.PAD else Page.SYMBOLS, 1.3f)
         val digits = if (numberRow) listOf(digits(layout, where)) else emptyList()
         val rows = when {
-            layout == Core.NUMBER -> numbers()
-            page == Page.SYMBOLS -> symbols(layout, field)
-            page == Page.MORE -> more(layout, field)
-            layout == Core.PROBHAT -> digits + probhat()
-            else -> digits + qwerty(layout, field)
+            layout == Core.NUMBER && !letters -> numbers()
+            page == Page.SYMBOLS -> symbols(layout, field, number)
+            page == Page.MORE -> more(layout, field, number)
+            layout == Core.NUMBER -> pad()
+            layout == Core.PROBHAT -> digits + probhat(first)
+            else -> digits + qwerty(layout, field, first)
         }
-        return if (languageKey && (address || field == Core.TEXT)) rows.dropLast(1) + listOf(withLanguage(rows.last())) else rows
+        return if (languageKey && layout != Core.NUMBER && (address || field == Core.TEXT)) rows.dropLast(1) + listOf(withLanguage(rows.last())) else rows
     }
 
     /** The extra key takes its place from the space bar. */
@@ -74,7 +82,7 @@ object Layouts {
         when (it.kind) {
             Kind.EMOJI -> listOf(it, Key(Kind.LANGUAGE))
             // Address fields have no emoji.
-            Kind.PAGE -> if (row.any { k -> k.kind == Kind.EMOJI }) listOf(it) else listOf(it, Key(Kind.LANGUAGE))
+            Kind.PAGE -> if (it !== row[0] || row.any { k -> k.kind == Kind.EMOJI }) listOf(it) else listOf(it, Key(Kind.LANGUAGE))
             Kind.SPACE -> listOf(Key(Kind.SPACE, it.weight - 1f))
             else -> listOf(it)
         }
@@ -84,22 +92,24 @@ object Layouts {
     private fun digits(layout: Int, field: Int) = "1234567890".map {
         // Never Bangla in a password.
         if (field == Core.PASSWORD) return@map plain(it)
+        // An app that asked for a number understands only these.
+        if (field == Core.NUMBERS || layout == Core.NUMBER) return@map Key(Kind.CHAR, code = it)
         val other = if (layout == Core.ENGLISH) '০' + (it - '0') else it
         Key(Kind.CHAR, code = it, up = other, upLiteral = true, hold = listOf(other.toString()))
     }
 
-    private fun qwerty(layout: Int, field: Int): List<List<Key>> {
+    private fun qwerty(layout: Int, field: Int, first: Key): List<List<Key>> {
         val r = ROWS.map { row -> row.map { letter(it) } }
         return listOf(
             r[0],
             listOf(gap()) + r[1] + gap(),
             listOf(Key(Kind.SHIFT, 1.5f)) + r[2] + Key(Kind.BACKSPACE, 1.5f),
-            bottom(layout, field, page(Page.SYMBOLS, 1.3f)),
+            bottom(layout, field, first),
         )
     }
 
     /** Every key where Probhat users in Bangladesh have it on their phones: twelve, nine, nine. */
-    private fun probhat(): List<List<Key>> = listOf(
+    private fun probhat(first: Key): List<List<Key>> = listOf(
         "qwertyuiop[]".map { letter(it) },
         listOf(Key(Kind.GAP, .6f)) + ROWS[1].map { if (it == 'f') letter(it, 1.2f, "ৎ") else letter(it, 1.2f) } + Key(Kind.GAP, .6f),
         listOf(Key(Kind.SHIFT, 1.5f)) + ROWS[2].map { if (it == 'z') letter(it, 1f, "\u09cd\u09af") else letter(it) } + listOf(
@@ -108,7 +118,7 @@ object Layouts {
             Key(Kind.CHAR, code = '/', up = '>', shifts = true, hold = listOf("ৎ", "ঞ", ZWNJ, ZWJ)),
             Key(Kind.BACKSPACE, 1.5f),
         ),
-        bottom(Core.PROBHAT, Core.TEXT, page(Page.SYMBOLS, 1.3f)),
+        bottom(Core.PROBHAT, Core.TEXT, first),
     )
 
     private fun bottom(layout: Int, field: Int, first: Key): List<Key> {
@@ -144,18 +154,18 @@ object Layouts {
      * Both symbol pages stand key for key where phone keyboards in Bangladesh have them (owner's
      * decision). They are four rows even with a number row, as their first row is the digits.
      */
-    private fun symbols(layout: Int, field: Int) = listOf(
-        digits(layout, field),
+    private fun symbols(layout: Int, field: Int, number: Boolean) = listOf(
+        digits(layout, if (number) Core.NUMBERS else field),
         listOf(
             plain('@'), plain('#'), if (field == Core.PASSWORD) plain('$') else pair('৳', '$'), plain('%'), plain('&'),
             pair('*', '★'), pair('-', '_'), plain('+'), pair('(', '<'), pair(')', '>'),
         ),
         listOf(page(Page.MORE, 1.5f)) + "!\"'".map { plain(it) } +
             (if (field == Core.PASSWORD) plain(':') else pair(':', 'ঃ')) + ";/?".map { plain(it) } + Key(Kind.BACKSPACE, 1.5f),
-        under(layout),
+        under(layout, number),
     )
 
-    private fun more(layout: Int, field: Int): List<List<Key>> {
+    private fun more(layout: Int, field: Int, number: Boolean): List<List<Key>> {
         // In Avro these two are part of spelling: ^ after a letter is a chandrabindu.
         val avro = layout == Core.PHONETIC
         // A password gets no Bangla, and nothing that cannot be seen.
@@ -175,17 +185,34 @@ object Layouts {
                 if (secret) plain('¢')
                 else Key(Kind.CHAR, code = ZWNJ[0], up = 'র', literal = true, upText = RYA, hold = listOf(RYA, ZWJ)),
             ) + "®©™\\<>".map { plain(it) } + Key(Kind.BACKSPACE, 1.5f),
-            under(layout),
+            under(layout, number),
         )
     }
 
     /** Here the full stop is a full stop in every layout. The dari is the first thing under a hold. */
-    private fun under(layout: Int): List<Key> {
+    private fun under(layout: Int, number: Boolean): List<Key> {
         val stop = when (layout) {
-            Core.ENGLISH -> Key(Kind.CHAR, code = '.', hold = STOPS, lines = 2)
+            Core.ENGLISH, Core.NUMBER -> Key(Kind.CHAR, code = '.', hold = STOPS, lines = 2)
             else -> Key(Kind.CHAR, code = '.', literal = true, hold = listOf("।") + BANGLA_STOPS.drop(1), lines = 2)
         }
-        return listOf(page(Page.LETTERS, 1.5f), plain(','), Key(Kind.SPACE, 5f), stop, Key(Kind.ENTER, 1.5f))
+        val back = if (number) listOf(page(Page.PAD, 1.2f)) else emptyList()
+        return listOf(page(Page.LETTERS, 1.5f)) + back + plain(',') + Key(Kind.SPACE, 5f - 1.2f * back.size) + stop + Key(Kind.ENTER, 1.5f)
+    }
+
+    /**
+     * The number pad with a way out. Search boxes ask for a number and take a name too, so letters, a space and
+     * every symbol are one tap away. The digits stand as on any phone.
+     */
+    private fun pad(): List<List<Key>> {
+        val side = .75f
+        return listOf(
+            listOf(plain('+', side)) + "123".map { plain(it) } + Key(Kind.BACKSPACE, side),
+            listOf(Key(Kind.CHAR, side, '-', '/', literal = true, hold = listOf("/", ":", "(", ")"))) +
+                "456".map { plain(it) } + plain(' ', side),
+            listOf(Key(Kind.CHAR, side, '*', '#', literal = true, hold = listOf("#"))) +
+                "789".map { plain(it) } + page(Page.SYMBOLS, side),
+            listOf(page(Page.LETTERS, side), plain('.'), plain('0'), plain(','), Key(Kind.ENTER, side)),
+        )
     }
 
     /** Plain ASCII: number and phone fields refuse Bangla digits. */

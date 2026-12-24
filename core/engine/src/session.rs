@@ -10,7 +10,7 @@ pub enum Layout {
     Phonetic = 0,
     Probhat = 1,
     English = 2,
-    /// Number, phone and date fields. Never chosen by the user.
+    /// Number, phone and date fields, and only there to be chosen.
     Number = 3,
 }
 
@@ -254,7 +254,8 @@ impl Session {
         match self.st.field {
             // An address bar is where people search, in Bangla too.
             Field::Text | Field::Url => self.st.chosen,
-            Field::Number => Layout::Number,
+            // A phone number, or a name after all.
+            Field::Number => self.st.here.unwrap_or(Layout::Number),
             Field::Email => self.st.here.unwrap_or(Layout::English),
             Field::Password => Layout::English,
         }
@@ -301,8 +302,10 @@ impl Session {
     fn has_words(&self) -> bool {
         match self.st.field {
             Field::Text => true,
-            Field::Url | Field::Email => self.layout() != Layout::English,
-            Field::Number | Field::Password => false,
+            Field::Url | Field::Email | Field::Number => {
+                matches!(self.layout(), Layout::Phonetic | Layout::Probhat)
+            }
+            Field::Password => false,
         }
     }
 
@@ -420,10 +423,11 @@ impl Session {
             Event::Layout(l) => {
                 self.settle(&mut out);
                 match self.st.field {
+                    Field::Number => self.st.here = Some(l),
                     _ if l == Layout::Number => {}
                     Field::Text | Field::Url => self.st.chosen = l,
                     Field::Email => self.st.here = Some(l),
-                    Field::Number | Field::Password => {}
+                    Field::Password => {}
                 }
             }
             Event::Digits(d) => {
@@ -870,7 +874,7 @@ impl Session {
 
     fn convert(&self, keys: &str) -> String {
         let s = self.avro.convert(keys);
-        match self.st.digits {
+        match self.digits() {
             Digits::English => s.chars().map(probhat::english_digit).collect(),
             _ => s,
         }
@@ -905,9 +909,17 @@ impl Session {
         self.st.before = before;
     }
 
+    /// A field for numbers knows only 0 to 9, whatever the letters around them.
+    fn digits(&self) -> Digits {
+        match self.st.field {
+            Field::Number => Digits::English,
+            _ => self.st.digits,
+        }
+    }
+
     fn digit(&self, layout: Layout, c: char) -> char {
         let forced = matches!(self.st.field, Field::Email | Field::Url | Field::Password);
-        match (self.st.digits, layout) {
+        match (self.digits(), layout) {
             (Digits::Bangla, Layout::English) if !forced => probhat::bangla_digit(c),
             (Digits::Auto | Digits::Bangla, Layout::Phonetic) => probhat::bangla_digit(c),
             (Digits::English, _) => probhat::english_digit(c),
