@@ -1,12 +1,14 @@
 package com.obboy.keyboard
 
 import android.content.BroadcastReceiver
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -14,11 +16,13 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputContentInfo
+import android.widget.Toast
 
 class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Voice.Host {
     private val core by lazy { Core() }
     private val prefs by lazy { Prefs(this) }
-    private val editor = Editor { currentInputConnection }
+    private val editor = Editor { panel?.box?.field ?: currentInputConnection }
     private var view: KeyboardView? = null
     private var info = EditorInfo()
     private var switcher = false
@@ -32,6 +36,9 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     private val speech by lazy { Voice(this, this) }
     private var panel: Panel? = null
     private var search: EmojiSearch? = null
+
+    /** The app's own field, while the words for a picture are written in a line of ours. Otherwise null. */
+    private var outside: EditorInfo? = null
     /** The layout on the screen. A field may ask for another than the person's own. */
     private var layout = Core.PHONETIC
     /** Chosen in this e-mail field, and gone with it. */
@@ -60,6 +67,8 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
 
     override fun onCreateInputView(): View {
         search = null
+        outside?.let { info = it }
+        outside = null
         return Panel(this, clips, this) { KeyboardView(this, core, this, it).also(::prepare) }.also {
             panel = it
             colourSystemBar(it.palette)
@@ -130,7 +139,9 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
-        if (restarting && search == null && sameField(attribute)) goOn(attribute) else begin(attribute, restarting)
+        // It is not being written in just now, and will be looked at again when it is.
+        if (restarting && outside != null) outside = attribute
+        else if (restarting && search == null && sameField(attribute)) goOn(attribute) else begin(attribute, restarting)
     }
 
     private fun sameField(a: EditorInfo) = a.inputType == info.inputType && a.imeOptions == info.imeOptions &&
@@ -220,6 +231,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
             lookAtClipboard()
             showClips()
             begin(attribute, false)
+            Pictures.arrived()?.let(::openPictures)
         }
     }
 
@@ -243,7 +255,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        if (editor.writing) return
+        if (editor.writing || outside != null) return
         doubt = false
         if (editor.loose) {
             if (newSelStart == newSelEnd && editor.holdOn(newSelStart)) return
@@ -292,6 +304,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
 
     override fun enter() {
         if (search != null) return openEmoji()
+        if (outside != null) return wordsReady()
         speech.stop()
         val action = Fields.action(info)
         val line = action == KeyboardView.Action.NEW_LINE && Fields.hasLines(info)
@@ -304,6 +317,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     override fun backspace() {
         if (search?.backspace() == false) return openEmoji()
         if (search != null) return
+        if (panel?.box?.empty == true) return leaveWords()
         speech.stop()
         if (info.inputType == 0) return editor.sendKey(KeyEvent.KEYCODE_DEL)
         ready()
@@ -476,6 +490,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     /** New views, same field. */
     private fun dress() {
         speech.stop()
+        endWriting()
         val p = Themes.current(this)
         panel?.dress(p)
         colourSystemBar(p)
@@ -529,19 +544,113 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         panel?.show(Panel.Layer.KEYS)
     }
 
-    /** Back to the app's own text, looking at it afresh. */
+    /** Back to the text, looking at it afresh. */
     private fun endSearch() {
         search?.close()
         search = null
         view?.search = null
-        begin(info, true)
+        again(info)
     }
 
     private fun closePanels() {
         search?.close()
         search = null
         view?.search = null
+        outside = null
+        panel?.written()
         panel?.show(Panel.Layer.KEYS)
+    }
+
+    /** The field is written in again after something else had the keys. Its cursor may have moved since it began. */
+    private fun again(field: EditorInfo) {
+        begin(field, true)
+        if (!Fields.isSecret(field)) editor.find()
+    }
+
+    // ---- GIFs and stickers ----
+
+    private fun openPictures(moving: Boolean, words: String = "") {
+        speech.stop()
+        panel?.openDrawer(if (moving) Drawer.Part.GIFS else Drawer.Part.STICKERS, words)
+    }
+
+    private fun typeFor(moving: Boolean) = Pictures.type((outside ?: info).contentMimeTypes, moving)
+    override fun takesPictures(moving: Boolean) = typeFor(moving) != null
+
+    override fun wordsHere(): String {
+        // The pictures were opened with their tab. What has been written for them is wanted all the same.
+        panel?.box?.let { return it.words.also { endWriting() } }
+        if (Fields.isPrivate(info) || Fields.kind(info) != Core.TEXT || editor.hasSelection) return ""
+        val line = editor.textBefore().toString().substringAfterLast('\n').trim()
+        return if (line.length <= MOST_WORDS) line else ""
+    }
+
+    override fun writeWords(moving: Boolean) {
+        val here = info
+        val box = panel?.write(moving) ?: return
+        outside = here
+        begin(box.info(Fields.isPrivate(here)), true)
+    }
+
+    override fun leaveWords() {
+        val moving = panel?.box?.moving ?: return
+        endWriting()
+        openPictures(moving)
+    }
+
+    override fun wordsReady() {
+        val box = panel?.box ?: return
+        ready()
+        val words = box.words
+        endWriting()
+        openPictures(box.moving, words)
+    }
+
+    override fun wordsTouched() {
+        speech.stop()
+        editor.drop()
+        editor.find()
+        lookAround()
+    }
+
+    /** Back to the app's own field. */
+    private fun endWriting() {
+        val field = outside ?: return
+        outside = null
+        panel?.written()
+        again(field)
+    }
+
+    override fun picture(what: Thing, moving: Boolean, share: Boolean, done: () -> Unit) {
+        val taken = typeFor(moving).takeUnless { share }
+        val type = taken ?: if (moving) Pictures.GIF else Pictures.WEBP
+        val field = info
+        Pictures.make(this, what, type) { made ->
+            done()
+            when {
+                made == null -> Toast.makeText(this, R.string.picture_failed, Toast.LENGTH_SHORT).show()
+                // The person has gone somewhere else meanwhile.
+                !sameField(field) || !currentInputStarted -> return@make
+                taken != null && give(made, type) -> Unit
+                else -> {
+                    requestHideSelf(0)
+                    startActivity(Pictures.share(made, type))
+                }
+            }
+            if (made != null && !Fields.isPrivate(field)) Pictures.remember(this, what, moving)
+        }
+    }
+
+    private fun give(made: Uri, type: String): Boolean {
+        ready()
+        val taken = editor.picture(InputContentInfo(made, ClipDescription(getString(R.string.app_name), arrayOf(type))))
+        lookAround()
+        return taken
+    }
+
+    override fun bringPictures(moving: Boolean) {
+        requestHideSelf(0)
+        startActivity(BringActivity.ask(this, moving))
     }
 
     override fun nextKeyboard() {
@@ -557,5 +666,8 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     private companion object {
         /** Long enough for an app to put the cursor back after setting its text. */
         const val LOOK_AGAIN = 80L
+
+        /** Longer lines would be too small on a picture. */
+        const val MOST_WORDS = 48
     }
 }

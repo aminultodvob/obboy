@@ -70,10 +70,25 @@
             android:name=".VoiceActivity"
             android:exported="false" />
 
+        <!-- Only leads to the phone's own picker and back, in a task of its own. -->
+        <activity
+            android:name=".BringActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- Erases what was copied when its day is over. -->
         <receiver
             android:name=".ClipsExpired"
             android:exported="false" />
+
+        <!-- Stickers and GIFs. Only the app they are sent to may read them, one by one. -->
+        <provider
+            android:name=".PictureProvider"
+            android:authorities="${applicationId}.pictures"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <!-- Direct boot: people must be able to type before the first unlock. -->
         <service

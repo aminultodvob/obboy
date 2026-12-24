@@ -17,7 +17,7 @@ class Panel(
     private val host: Host,
     private val makeKeys: (Palette) -> KeyboardView,
 ) : FrameLayout(context) {
-    interface Host : Drawer.Listener, ClipView.Listener, ThemeView.Listener, SizeView.Listener
+    interface Host : Drawer.Listener, ClipView.Listener, ThemeView.Listener, SizeView.Listener, WordBox.Listener
 
     enum class Layer { KEYS, DRAWER, CLIPS, THEMES, SIZE }
 
@@ -38,6 +38,10 @@ class Panel(
     var front = Layer.KEYS
         private set
 
+    /** Above the keys while the words for a picture are written. */
+    var box: WordBox? = null
+        private set
+
     init {
         dress(Themes.current(context))
         // Ready before the first tap on the emoji key.
@@ -52,6 +56,7 @@ class Panel(
         if (childCount > 0) keys.cancelAll()
         removeAllViews()
         made.fill(null)
+        box = null
         palette = p
         keys = makeKeys(p)
         put(Layer.KEYS, keys)
@@ -96,13 +101,31 @@ class Panel(
 
     /** As tall as the keys. The others would take the whole screen if asked. */
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        val above = if (front == Layer.KEYS && box != null) (WRITING * resources.displayMetrics.density).toInt() else 0
+        (keys.layoutParams as LayoutParams).topMargin = above
         keys.measure(widthSpec, heightSpec)
-        super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(keys.measuredHeight, MeasureSpec.EXACTLY))
+        super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(keys.measuredHeight + above, MeasureSpec.EXACTLY))
     }
 
-    fun openDrawer(part: Drawer.Part) {
+    fun openDrawer(part: Drawer.Part, words: String = "") {
         show(Layer.DRAWER)
-        drawer.open(part)
+        drawer.open(part, words)
+    }
+
+    /** A line for words stands above the keys until [written]. */
+    fun write(moving: Boolean): WordBox {
+        written()
+        return WordBox(context, palette, moving, host).also {
+            box = it
+            addView(it, LayoutParams(LayoutParams.MATCH_PARENT, (WRITING * resources.displayMetrics.density).toInt()))
+            insets?.let(it::dispatchApplyWindowInsets)
+            show(Layer.KEYS)
+        }
+    }
+
+    fun written() {
+        removeView(box ?: return)
+        box = null
     }
 
     fun show(l: Layer) {
@@ -116,6 +139,7 @@ class Panel(
         }
         keys.importantForAccessibility = if (l == Layer.SIZE) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_YES
         settle()
+        if (box != null) requestLayout()
         if (before == l || l == Layer.KEYS || !isLaidOut) return
         // It comes in over what was there, so nothing flashes through from behind.
         v.bringToFront()
@@ -124,7 +148,13 @@ class Panel(
     }
 
     /** Only what is in front can be seen. The keys stay in sight while their size is changed, but only to the eye. */
-    private fun settle() = made.forEachIndexed { i, v ->
-        v?.visibility = if (i == front.ordinal || front == Layer.SIZE && i == Layer.KEYS.ordinal) VISIBLE else INVISIBLE
+    private fun settle() {
+        made.forEachIndexed { i, v -> v?.visibility = if (i == front.ordinal || front == Layer.SIZE && i == Layer.KEYS.ordinal) VISIBLE else INVISIBLE }
+        box?.visibility = if (front == Layer.KEYS) VISIBLE else INVISIBLE
+    }
+
+    private companion object {
+        /** Height of the line for words. */
+        const val WRITING = 50
     }
 }

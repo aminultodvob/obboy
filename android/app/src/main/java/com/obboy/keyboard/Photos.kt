@@ -40,22 +40,27 @@ object Photos {
 
     class Kept(val file: File, val low: Int, val high: Int, val common: Int)
 
-    /** Slow. Turned the right way up, cut to about the shape of a keyboard, and measured. */
-    fun keep(context: Context, from: Uri): Kept? {
+    /** Slow. Turned the right way up, and its shorter side at least [side] pixels long if the file has them. */
+    fun upright(context: Context, from: Uri, side: Int): Bitmap? {
         val open = { context.contentResolver.openInputStream(from) }
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         open()?.use { BitmapFactory.decodeStream(it, null, o) }
         if (o.outWidth <= 0) return null
         o.inJustDecodeBounds = false
-        o.inSampleSize = sample(min(o.outWidth, o.outHeight), WIDE)
+        o.inSampleSize = sample(min(o.outWidth, o.outHeight), side)
         val raw = open()?.use { BitmapFactory.decodeStream(it, null, o) } ?: return null
-        val turn = when (open()?.use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1) }) {
+        val turn = when (runCatching { open()?.use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1) } }.getOrNull()) {
             ExifInterface.ORIENTATION_ROTATE_90 -> 90f
             ExifInterface.ORIENTATION_ROTATE_180 -> 180f
             ExifInterface.ORIENTATION_ROTATE_270 -> 270f
             else -> 0f
         }
-        val upright = if (turn == 0f) raw else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { setRotate(turn) }, true)
+        return if (turn == 0f) raw else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { setRotate(turn) }, true)
+    }
+
+    /** Slow. Cut to about the shape of a keyboard, and measured. */
+    fun keep(context: Context, from: Uri): Kept? {
+        val upright = upright(context, from, WIDE) ?: return null
         val tall = min(upright.height, upright.width)
         val cut = Bitmap.createBitmap(upright, 0, (upright.height - tall) / 2, upright.width, tall)
         val by = min(1f, WIDE / cut.width.toFloat())

@@ -36,8 +36,8 @@ abstract class Shelf<T : Any>(context: Context, worn: Palette) : View(context) {
         val middle get() = (left + right) / 2
     }
 
-    /** Something to do that stands before the tabs. */
-    protected class Lead(val icon: Path.() -> Unit, val name: String, val act: () -> Unit)
+    /** Something to do that stands before the tabs, with a [word] beside its icon where that makes it clearer. */
+    protected class Lead(val icon: Path.() -> Unit, val name: String, val word: String = "", val act: () -> Unit)
 
     protected val palette = worn.page
 
@@ -66,8 +66,11 @@ abstract class Shelf<T : Any>(context: Context, worn: Palette) : View(context) {
     protected open fun choices(thing: T): List<String> = emptyList()
     protected open fun choose(thing: T, choice: Int) = Unit
 
-    /** Things that move by themselves are drawn again and again while they are in sight. */
-    protected open val lively = false
+    /** Things that move by themselves are drawn again after so many milliseconds, for as long as they are in sight. */
+    protected open val beat = 0L
+
+    /** A line above everything, for what has to be known first. */
+    protected open val note = ""
 
     private val bar = dp(BAR)
     private val titleTall = dp(30f)
@@ -88,6 +91,8 @@ abstract class Shelf<T : Any>(context: Context, worn: Palette) : View(context) {
                 at = at.coerceIn(0f, field)
             }
 
+        val gliding get() = !by.isFinished
+
         /** True if it was still moving. */
         fun stop(): Boolean = !by.isFinished.also { by.forceFinished(true) }
         fun drag(d: Float) { at = (at + d).coerceIn(0f, limit) }
@@ -99,7 +104,10 @@ abstract class Shelf<T : Any>(context: Context, worn: Palette) : View(context) {
         fun step(): Boolean = by.computeScrollOffset().also { if (it) at = by.currX.toFloat().coerceIn(0f, limit) }
     }
 
-    private fun moves() = ValueAnimator.areAnimatorsEnabled()
+    protected fun moves() = ValueAnimator.areAnimatorsEnabled()
+
+    /** The list is on its way, or under a finger that moves it. */
+    protected val gliding get() = dragging || along.gliding
 
     /** What is on the shelf. Parts with nothing in them get no tab. */
     protected fun put(all: List<Part<T>>) {
@@ -119,10 +127,15 @@ abstract class Shelf<T : Any>(context: Context, worn: Palette) : View(context) {
 
     override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) = layOut()
 
-    private fun layOut() {
+    /** Puts everything in its place again. */
+    protected fun layOut() {
         if (width == 0) return
         val out = ArrayList<Row<T>>()
         var y = 0f
+        if (note.isNotEmpty()) {
+            out += Row(y, titleTall, 0, note, emptyList())
+            y += titleTall
+        }
         parts.forEachIndexed { i, p ->
             out += Row(y, titleTall, i, p.name, emptyList())
             y += titleTall
@@ -137,7 +150,11 @@ abstract class Shelf<T : Any>(context: Context, worn: Palette) : View(context) {
         invalidate()
     }
 
-    private val barLeft get() = if (lead == null) dp(4f) else dp(LEAD + 10f)
+    private val leadWide by lazy {
+        words.textSize = dp(TAB_WORD)
+        lead?.word?.takeIf { it.isNotEmpty() }?.let { dp(LEAD + 8f) + words.measureText(it) } ?: dp(LEAD)
+    }
+    private val barLeft get() = if (lead == null) dp(4f) else leadWide + dp(10f)
 
     private fun layTabs() {
         words.textSize = dp(TAB_WORD)
@@ -189,7 +206,7 @@ abstract class Shelf<T : Any>(context: Context, worn: Palette) : View(context) {
         c.restore()
         drawTabs(c)
         drawChoices(c)
-        if (lively && moves() && isShown) postInvalidateDelayed(FRAME)
+        if (beat > 0 && moves() && isShown) postInvalidateDelayed(beat)
     }
 
     /** The part a tab was tapped for, until the list is moved by hand. The last ones may not reach the top. */
@@ -232,8 +249,11 @@ abstract class Shelf<T : Any>(context: Context, worn: Palette) : View(context) {
         c.restore()
         lead?.let {
             fill.color = palette.action
-            c.drawRoundRect(dp(6f), y - r, dp(6f + LEAD), y + r, r, r, fill)
+            c.drawRoundRect(dp(6f), y - r, dp(6f) + leadWide, y + r, r, r, fill)
             icons.draw(c, dp(6f + LEAD / 2), y, palette.onAction, scale = .86f, build = it.icon)
+            words.color = palette.onAction
+            words.textAlign = Paint.Align.LEFT
+            if (it.word.isNotEmpty()) c.drawText(it.word, dp(LEAD - 1f), y + dp(TAB_WORD) * .335f, words)
         }
         if (next != goal) postInvalidateOnAnimation()
     }
@@ -492,7 +512,7 @@ abstract class Shelf<T : Any>(context: Context, worn: Palette) : View(context) {
     fun tab(name: String): Pair<Float, Float>? = tabs.getOrNull(parts.indexOfFirst { it.name == name })?.let { barLeft + it.middle - across.at to bar / 2 }
 
     /** The middle of the button before the tabs. */
-    fun leadPlace() = dp(6f + LEAD / 2) to bar / 2
+    fun leadPlace() = dp(6f) + leadWide / 2 to bar / 2
 
     protected fun grid(things: List<T>, columns: Int, wide: Float, tall: Float): List<Line<T>> {
         val cell = wide / columns
@@ -505,8 +525,6 @@ abstract class Shelf<T : Any>(context: Context, worn: Palette) : View(context) {
         private const val LEAD = 40f
         private const val TAB_WORD = 14f
         private const val HOLD = 340L
-        /** Between two pictures of things that move. */
-        private const val FRAME = 40L
         /** Where the numbers of the things begin for TalkBack. No row holds more than 32. */
         private const val THINGS = 1000
     }

@@ -19,7 +19,7 @@ class EmojiView(context: Context, worn: Palette, private val listener: Listener)
 
     private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val names = resources.getStringArray(R.array.emoji_groups)
-    override val lead = Lead(Icons.search, resources.getString(R.string.emoji_search), listener::searchEmoji)
+    override val lead = Lead(Icons.search, resources.getString(R.string.emoji_search), act = listener::searchEmoji)
 
     /** Fresh each time it opens, so recents do not shuffle under the finger. */
     fun open() {

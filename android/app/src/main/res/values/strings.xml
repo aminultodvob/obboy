@@ -49,6 +49,27 @@
         <item>Angry</item>
         <item>Sad</item>
     </string-array>
+    <string name="art_everyday">Everyday</string>
+    <string name="art_fun">Fun</string>
+    <string name="art_feelings">Feelings</string>
+    <string name="art_wishes">Wishes</string>
+    <string name="art_feasts">Festivals</string>
+    <string name="gifs">GIF</string>
+    <string name="stickers">Stickers</string>
+    <string name="write_words">Write your own words</string>
+    <string name="write">Write</string>
+    <string name="own_words">Your words</string>
+    <string name="pictures_shared">This box takes no pictures. A tap opens the share list.</string>
+    <string name="send">Send</string>
+    <string name="share">Share</string>
+    <string name="picture_failed">The picture could not be made</string>
+    <string name="words_hint">What should the picture say?</string>
+    <string name="from_phone">From phone</string>
+    <string name="from_phone_one">From phone, %d</string>
+    <string name="more_looks">More looks</string>
+    <string name="art_bare">No words</string>
+    <string name="bring_bad_gif">Not all of them could be brought. A GIF may be up to 15 MB.</string>
+    <string name="recent">Recently used</string>
     <string name="english">English</string>
     <string name="clips">Clipboard</string>
     <string name="clips_keep">Keep what I copy for 24 hours</string>
@@ -292,8 +313,10 @@
     <string name="kept_words_note">So that they are offered first. Kept until you delete them. You can turn this off in Words and spelling.</string>
     <string name="kept_clips">What you copy</string>
     <string name="kept_clips_note">For 24 hours, or for as long as you pin it. What an app marks as secret is never kept. You can turn this off in Clipboard.</string>
-    <string name="kept_emoji">Emoji you used last</string>
-    <string name="kept_emoji_note">The last 36.</string>
+    <string name="kept_emoji">Emoji and faces you used last</string>
+    <string name="kept_emoji_note">The last 36 emoji and 24 faces.</string>
+    <string name="kept_pictures">GIFs and stickers</string>
+    <string name="kept_pictures_note">The last 24 of each that you sent, with the words on them, and those you brought from your phone.</string>
     <string name="kept_themes">Themes you made</string>
     <string name="kept_themes_note">And small copies of the photos in them.</string>
     <string name="kept_never">Never kept</string>
@@ -302,7 +325,7 @@
     <string name="kept_voice_note">Your phone\'s own speech service turns speech into words, and it may use the internet. Obboy keeps no recording.</string>
     <string name="wipe">Delete all of this</string>
     <string name="wipe_note">Everything is in the app\'s own folder on this phone and is never backed up. Removing the app deletes it too. Your settings stay.</string>
-    <string name="wipe_ask">Delete the learnt words, everything copied (pinned too), recent emoji and the themes you made? This cannot be undone.</string>
+    <string name="wipe_ask">Delete the learnt words, everything copied (pinned too), recent emoji, your GIFs and stickers, and the themes you made? This cannot be undone.</string>
     <string name="wipe_yes">Delete</string>
     <string name="wiped">Deleted</string>
 </resources>

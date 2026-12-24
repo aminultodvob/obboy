@@ -212,6 +212,35 @@ class Icons(private val density: Float) {
             lines(15f, 9.4f, 15f, 10.2f)
         }
 
+        val gif: Path.() -> Unit = {
+            addRoundRect(1.8f, 5.6f, 22.2f, 18.4f, 3.6f, 3.6f, CW)
+            moveTo(9.4f, 10.4f)
+            cubicTo(8.6f, 9.1f, 5.6f, 9.1f, 5.6f, 12f)
+            cubicTo(5.6f, 14.9f, 9.6f, 15.1f, 9.6f, 12.4f)
+            lineTo(8f, 12.4f)
+            lines(12.6f, 9.6f, 12.6f, 14.4f)
+            lines(18.6f, 9.6f, 15.6f, 9.6f, 15.6f, 14.4f)
+            lines(15.6f, 12f, 18f, 12f)
+        }
+        /** A square of paper that peels off at one corner, with a smile on it. */
+        val sticker: Path.() -> Unit = {
+            moveTo(20.5f, 13f)
+            lineTo(20.5f, 7f)
+            quadTo(20.5f, 3.5f, 17f, 3.5f)
+            lineTo(7f, 3.5f)
+            quadTo(3.5f, 3.5f, 3.5f, 7f)
+            lineTo(3.5f, 17f)
+            quadTo(3.5f, 20.5f, 7f, 20.5f)
+            lineTo(13f, 20.5f)
+            lineTo(20.5f, 13f)
+            lineTo(16f, 13f)
+            quadTo(13f, 13f, 13f, 16f)
+            lineTo(13f, 20.5f)
+            lines(8.6f, 8.4f, 8.6f, 8.6f)
+            lines(14.6f, 8.4f, 14.6f, 8.6f)
+            moveTo(8.2f, 12f)
+            quadTo(9.4f, 13.6f, 11.2f, 13.4f)
+        }
         /** A face made of signs. */
         val face: Path.() -> Unit = {
             lines(4.6f, 9f, 4.6f, 9.1f)
@@ -221,12 +250,25 @@ class Icons(private val density: Float) {
             cubicTo(20.6f, 9.4f, 20.6f, 14.6f, 16.4f, 18.2f)
         }
 
+        val clock: Path.() -> Unit = {
+            addCircle(12f, 12f, 8.8f, CW)
+            lines(12f, 7f, 12f, 12.3f, 15.6f, 14.4f)
+        }
+        /** A picture that comes down from somewhere. */
+        val bring: Path.() -> Unit = {
+            lines(12f, 3.5f, 12f, 13.5f)
+            lines(8f, 9.8f, 12f, 13.8f, 16f, 9.8f)
+            moveTo(3.8f, 13.5f)
+            lineTo(3.8f, 17f)
+            quadTo(3.8f, 20f, 6.8f, 20f)
+            lineTo(17.2f, 20f)
+            quadTo(20.2f, 20f, 20.2f, 17f)
+            lineTo(20.2f, 13.5f)
+        }
+
         /** Recent, then the nine groups. */
         val TABS: List<Path.() -> Unit> = listOf(
-            {
-                addCircle(12f, 12f, 8.8f, CW)
-                lines(12f, 7f, 12f, 12.3f, 15.6f, 14.4f)
-            },
+            clock,
             smile,
             {
                 addCircle(12f, 7.5f, 3.8f, CW)

@@ -901,6 +901,14 @@ internal object NoHost : Panel.Host {
     override fun emoji(s: String) = Unit
     override fun face(s: String) = Unit
     override fun searchEmoji() = Unit
+    override fun takesPictures(moving: Boolean) = true
+    override fun wordsHere() = ""
+    override fun picture(what: Thing, moving: Boolean, share: Boolean, done: () -> Unit) = done()
+    override fun writeWords(moving: Boolean) = Unit
+    override fun bringPictures(moving: Boolean) = Unit
+    override fun leaveWords() = Unit
+    override fun wordsReady() = Unit
+    override fun wordsTouched() = Unit
 }
 
 internal object Rig0 : KeyboardView.Listener {

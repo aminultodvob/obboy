@@ -660,7 +660,8 @@ class KeyboardView(
             Kind.BACKSPACE -> {
                 t.spent = true
                 listener.backspace()
-                repeat(t)
+                // Erasing an empty search box closes it. The finger is then no longer on a key.
+                if (touches[id] === t) repeat(t)
             }
             Kind.SHIFT -> tapShift()
             Kind.SPACE -> t.timer = Runnable {

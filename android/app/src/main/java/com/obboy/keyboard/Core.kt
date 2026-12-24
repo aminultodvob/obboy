@@ -159,6 +159,23 @@ class Core {
         fun emoji(group: Int, query: String): String =
             nativeEmoji(group, query.toByteArray())?.let { String(it) }.orEmpty()
 
+        /** [text] cut into whole letters: a conjunct with all its signs is one. */
+        fun letters(text: String): List<String> {
+            if (text.isEmpty()) return emptyList()
+            val room = direct(text.length * 3)
+            var rest = text
+            val all = ArrayList<String>()
+            while (rest.isNotEmpty()) {
+                val b = rest.toByteArray()
+                room.clear()
+                room.put(b)
+                val n = nativeStep(nativeAddress(room), b.size, 0).coerceIn(1, rest.length)
+                all += rest.take(n)
+                rest = rest.drop(n)
+            }
+            return all
+        }
+
         /** Everything below may run on any thread. */
         fun work(worker: Long) = nativeWork(worker) != 0
 

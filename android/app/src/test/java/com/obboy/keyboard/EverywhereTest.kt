@@ -35,139 +35,6 @@ class EverywhereTest {
     private val mail = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
     private val password = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
 
-    /** The real service and its real keys, on a field like the one an app has. */
-    private inner class Rig {
-        val activity: Activity = Robolectric.buildActivity(Activity::class.java).setup().get()
-        val service: ObboyService = Robolectric.buildService(ObboyService::class.java).create().get()
-        val panel = service.onCreateInputView() as Panel
-        val keys get() = panel.keys
-        lateinit var edit: EditText
-
-        init {
-            activity.setContentView(FrameLayout(activity).apply { addView(panel) })
-        }
-
-        fun open(type: Int, options: Int = EditorInfo.IME_ACTION_GO) = apply {
-            edit = EditText(activity).apply { inputType = type; imeOptions = options }
-            val info = EditorInfo()
-            connect(info)
-            service.onStartInput(info, false)
-            service.onStartInputView(info, false)
-            settle()
-        }
-
-        /** Keys and actions that reached the app. */
-        val sent = ArrayList<String>()
-
-        /** As Android does it: once the app sets its text, the connection of before does nothing any more. */
-        private inner class Line(info: EditorInfo) : android.view.inputmethod.InputConnectionWrapper(edit.onCreateInputConnection(info), false) {
-            var cut = false
-            override fun sendKeyEvent(e: android.view.KeyEvent) = !cut && super.sendKeyEvent(e).also { if (e.action == 0) sent += "key ${e.keyCode}" }
-            override fun performEditorAction(id: Int) = !cut && super.performEditorAction(id).also { sent += "action $id" }
-            override fun commitText(t: CharSequence?, at: Int) = !cut && super.commitText(t, at)
-            override fun setComposingText(t: CharSequence?, at: Int) = !cut && super.setComposingText(t, at)
-            override fun setComposingRegion(a: Int, b: Int) = !cut && super.setComposingRegion(a, b)
-            override fun finishComposingText() = !cut && super.finishComposingText()
-            override fun deleteSurroundingText(a: Int, b: Int) = !cut && super.deleteSurroundingText(a, b)
-            override fun setSelection(a: Int, b: Int) = !cut && super.setSelection(a, b)
-            override fun getTextBeforeCursor(n: Int, f: Int) = if (cut || mute) null else super.getTextBeforeCursor(n, f).also { if (n > 0) read++ }
-            override fun getTextAfterCursor(n: Int, f: Int) = if (cut || mute) null else super.getTextAfterCursor(n, f).also { if (n > 0) read++ }
-            override fun getExtractedText(r: android.view.inputmethod.ExtractedTextRequest?, f: Int) = if (cut || mute) null else super.getExtractedText(r, f).also { read++ }
-        }
-
-        private var line: Line? = null
-
-        /** An app that never says what is in its field. */
-        var mute = false
-
-        /** How often the text was looked at. */
-        var read = 0
-
-        fun cut() {
-            line?.cut = true
-        }
-
-        private fun connect(info: EditorInfo) {
-            val c = Line(info)
-            line = c
-            for (f in listOf("mInputConnection", "mStartedInputConnection")) ReflectionHelpers.setField(InputMethodService::class.java, service, f, c)
-        }
-
-        fun settle() = repeat(3) {
-            Words.settle()
-            shadowOf(Looper.getMainLooper()).idleFor(300, TimeUnit.MILLISECONDS)
-        }
-
-        private fun touch(action: Int, x: Float, y: Float) {
-            val t = SystemClock.uptimeMillis()
-            MotionEvent.obtain(t, t, action, x, y, 0).let { keys.dispatchTouchEvent(it); it.recycle() }
-        }
-
-        fun type(s: String) = apply {
-            for (c in s) {
-                val b = keys.findKey { it.kind == Kind.SPACE && c == ' ' || it.kind == Kind.CHAR && it.code == c }!!.box
-                touch(MotionEvent.ACTION_DOWN, b.centerX(), b.centerY())
-                touch(MotionEvent.ACTION_UP, b.centerX(), b.centerY())
-                settle()
-            }
-        }
-
-        fun slide() {
-            val b = keys.findKey { it.kind == Kind.SPACE }!!.box
-            touch(MotionEvent.ACTION_DOWN, b.centerX(), b.centerY())
-            for (i in 1..8) touch(MotionEvent.ACTION_MOVE, b.centerX() - i * b.width() / 16, b.centerY())
-            touch(MotionEvent.ACTION_UP, b.centerX() - b.width() / 2, b.centerY())
-            settle()
-        }
-
-        /** To another page: letters, symbols or the number pad. */
-        fun turn(to: Page) = apply {
-            val b = keys.findKey { it.kind == Kind.PAGE && it.page == to }!!.box
-            touch(MotionEvent.ACTION_DOWN, b.centerX(), b.centerY())
-            touch(MotionEvent.ACTION_UP, b.centerX(), b.centerY())
-            settle()
-        }
-
-        fun has(to: Page) = keys.findKey { it.kind == Kind.PAGE && it.page == to } != null
-
-        fun press(wait: Boolean = true, match: (Key) -> Boolean) {
-            val b = keys.findKey(match)!!.box
-            touch(MotionEvent.ACTION_DOWN, b.centerX(), b.centerY())
-            touch(MotionEvent.ACTION_UP, b.centerX(), b.centerY())
-            if (wait) settle()
-        }
-
-        fun erase() = press { it.kind == Kind.BACKSPACE }
-
-        /** The same field once more, as after any setText. */
-        fun again() {
-            val info = EditorInfo()
-            connect(info)
-            service.onStartInput(info, true)
-            service.onStartInputView(info, true)
-        }
-
-        /** What an app's own "numbers or letters" button does: the same field, asked for anew. */
-        fun become(type: Int) = apply {
-            edit.inputType = type
-            val info = EditorInfo()
-            connect(info)
-            service.onStartInput(info, true)
-            service.onStartInputView(info, true)
-            settle()
-        }
-
-        /** The person puts the cursor here, or marks this. */
-        fun select(from: Int, to: Int) = apply {
-            val (a, b) = edit.selectionStart to edit.selectionEnd
-            edit.setSelection(from, to)
-            service.onUpdateSelection(a, b, from, to, -1, -1)
-            settle()
-        }
-
-        val text get() = edit.text.toString()
-    }
-
     private fun save(name: String, v: View) {
         val dir = File(System.getProperty("shots")!!).apply { mkdirs() }
         val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
@@ -177,7 +44,7 @@ class EverywhereTest {
 
     @Test fun aBrowsersAddressBarTakesAvro() {
         prefs.layout = Core.PHONETIC
-        val r = Rig().open(bar).type("amra")
+        val r = Phone().open(bar).type("amra")
         save("bar-avro", r.panel)
         assertEquals("আমরা ", r.type(" ").text)
         r.slide()
@@ -191,7 +58,7 @@ class EverywhereTest {
 
     @Test fun emailBeginsInEnglishAndCanBeChanged() {
         prefs.layout = Core.PHONETIC
-        val r = Rig().open(mail)
+        val r = Phone().open(mail)
         assertEquals("ami", r.type("ami").text)
         val slides = generateSequence { r.slide() }.take(3).count { r.keys.findKey { k -> k.kind == Kind.EMOJI } != null }
         assertTrue("Bangla came by", slides > 0)
@@ -204,7 +71,7 @@ class EverywhereTest {
 
     @Test fun autocorrectIsOneTapAway() {
         prefs.layout = Core.PHONETIC
-        val r = Rig().open(InputType.TYPE_CLASS_TEXT)
+        val r = Phone().open(InputType.TYPE_CLASS_TEXT)
         save("auto-on", r.panel)
         assertEquals(true, r.keys.corrects)
         r.service.autocorrect()
@@ -225,13 +92,25 @@ class EverywhereTest {
         assertEquals("nothing to turn on or off", null, r.keys.corrects)
     }
 
+    /** The finger is still on the eraser when the box closes under it. It must not go on erasing what the person wrote. */
+    @Test fun erasingAnEmptySearchBoxLeavesTheTextAlone() {
+        prefs.layout = Core.PHONETIC
+        val r = Phone().open(InputType.TYPE_CLASS_TEXT).type("ami bhalo achi")
+        val before = r.text
+        r.service.searchEmoji()
+        r.erase()
+        r.settle()
+        assertEquals("back at the emoji", Panel.Layer.DRAWER, r.panel.front)
+        assertEquals(before, r.text)
+    }
+
     private val phone = InputType.TYPE_CLASS_PHONE
     private val plain = InputType.TYPE_CLASS_TEXT
 
     /** A search box that asks for a number and takes a name: nobody may be stuck on the number pad. */
     @Test fun namesInANumberField() {
         prefs.layout = Core.PHONETIC
-        val r = Rig().open(phone, EditorInfo.IME_ACTION_SEARCH)
+        val r = Phone().open(phone, EditorInfo.IME_ACTION_SEARCH)
         // This box takes everything, as WhatsApp's does.
         r.edit.keyListener = null
         r.edit.filters = emptyArray()
@@ -257,7 +136,7 @@ class EverywhereTest {
 
     /** Every kind of number field has the way out, but not a PIN. */
     @Test fun everyNumberFieldLeadsToLetters() {
-        val r = Rig()
+        val r = Phone()
         for (t in listOf(phone, InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_DATETIME)) {
             for (l in listOf(Core.PHONETIC, Core.PROBHAT, Core.ENGLISH)) {
                 prefs.layout = l
@@ -275,7 +154,7 @@ class EverywhereTest {
     /** The app's own button turns the box from numbers into text and back. */
     @Test fun theAppTurnsTheFieldAround() {
         prefs.layout = Core.PHONETIC
-        val r = Rig().open(phone)
+        val r = Phone().open(phone)
         r.become(plain).type("amra ")
         assertEquals("আমরা ", r.text)
         r.become(phone)
@@ -292,7 +171,7 @@ class EverywhereTest {
     /** Some apps start the same field again after every letter. The symbols must not run away. */
     @Test fun theSamePageAfterARestart() {
         prefs.layout = Core.ENGLISH
-        val r = Rig().open(plain).turn(Page.SYMBOLS)
+        val r = Phone().open(plain).turn(Page.SYMBOLS)
         r.type("1").become(plain).type("2").become(plain).type("%")
         assertEquals("12%", r.text)
         r.become(mail)
@@ -302,7 +181,7 @@ class EverywhereTest {
     }
 
     /** The box starts again after every letter, as Android does itself whenever an app sets the text anew. */
-    private fun Rig.restless(told: Boolean = false) = apply {
+    private fun Phone.restless(told: Boolean = false) = apply {
         edit.addTextChangedListener(object : android.text.TextWatcher {
             private var mine = false
             private var cursor = 0
@@ -333,7 +212,7 @@ class EverywhereTest {
 
     @Test fun avroWhereTheAppSetsTheTextAnew() = listOf(false, true).forEach { told ->
         prefs.layout = Core.PHONETIC
-        val r = Rig().open(plain).restless(told)
+        val r = Phone().open(plain).restless(told)
         r.type("amar sonar ")
         assertEquals("আমার সোনার ", r.text)
         r.type("bangl")
@@ -355,7 +234,7 @@ class EverywhereTest {
 
     @Test fun capsLockStaysWhenTheAppStartsTheFieldAgain() {
         prefs.layout = Core.ENGLISH
-        val r = Rig().open(plain)
+        val r = Phone().open(plain)
         // Quick enough to be a double tap.
         repeat(2) { r.press(wait = false) { it.kind == Kind.SHIFT } }
         r.become(plain)
@@ -368,7 +247,7 @@ class EverywhereTest {
     /** Enter in a box of one line that names no action: a new line would be lost there, and the app waits for the key. */
     @Test fun enterReachesTheApp() {
         prefs.layout = Core.ENGLISH
-        val r = Rig().open(plain, EditorInfo.IME_ACTION_NONE)
+        val r = Phone().open(plain, EditorInfo.IME_ACTION_NONE)
         r.type("a")
         r.press { it.kind == Kind.ENTER }
         assertEquals("a", r.text)
@@ -389,7 +268,7 @@ class EverywhereTest {
     @Test fun looseAvroWhereAnAppWantsNoSuggestions() {
         prefs.layout = Core.PHONETIC
         val quiet = plain or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        val r = Rig().open(quiet).type("amra taka ")
+        val r = Phone().open(quiet).type("amra taka ")
         assertEquals("আমরা টাকা ", r.text)
         prefs.layout = Core.ENGLISH
         r.open(quiet).type("teh ")
@@ -408,8 +287,8 @@ class EverywhereTest {
         for ((layout, letters) in listOf(Core.PHONETIC to "amrkonishbt.,", Core.PROBHAT to "amrkoiSh/.".lowercase(), Core.ENGLISH to "teohiandm.,")) {
             prefs.layout = layout
             val dice = java.util.Random(layout + 5L)
-            val calm = Rig().open(plain)
-            val restless = Rig().open(plain).restless(told = layout != Core.PROBHAT)
+            val calm = Phone().open(plain)
+            val restless = Phone().open(plain).restless(told = layout != Core.PROBHAT)
             repeat(60) {
                 val n = dice.nextInt(letters.length + 6)
                 val where = dice.nextInt(calm.text.length + 1)
@@ -427,7 +306,7 @@ class EverywhereTest {
     /** Every button in the strip has its own place, on the narrowest phone too. */
     @Test @Config(qualifiers = "w320dp-h533dp-xhdpi") fun theStripFitsANarrowPhone() {
         prefs.layout = Core.PHONETIC
-        val r = Rig().open(plain)
+        val r = Phone().open(plain)
         r.keys.hears = true
         r.keys.showSwitcher(true)
         r.settle()
@@ -446,7 +325,7 @@ class EverywhereTest {
         )) {
             prefs.digits = digits
             prefs.layout = layout
-            val key = Rig().open(plain).keys.findKey { it.code == '1' }!!
+            val key = Phone().open(plain).keys.findKey { it.code == '1' }!!
             assertEquals("$digits $layout", other, key.up)
             assertEquals("$digits $layout", listOf(other.toString()), key.hold)
             assertTrue("$digits $layout", key.label != other.toString())
@@ -468,7 +347,7 @@ class EverywhereTest {
     @Test fun writingOverASelectionInARestlessBox() {
         prefs.layout = Core.PHONETIC
         val ends = listOf(false, true).map { restless ->
-            val r = Rig().open(plain)
+            val r = Phone().open(plain)
             if (restless) r.restless(told = true)
             r.type("amar sonar bangla ").select(0, 4).type("k").type("i ")
             val one = r.text
@@ -482,7 +361,7 @@ class EverywhereTest {
     @Test fun aPasswordIsNeverRead() {
         prefs.layout = Core.PHONETIC
         for (type in listOf(password, InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD)) {
-            val r = Rig().open(type).type("12").select(1, 1).type("3").become(type).type("4").select(0, 2)
+            val r = Phone().open(type).type("12").select(1, 1).type("3").become(type).type("4").select(0, 2)
             r.erase()
             r.select(0, 0).type("5")
             assertEquals("$type ${r.text}", 0, r.read)
@@ -492,7 +371,7 @@ class EverywhereTest {
     /** Games and terminals may never say what is in the field. The cursor still ends a word. */
     @Test fun aFieldThatNeverAnswers() {
         prefs.layout = Core.PHONETIC
-        val r = Rig().apply { mute = true }.open(plain).type("ami ").type("ka").select(0, 0).type("k ")
+        val r = Phone().apply { mute = true }.open(plain).type("ami ").type("ka").select(0, 0).type("k ")
         assertEquals("ক আমি কা", r.text)
     }
 }

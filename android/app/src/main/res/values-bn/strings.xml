@@ -49,6 +49,27 @@
         <item>রাগ</item>
         <item>মন খারাপ</item>
     </string-array>
+    <string name="art_everyday">রোজকার</string>
+    <string name="art_fun">মজা</string>
+    <string name="art_feelings">মনের কথা</string>
+    <string name="art_wishes">শুভেচ্ছা</string>
+    <string name="art_feasts">উৎসব</string>
+    <string name="gifs">GIF</string>
+    <string name="stickers">স্টিকার</string>
+    <string name="write_words">নিজের কথা লিখুন</string>
+    <string name="write">লিখুন</string>
+    <string name="own_words">আপনার কথা</string>
+    <string name="pictures_shared">এই ঘরে ছবি বসে না। চাপ দিলে শেয়ারের তালিকা খুলবে।</string>
+    <string name="send">পাঠান</string>
+    <string name="share">শেয়ার</string>
+    <string name="picture_failed">ছবিটি বানানো গেল না</string>
+    <string name="words_hint">ছবিতে কী লেখা থাকবে?</string>
+    <string name="from_phone">ফোন থেকে</string>
+    <string name="from_phone_one">ফোন থেকে আনা, %d</string>
+    <string name="more_looks">আরও সাজ</string>
+    <string name="art_bare">শুধু ছবি</string>
+    <string name="bring_bad_gif">সবগুলো আনা গেল না। একটি GIF সর্বোচ্চ ১৫ MB হতে পারে।</string>
+    <string name="recent">সম্প্রতি ব্যবহৃত</string>
     <string name="english">English</string>
     <string name="clips">ক্লিপবোর্ড</string>
     <string name="clips_keep">কপি করা লেখা ২৪ ঘণ্টা রাখুন</string>
@@ -292,8 +313,10 @@
     <string name="kept_words_note">যেন সেগুলো আগে দেখানো যায়। না মোছা পর্যন্ত থাকে। \"শব্দ ও বানান\" থেকে বন্ধ করা যায়।</string>
     <string name="kept_clips">যা কপি করেন</string>
     <string name="kept_clips_note">২৪ ঘণ্টা, আর পিন করলে যত দিন চান। কোনো অ্যাপ গোপন বলে চিহ্নিত করলে তা রাখা হয় না। \"ক্লিপবোর্ড\" থেকে বন্ধ করা যায়।</string>
-    <string name="kept_emoji">শেষ ব্যবহার করা ইমোজি</string>
-    <string name="kept_emoji_note">শেষ ৩৬টি।</string>
+    <string name="kept_emoji">শেষ ব্যবহার করা ইমোজি ও মুখ</string>
+    <string name="kept_emoji_note">শেষ ৩৬টি ইমোজি আর ২৪টি মুখ।</string>
+    <string name="kept_pictures">GIF ও স্টিকার</string>
+    <string name="kept_pictures_note">শেষ পাঠানো ২৪টি করে, উপরের লেখাসহ, আর ফোন থেকে যেগুলো এনেছেন।</string>
     <string name="kept_themes">আপনার বানানো থিম</string>
     <string name="kept_themes_note">আর সেগুলোতে দেওয়া ছবির ছোট কপি।</string>
     <string name="kept_never">যা কখনো রাখা হয় না</string>
@@ -302,7 +325,7 @@
     <string name="kept_voice_note">কথাকে লেখায় বদলায় ফোনের নিজের ভয়েস সেবা, সেটি ইন্টারনেট ব্যবহার করতে পারে। অব্যয় কোনো রেকর্ডিং রাখে না।</string>
     <string name="wipe">এর সব মুছে ফেলুন</string>
     <string name="wipe_note">সবকিছু এই ফোনে অ্যাপের নিজের জায়গায় থাকে, কোথাও ব্যাকআপ হয় না। অ্যাপ মুছলে এগুলোও মুছে যায়। আপনার সেটিংস থেকে যাবে।</string>
-    <string name="wipe_ask">শেখা শব্দ, কপি করা সবকিছু (পিন করাও), শেষ ইমোজি আর আপনার বানানো থিম মুছে ফেলব? এগুলো আর ফেরানো যাবে না।</string>
+    <string name="wipe_ask">শেখা শব্দ, কপি করা সবকিছু (পিন করাও), শেষ ইমোজি, আপনার GIF ও স্টিকার আর বানানো থিম মুছে ফেলব? এগুলো আর ফেরানো যাবে না।</string>
     <string name="wipe_yes">মুছে ফেলুন</string>
     <string name="wiped">মুছে ফেলা হয়েছে</string>
 </resources>

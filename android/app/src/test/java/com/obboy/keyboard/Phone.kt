@@ -1,0 +1,163 @@
+package com.obboy.keyboard
+
+import android.app.Activity
+import android.inputmethodservice.InputMethodService
+import android.os.Bundle
+import android.os.Looper
+import android.os.SystemClock
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
+import android.view.inputmethod.InputConnectionWrapper
+import android.view.inputmethod.InputContentInfo
+import android.widget.EditText
+import android.widget.FrameLayout
+import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.util.ReflectionHelpers
+import java.util.concurrent.TimeUnit
+
+/** The real service and its real keys, on a field like the one an app has. */
+internal class Phone {
+    val activity: Activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+    val service: ObboyService = Robolectric.buildService(ObboyService::class.java).create().get()
+    val panel = service.onCreateInputView() as Panel
+    val keys get() = panel.keys
+    lateinit var edit: EditText
+
+    init {
+        activity.setContentView(FrameLayout(activity).apply { addView(panel) })
+    }
+
+    /** What kinds of pictures the app takes, and those it was given. */
+    var takes: Array<String>? = null
+    val given = ArrayList<InputContentInfo>()
+
+    fun open(type: Int, options: Int = EditorInfo.IME_ACTION_GO) = apply {
+        edit = EditText(activity).apply { inputType = type; imeOptions = options }
+        val info = EditorInfo()
+        connect(info)
+        ReflectionHelpers.setField(InputMethodService::class.java, service, "mInputStarted", true)
+        service.onStartInput(info, false)
+        service.onStartInputView(info, false)
+        settle()
+    }
+
+    /** Keys and actions that reached the app. */
+    val sent = ArrayList<String>()
+
+    /** As Android does it: once the app sets its text, the connection of before does nothing any more. */
+    private inner class Line(info: EditorInfo) : InputConnectionWrapper(edit.onCreateInputConnection(info), false) {
+        var cut = false
+        override fun sendKeyEvent(e: KeyEvent) = !cut && super.sendKeyEvent(e).also { if (e.action == 0) sent += "key ${e.keyCode}" }
+        override fun performEditorAction(id: Int) = !cut && super.performEditorAction(id).also { sent += "action $id" }
+        override fun commitText(t: CharSequence?, at: Int) = !cut && super.commitText(t, at)
+        override fun setComposingText(t: CharSequence?, at: Int) = !cut && super.setComposingText(t, at)
+        override fun setComposingRegion(a: Int, b: Int) = !cut && super.setComposingRegion(a, b)
+        override fun finishComposingText() = !cut && super.finishComposingText()
+        override fun deleteSurroundingText(a: Int, b: Int) = !cut && super.deleteSurroundingText(a, b)
+        override fun setSelection(a: Int, b: Int) = !cut && super.setSelection(a, b)
+        override fun getTextBeforeCursor(n: Int, f: Int) = if (cut || mute) null else super.getTextBeforeCursor(n, f).also { if (n > 0) read++ }
+        override fun getTextAfterCursor(n: Int, f: Int) = if (cut || mute) null else super.getTextAfterCursor(n, f).also { if (n > 0) read++ }
+        override fun commitContent(content: InputContentInfo, flags: Int, options: Bundle?): Boolean {
+            if (cut || takes == null) return false
+            given += content
+            return true
+        }
+        override fun getExtractedText(r: ExtractedTextRequest?, f: Int) = if (cut || mute) null else super.getExtractedText(r, f).also { read++ }
+    }
+
+    private var line: Line? = null
+
+    /** An app that never says what is in its field. */
+    var mute = false
+
+    /** How often the text was looked at. */
+    var read = 0
+
+    fun cut() {
+        line?.cut = true
+    }
+
+    private fun connect(info: EditorInfo) {
+        val c = Line(info)
+        info.contentMimeTypes = takes
+        line = c
+        for (f in listOf("mInputConnection", "mStartedInputConnection")) ReflectionHelpers.setField(InputMethodService::class.java, service, f, c)
+    }
+
+    fun settle() = repeat(3) {
+        Words.settle()
+        shadowOf(Looper.getMainLooper()).idleFor(300, TimeUnit.MILLISECONDS)
+    }
+
+    fun touch(action: Int, x: Float, y: Float) {
+        val t = SystemClock.uptimeMillis()
+        MotionEvent.obtain(t, t, action, x, y, 0).let { keys.dispatchTouchEvent(it); it.recycle() }
+    }
+
+    fun type(s: String) = apply {
+        for (c in s) {
+            val b = keys.findKey { it.kind == Kind.SPACE && c == ' ' || it.kind == Kind.CHAR && it.code == c }!!.box
+            touch(MotionEvent.ACTION_DOWN, b.centerX(), b.centerY())
+            touch(MotionEvent.ACTION_UP, b.centerX(), b.centerY())
+            settle()
+        }
+    }
+
+    fun slide() {
+        val b = keys.findKey { it.kind == Kind.SPACE }!!.box
+        touch(MotionEvent.ACTION_DOWN, b.centerX(), b.centerY())
+        for (i in 1..8) touch(MotionEvent.ACTION_MOVE, b.centerX() - i * b.width() / 16, b.centerY())
+        touch(MotionEvent.ACTION_UP, b.centerX() - b.width() / 2, b.centerY())
+        settle()
+    }
+
+    /** To another page: letters, symbols or the number pad. */
+    fun turn(to: Page) = apply {
+        val b = keys.findKey { it.kind == Kind.PAGE && it.page == to }!!.box
+        touch(MotionEvent.ACTION_DOWN, b.centerX(), b.centerY())
+        touch(MotionEvent.ACTION_UP, b.centerX(), b.centerY())
+        settle()
+    }
+
+    fun has(to: Page) = keys.findKey { it.kind == Kind.PAGE && it.page == to } != null
+
+    fun press(wait: Boolean = true, match: (Key) -> Boolean) {
+        val b = keys.findKey(match)!!.box
+        touch(MotionEvent.ACTION_DOWN, b.centerX(), b.centerY())
+        touch(MotionEvent.ACTION_UP, b.centerX(), b.centerY())
+        if (wait) settle()
+    }
+
+    fun erase() = press { it.kind == Kind.BACKSPACE }
+
+    /** The same field once more, as after any setText. */
+    fun again() {
+        val info = EditorInfo()
+        connect(info)
+        service.onStartInput(info, true)
+        service.onStartInputView(info, true)
+    }
+
+    /** What an app's own "numbers or letters" button does: the same field, asked for anew. */
+    fun become(type: Int) = apply {
+        edit.inputType = type
+        val info = EditorInfo()
+        connect(info)
+        service.onStartInput(info, true)
+        service.onStartInputView(info, true)
+        settle()
+    }
+
+    /** The person puts the cursor here, or marks this. */
+    fun select(from: Int, to: Int) = apply {
+        val (a, b) = edit.selectionStart to edit.selectionEnd
+        edit.setSelection(from, to)
+        service.onUpdateSelection(a, b, from, to, -1, -1)
+        settle()
+    }
+
+    val text get() = edit.text.toString()
+}

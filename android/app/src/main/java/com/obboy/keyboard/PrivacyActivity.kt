@@ -57,6 +57,7 @@ class PrivacyActivity : PageActivity() {
         Words.forget(this)
         ClipStore.of(this).wipe()
         EmojiStore.forget(this)
+        Pictures.forget(this)
         Recipes.removeAll(this)
         wear()
         lit(delete)
@@ -74,6 +75,7 @@ class PrivacyActivity : PageActivity() {
             R.string.kept_words to R.string.kept_words_note,
             R.string.kept_clips to R.string.kept_clips_note,
             R.string.kept_emoji to R.string.kept_emoji_note,
+            R.string.kept_pictures to R.string.kept_pictures_note,
             R.string.kept_themes to R.string.kept_themes_note,
             R.string.kept_never to R.string.kept_never_note,
             R.string.kept_voice to R.string.kept_voice_note,

@@ -9,14 +9,16 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 
-/** What can be said without letters: emoji, and faces made of signs. One bar below changes between them. */
+/** What can be said without letters: emoji, GIFs, stickers, and faces made of signs. One bar below changes between them. */
 @SuppressLint("ViewConstructor")
 class Drawer(context: Context, private val worn: Palette, private val listener: Listener) : Sheet(context, worn) {
-    interface Listener : Sheet.Listener, EmojiView.Listener, FaceView.Listener
+    interface Listener : Sheet.Listener, EmojiView.Listener, FaceView.Listener, PictureView.Listener
 
     /** In the order they stand on the bar. */
     enum class Part(val icon: Path.() -> Unit, val title: Int) {
         EMOJI(Icons.smile, R.string.emoji),
+        GIFS(Icons.gif, R.string.gifs),
+        STICKERS(Icons.sticker, R.string.stickers),
         FACES(Icons.face, R.string.faces),
     }
 
@@ -28,6 +30,8 @@ class Drawer(context: Context, private val worn: Palette, private val listener: 
     private val buttons = Part.entries.map { Button(it) }
 
     val emoji get() = page(Part.EMOJI) as EmojiView
+    val gifs get() = page(Part.GIFS) as PictureView
+    val stickers get() = page(Part.STICKERS) as PictureView
     val faces get() = page(Part.FACES) as FaceView
 
     init {
@@ -48,6 +52,7 @@ class Drawer(context: Context, private val worn: Palette, private val listener: 
     /** Made when it is first asked for: most people open one or two of them. */
     private fun page(p: Part): View = pages[p.ordinal] ?: when (p) {
         Part.EMOJI -> EmojiView(context, worn, listener)
+        Part.GIFS, Part.STICKERS -> PictureView(context, worn, p == Part.GIFS, listener)
         Part.FACES -> FaceView(context, worn, listener)
     }.also {
         it.feedback = feedback
@@ -56,12 +61,21 @@ class Drawer(context: Context, private val worn: Palette, private val listener: 
         room.addView(it, FrameLayout.LayoutParams(MATCH, MATCH))
     }
 
-    fun open(p: Part) {
+    /** Written for the GIFs and stickers. If there are none, those in the field go on them. */
+    private var words = ""
+
+    fun open(p: Part, words: String = "") {
+        this.words = words
+        turn(p)
+    }
+
+    private fun turn(p: Part) {
         part = p
         val front = page(p)
         when (front) {
             is EmojiView -> front.open()
             is FaceView -> front.open()
+            is PictureView -> front.open(words.ifEmpty { listener.wordsHere() }, written = words.isNotEmpty())
         }
         for (v in pages) v?.visibility = if (v === front) VISIBLE else INVISIBLE
         appear(front)
@@ -78,7 +92,7 @@ class Drawer(context: Context, private val worn: Palette, private val listener: 
 
         init {
             contentDescription = context.getString(part.title)
-            button(this) { if (this@Drawer.part != part) open(part) }
+            button(this) { if (this@Drawer.part != part) turn(part) }
         }
 
         override fun onDraw(c: Canvas) {

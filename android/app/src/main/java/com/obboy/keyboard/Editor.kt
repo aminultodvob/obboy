@@ -3,6 +3,7 @@ package com.obboy.keyboard
 import android.view.KeyEvent
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputContentInfo
 
 /**
  * Applies the core's results to the app's text field and tells the user's cursor moves
@@ -79,6 +80,11 @@ class Editor(private val connection: () -> InputConnection?) {
     }
 
     val hasSelection get() = start != end
+
+    /** Asks the field where the cursor is now. */
+    fun find() {
+        place()?.let(::at)
+    }
 
     fun begin(selectionStart: Int, selectionEnd: Int) {
         start = minOf(selectionStart, selectionEnd)
@@ -157,6 +163,14 @@ class Editor(private val connection: () -> InputConnection?) {
         ic.commitText(s, 1)
         put(s.length)
         ic.endBatchEdit()
+    }
+
+    /** Hands the app a picture. What is being written is finished first. False if the app does not take it. */
+    fun picture(p: InputContentInfo): Boolean = write {
+        val ic = connection() ?: return false
+        ic.finishComposingText()
+        drop()
+        return ic.commitContent(p, InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)
     }
 
     /** Moves the cursor by one letter, as long as [size] says. False if it cannot go further. */

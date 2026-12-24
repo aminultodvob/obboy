@@ -165,6 +165,10 @@ class FirstRunTest {
         val photo = File(Recipes.photos(app), "a.jpg").apply { writeText("x") }
         Recipes.save(app, Recipe.COLOURS[0].copy(id = "own-1", name = 0, label = "আমার", photo = photo))
         File(app.filesDir, "words").writeText("x")
+        Pictures.remember(app, Piece("gold", "আমি আসছি"), moving = true)
+        File(Pictures.own(app), "1.gif").writeText("GIF89a")
+        Pictures.folder(app).mkdirs()
+        File(Pictures.folder(app), "obboy-1.png").writeText("x")
         prefs.height = 115
         val a = Robolectric.buildActivity(PrivacyActivity::class.java).setup().get()
         a.press(R.string.wipe)
@@ -175,7 +179,8 @@ class FirstRunTest {
         Thread.sleep(200)
         idle(0)
         assertTrue(clips.all.isEmpty() && EmojiStore.recent(app).isEmpty() && Recipes.own(app).isEmpty())
-        val left = listOf(app.filesDir, Recipes.photos(app)).flatMap { d -> d.walk().filter { it.isFile }.toList() }
+        assertTrue(Pictures.recent(app, true).isEmpty() && Pictures.brought(app, true).isEmpty())
+        val left = listOf(app.filesDir, Recipes.photos(app), Pictures.folder(app)).flatMap { d -> d.walk().filter { it.isFile }.toList() }
         assertEquals("files left", emptyList<File>(), left)
         assertEquals("settings stay", 115, prefs.height)
     }
