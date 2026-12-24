@@ -1,29 +1,31 @@
 package com.obboy.keyboard
 
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 
 /** Our own line icons, on a 24 by 24 grid. */
 class Icons(private val density: Float) {
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        strokeWidth = 1.8f
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
     private val path = Path()
+    private val place = Matrix()
 
     fun draw(c: Canvas, x: Float, y: Float, color: Int, filled: Boolean = false, scale: Float = 1f, build: Path.() -> Unit) {
         line.color = color
         line.style = if (filled) Paint.Style.FILL_AND_STROKE else Paint.Style.STROKE
         path.rewind()
         path.build()
-        c.save()
+        // The path itself grows, not the canvas: before Android 9 it was painted small and then stretched, and came out blurred.
         val s = density * scale
-        c.translate(x - 12 * s, y - 12 * s)
-        c.scale(s, s)
+        place.setScale(s, s)
+        place.postTranslate(x - 12 * s, y - 12 * s)
+        path.transform(place)
+        line.strokeWidth = 1.8f * s
         c.drawPath(path, line)
-        c.restore()
     }
 
     companion object {

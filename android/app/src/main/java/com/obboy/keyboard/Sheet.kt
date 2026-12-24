@@ -3,11 +3,8 @@ package com.obboy.keyboard
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Path
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -142,10 +139,7 @@ abstract class Sheet(context: Context, worn: Palette) : LinearLayout(context) {
         setAutoSizeTextTypeUniformWithConfiguration(8, n, 1, TypedValue.COMPLEX_UNIT_DIP)
     }
 
-    protected fun pressable(color: Int, radius: Int) = RippleDrawable(
-        ColorStateList.valueOf(palette.pressed),
-        GradientDrawable().apply { setColor(color); cornerRadius = radius * density }, null,
-    )
+    protected fun pressable(color: Int, radius: Int) = pressable(color, radius * density, palette.pressed)
 
     protected fun <V : View> key(v: V): V = v.apply {
         background = pressable(palette.quietKey, 10)

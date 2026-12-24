@@ -2,7 +2,6 @@ package com.obboy.keyboard
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -37,15 +36,12 @@ class SizeView(context: Context, palette: Palette, private val listener: Listene
             orientation = VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(16), dp(10), dp(16), dp(12))
-            background = GradientDrawable().apply {
-                setColor(this@SizeView.palette.key)
-                cornerRadius = dp(22).toFloat()
-            }
+            background = box(this@SizeView.palette.key, dp(22).toFloat())
             elevation = dp(6).toFloat()
         }
         addView(card, LayoutParams(WRAP, WRAP))
         val handle = View(context).apply {
-            background = GradientDrawable().apply { setColor(this@SizeView.palette.accent); cornerRadius = dp(3).toFloat() }
+            background = box(this@SizeView.palette.accent, dp(3).toFloat())
         }
         card.addView(handle, LayoutParams(dp(40), dp(4)))
         card.addView(

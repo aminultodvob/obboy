@@ -4,9 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
-import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.provider.Settings
 import android.view.Gravity
@@ -15,6 +13,7 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -101,7 +100,8 @@ abstract class PageActivity : Activity() {
             v.progressTintList = ColorStateList.valueOf(p.accent)
             v.progressBackgroundTintList = ColorStateList.valueOf(p.hint)
         }
-        if (v.background != null && v.tag == CARD) v.background = card(p.chosen)
+        // What is written in stays bright while the cursor is there.
+        if (v.background != null && v.tag == CARD) v.background = if (v is EditText) box(p.chosen, 18 * density) else card(p.chosen)
         if (v is ImageView && v.tag == LOGO) {
             val name = if (Languages.isBangla(this)) R.drawable.name_bn to R.drawable.tip_bn else R.drawable.name_en to R.drawable.tip_en
             v.setImageDrawable(LayerDrawable(arrayOf(name.first to p.ink, name.second to if (p.dark) SUN_AT_NIGHT else SUN).map { (id, c) -> getDrawable(id)!!.mutate().apply { setTint(c) } }.toTypedArray()))
@@ -119,10 +119,7 @@ abstract class PageActivity : Activity() {
         }
     }
 
-    internal fun card(color: Int, round: Int = 18) = RippleDrawable(
-        ColorStateList.valueOf(worn?.pressed ?: Color.GRAY),
-        GradientDrawable().apply { setColor(color); cornerRadius = round * density }, null,
-    )
+    internal fun card(color: Int, round: Int = 18) = pressable(color, round * density, worn?.pressed ?: Color.GRAY)
 
     internal fun text(size: Float, string: Int = 0, bold: Boolean = false) = TextView(this).apply {
         textSize = size

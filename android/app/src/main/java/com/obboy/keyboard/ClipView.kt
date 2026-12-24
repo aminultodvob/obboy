@@ -3,7 +3,6 @@ package com.obboy.keyboard
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -88,7 +87,7 @@ class ClipView(
         }
         private val image = ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            background = GradientDrawable().apply { setColor(palette.ground); cornerRadius = dp(10).toFloat() }
+            background = box(palette.ground, dp(10).toFloat())
             clipToOutline = true
             contentDescription = context.getString(R.string.picture)
         }

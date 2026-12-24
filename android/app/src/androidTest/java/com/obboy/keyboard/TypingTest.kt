@@ -2,7 +2,12 @@ package com.obboy.keyboard
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.PixelFormat
 import android.graphics.Point
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.SystemClock
 import android.text.Editable
@@ -11,6 +16,7 @@ import android.text.TextWatcher
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -27,6 +33,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.regex.Pattern
+import kotlin.math.abs
 
 /** The installed keyboard, opened by the system, typed on by touching the screen. */
 @RunWith(AndroidJUnit4::class)
@@ -234,7 +241,9 @@ class TypingTest {
     }
 
     @Test fun copiedTextIsOneTapAway() {
-        val board = app.getSystemService(android.content.ClipboardManager::class.java)
+        lateinit var board: android.content.ClipboardManager
+        // Android 8 gives it only to a thread that waits for news.
+        test.runOnMainSync { board = app.getSystemService(android.content.ClipboardManager::class.java) }
         val secret = android.content.ClipData.newPlainText("", "secret-word").apply {
             description.extras = android.os.PersistableBundle().apply { putBoolean(ClipStore.SENSITIVE, true) }
         }
@@ -433,6 +442,14 @@ class TypingTest {
     @Test fun aPictureCopiedInAnotherApp() {
         openChat()
         device.findObject(By.pkg(chat).text("copy")).click()
+        if (Build.VERSION.SDK_INT == Build.VERSION_CODES.O) {
+            // Android 8.0 lets nobody open a picture that another app copied: "the system cannot issue a Uri permission grant".
+            SystemClock.sleep(3000)
+            test.runOnMainSync { assertEquals("offered, though it cannot be opened", null, view()!!.fresh) }
+            type("ami ")
+            assertNotNull("typing is broken", device.wait(Until.findObject(By.pkg(chat).text("আমি ")), WAIT))
+            return
+        }
         until("not offered") { view()!!.fresh?.picture != null }
         shot("chat-copied")
         tapChip()
@@ -509,6 +526,32 @@ class TypingTest {
         tapChip()
         assertEquals(whole, given(2))
         test.runOnMainSync { Shots.refuse(app) }
+    }
+
+    /** Android 8 took our round boxes for square ones, and a finger or the cursor in them coloured the corners too. */
+    @Test fun boxesAreRound() {
+        var seen = 0
+        fun look(v: View) {
+            val box = (v.background as? RippleDrawable)?.takeIf { it.numberOfLayers > 0 }?.getDrawable(0) as? GradientDrawable
+            if (box != null) {
+                seen++
+                assertTrue("$v says that it fills its corners", box.opacity != PixelFormat.OPAQUE)
+            }
+            if (v is ViewGroup) for (i in 0 until v.childCount) look(v.getChildAt(i))
+        }
+        test.runOnMainSync {
+            service().openClips()
+            windows().forEach(::look)
+        }
+        assertTrue("only $seen boxes", seen > 5)
+        // Just inside the corner of the field stands what is beside it.
+        val at = IntArray(2)
+        onField { it.getLocationOnScreen(at) }
+        SystemClock.sleep(1000)
+        val screen = test.uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
+        val y = at[1] + 2
+        val (inside, beside) = screen.getPixel(at[0] + 2, y) to screen.getPixel(at[0] - 6, y)
+        for (part in listOf(Color::red, Color::green, Color::blue)) assertTrue("the corner is coloured", abs(part(inside) - part(beside)) < 3)
     }
 
     @Test fun movingTheCursorWhileComposing() {

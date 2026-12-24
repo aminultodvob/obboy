@@ -43,6 +43,7 @@ class Drill(private val page: PageActivity, private val lesson: Lesson, layout: 
         minHeight = page.dp(56)
         textSize = 22f
         setHint(R.string.write_here)
+        defaultFocusHighlightEnabled = false
     }
 
     init {

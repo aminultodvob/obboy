@@ -4,7 +4,6 @@ import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.text.SpannableString
@@ -183,7 +182,7 @@ class SettingsActivity : PageActivity() {
             minimumHeight = dp(60)
             if (c.picture != null) addView(ImageView(context).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                background = GradientDrawable().apply { setColor(worn?.hint ?: 0); cornerRadius = 10 * density }
+                background = box(worn?.hint ?: 0, 10 * density)
                 clipToOutline = true
                 contentDescription = getString(R.string.picture)
                 clips.look(c, dp(64)) { setImageBitmap(it) }

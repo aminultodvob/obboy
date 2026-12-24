@@ -63,6 +63,7 @@ class MainActivity : PageActivity() {
             tag = CARD
             background = card(0)
             setHint(R.string.try_here)
+            defaultFocusHighlightEnabled = false
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minHeight = dp(56)

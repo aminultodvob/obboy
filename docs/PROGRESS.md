@@ -105,7 +105,7 @@ Since December 23: the height by dragging (↕ in the strip), a separate height 
 - **Four pages behind the smile**: emoji, GIFs, stickers, and faces made of signs like `:-)`. Each begins with those used last.
 - **GIFs and stickers** with Bangla words, 67 ready ones, and any words of the person's own in 64 looks. They are made on the phone. Pictures and GIFs from the phone can be added.
 - **A new screenshot** waits above the keys for five minutes, one tap away. The person shows the app the folder once. No permission to see photos.
-- **Copied pictures** wait there too, and stay in the clipboard for a day.
+- **Copied pictures** wait there too, and stay in the clipboard for a day. Not on Android 8.0: that Android lets no other app open them.
 - **All tools on one page**, behind the four squares at the start of the strip.
 - **A page to edit text**: move the cursor, mark, copy, cut, paste.
 - **One-handed use** with three buttons beside the keys: full width, other side, height.
