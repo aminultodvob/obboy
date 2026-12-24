@@ -307,6 +307,10 @@
                 style="@style/Option" />
 
             <TextView
+                android:id="@+id/shots"
+                style="@style/Option" />
+
+            <TextView
                 android:id="@+id/clips_empty"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

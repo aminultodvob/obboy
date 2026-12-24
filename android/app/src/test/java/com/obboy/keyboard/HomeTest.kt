@@ -4,8 +4,6 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
@@ -21,7 +19,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
-import java.io.File
 
 /** The front page has a door to every setting, and each page changes what it says it does. */
 @RunWith(RobolectricTestRunner::class)
@@ -104,16 +101,9 @@ class HomeTest {
     private fun shots(size: String) {
         val a = home()
         Prefs(a).hand = 2
-        save("home-$size", a.window.decorView)
-        save("keys-$size", page(SettingsActivity.Part.KEYS).window.decorView)
+        keep("home-$size", a.window.decorView)
+        keep("keys-$size", page(SettingsActivity.Part.KEYS).window.decorView)
         val themes = Robolectric.buildActivity(ThemesActivity::class.java).setup().get()
-        save("themes-page-$size", themes.window.decorView)
-    }
-
-    private fun save(name: String, v: View) {
-        val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
-        v.draw(Canvas(b))
-        val f = File(System.getProperty("shots")!!, "$name.png").apply { parentFile!!.mkdirs() }
-        f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        keep("themes-page-$size", themes.window.decorView)
     }
 }

@@ -1,33 +1,75 @@
 package com.obboy.keyboard
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.inputmethodservice.InputMethodService
 import android.os.Bundle
 import android.os.Looper
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnectionWrapper
 import android.view.inputmethod.InputContentInfo
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowClipboardManager
 import org.robolectric.util.ReflectionHelpers
+import org.robolectric.util.ReflectionHelpers.ClassParameter
 import java.util.concurrent.TimeUnit
+
+/** Another app copies this. A phone notes the time of day; Robolectric would note how long the phone has been on. */
+internal fun copied(clip: ClipData, at: Long = System.currentTimeMillis()) {
+    ReflectionHelpers.setField(clip.description, "mTimeStamp", at)
+    val board = ShadowClipboardManager::class.java
+    ReflectionHelpers.setStaticField(board, "clip", clip)
+    ReflectionHelpers.getStaticField<Collection<ClipboardManager.OnPrimaryClipChangedListener>>(board, "listeners").toList().forEach { it.onPrimaryClipChanged() }
+}
 
 /** The real service and its real keys, on a field like the one an app has. */
 internal class Phone {
-    val activity: Activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+    private val window = Robolectric.buildActivity(Activity::class.java).setup()
+    val activity: Activity = window.get()
     val service: ObboyService = Robolectric.buildService(ObboyService::class.java).create().get()
     val panel = service.onCreateInputView() as Panel
     val keys get() = panel.keys
     lateinit var edit: EditText
 
+    /** Where the app has its fields, above the keyboard. */
+    private val fields = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+
     init {
-        activity.setContentView(FrameLayout(activity).apply { addView(panel) })
+        activity.setContentView(FrameLayout(activity).apply {
+            addView(fields)
+            addView(panel, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM))
+        })
+    }
+
+    /** The field that is written in stands on the screen, with another one below it. */
+    fun show() = apply {
+        fields.addView(edit)
+        fields.addView(EditText(activity))
+        edit.requestFocus()
+        window.windowFocusChanged(true)
+        settle()
+        told = edit.selectionStart to edit.selectionEnd
+    }
+
+    private var told = 0 to 0
+
+    /** Android tells the keyboard where the cursor went. */
+    fun tell() = apply {
+        settle()
+        val now = edit.selectionStart to edit.selectionEnd
+        if (now != told) service.onUpdateSelection(told.first, told.second, now.first, now.second, -1, -1)
+        told = now
+        settle()
     }
 
     /** What kinds of pictures the app takes, and those it was given. */
@@ -48,9 +90,16 @@ internal class Phone {
     val sent = ArrayList<String>()
 
     /** As Android does it: once the app sets its text, the connection of before does nothing any more. */
-    private inner class Line(info: EditorInfo) : InputConnectionWrapper(edit.onCreateInputConnection(info), false) {
+    private inner class Line(info: EditorInfo) : InputConnectionWrapper(edit.onCreateInputConnection(info) ?: BaseInputConnection(edit, false), false) {
         var cut = false
-        override fun sendKeyEvent(e: KeyEvent) = !cut && super.sendKeyEvent(e).also { if (e.action == 0) sent += "key ${e.keyCode}" }
+        override fun sendKeyEvent(e: KeyEvent): Boolean {
+            if (cut) return false
+            if (e.action == 0) sent += "key ${e.keyCode}"
+            if (!edit.isAttachedToWindow) return super.sendKeyEvent(e)
+            // The way a key takes from a keyboard through the window to its views.
+            ReflectionHelpers.callInstanceMethod<Any>(ReflectionHelpers.callInstanceMethod<Any>(edit, "getViewRootImpl"), "dispatchKeyFromIme", ClassParameter.from(KeyEvent::class.java, e))
+            return true
+        }
         override fun performEditorAction(id: Int) = !cut && super.performEditorAction(id).also { sent += "action $id" }
         override fun commitText(t: CharSequence?, at: Int) = !cut && super.commitText(t, at)
         override fun setComposingText(t: CharSequence?, at: Int) = !cut && super.setComposingText(t, at)

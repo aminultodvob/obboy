@@ -20,7 +20,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.io.File
 import java.util.concurrent.TimeUnit
 
 /** What can be said without letters. */
@@ -63,10 +62,7 @@ class DrawerTest {
         return b
     }
 
-    private fun save(name: String, v: View) {
-        val b = look(v)
-        File(System.getProperty("shots")!!).apply { mkdirs() }.resolve("$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
+    private fun save(name: String, v: View) = keep(name, look(v))
 
     private fun View.named(name: Int): View? {
         if (contentDescription == context.getString(name)) return this
@@ -94,6 +90,21 @@ class DrawerTest {
             tap(p.drawer.faces, at)
             if (name == "রাগ") assertNotNull(p.drawer.faces.place { it == "ಠ_ಠ" })
         }
+    }
+
+    /** A phone set to Arabic turns its own pages around. The keyboard's lines are drawn from left to right and stay so. */
+    @Test @Config(qualifiers = "ar-ldrtl-w640dp-h360dp-land-xhdpi") fun aPhoneThatReadsFromRightToLeft() {
+        val p = panel()
+        assertEquals("the phone", View.LAYOUT_DIRECTION_RTL, activity.window.decorView.layoutDirection)
+        p.openDrawer(Drawer.Part.FACES)
+        idle(400)
+        save("drawer-arabic", p)
+        fun View.left() = IntArray(2).also(::getLocationInWindow)[0]
+        assertTrue("the four pages stand before the bar", p.drawer.named(R.string.faces)!!.left() < p.width / 2)
+        assertTrue("the eraser stands after it", p.drawer.named(R.string.erase)!!.left() > p.width / 2)
+        p.show(Panel.Layer.EDIT)
+        idle(400)
+        assertTrue("left is left", p.edit.named(R.string.edit_left)!!.left() < p.edit.named(R.string.edit_right)!!.left())
     }
 
     @Test fun eachFaceHasRoomAndNoneIsLost() {

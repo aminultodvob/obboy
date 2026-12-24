@@ -185,6 +185,86 @@ class Icons(private val density: Float) {
             lines(5f, 19f, 10.5f, 13.5f)
         }
         val back: Path.() -> Unit = { lines(14.5f, 5.5f, 8f, 12f, 14.5f, 18.5f) }
+        val up: Path.() -> Unit = { lines(5.5f, 15f, 12f, 8.5f, 18.5f, 15f) }
+        val down: Path.() -> Unit = { lines(5.5f, 9f, 12f, 15.5f, 18.5f, 9f) }
+
+        // ---- Working on what is written ----
+
+        /** The cursor, and the ways it can go. */
+        val edit: Path.() -> Unit = {
+            lines(12f, 5.4f, 12f, 18.6f)
+            lines(10f, 4.4f, 12f, 5.4f, 14f, 4.4f)
+            lines(10f, 19.6f, 12f, 18.6f, 14f, 19.6f)
+            lines(6.4f, 8.6f, 3f, 12f, 6.4f, 15.4f)
+            lines(17.6f, 8.6f, 21f, 12f, 17.6f, 15.4f)
+        }
+        val start: Path.() -> Unit = {
+            lines(4.5f, 6f, 4.5f, 18f)
+            lines(20f, 12f, 8.5f, 12f)
+            lines(13f, 7.5f, 8.5f, 12f, 13f, 16.5f)
+        }
+        val end: Path.() -> Unit = {
+            lines(19.5f, 6f, 19.5f, 18f)
+            lines(4f, 12f, 15.5f, 12f)
+            lines(11f, 7.5f, 15.5f, 12f, 11f, 16.5f)
+        }
+        /** Two lines of writing with a dashed frame around them. */
+        val all: Path.() -> Unit = {
+            corners(3.5f, 2.6f)
+            for (at in listOf(3.5f, 20.5f)) {
+                lines(10.6f, at, 13.4f, at)
+                lines(at, 10.6f, at, 13.4f)
+            }
+            lines(8f, 10f, 16f, 10f)
+            lines(8f, 14f, 13f, 14f)
+        }
+        val copy: Path.() -> Unit = {
+            addRoundRect(8.5f, 8.5f, 20.5f, 20.5f, 2.8f, 2.8f, CW)
+            moveTo(5.4f, 15.5f)
+            quadTo(3.5f, 15.2f, 3.5f, 12.8f)
+            lineTo(3.5f, 6.4f)
+            quadTo(3.5f, 3.5f, 6.4f, 3.5f)
+            lineTo(12.8f, 3.5f)
+            quadTo(15.2f, 3.5f, 15.5f, 5.4f)
+        }
+        val cut: Path.() -> Unit = {
+            addCircle(6.2f, 7f, 2.6f, CW)
+            addCircle(6.2f, 17f, 2.6f, CW)
+            lines(8.4f, 8.5f, 20.5f, 16.8f)
+            lines(8.4f, 15.5f, 20.5f, 7.2f)
+        }
+        val numbers: Path.() -> Unit = {
+            lines(2.8f, 9.2f, 5f, 7.4f, 5f, 16.6f)
+            moveTo(8.8f, 9.8f)
+            cubicTo(8.8f, 6.6f, 13.6f, 6.6f, 13.6f, 9.7f)
+            cubicTo(13.6f, 11.8f, 9.6f, 13.8f, 8.7f, 16.6f)
+            lineTo(13.9f, 16.6f)
+            lines(17f, 7.4f, 21.2f, 7.4f, 18.7f, 10.9f)
+            cubicTo(22.4f, 10.7f, 22.2f, 16.6f, 18.8f, 16.6f)
+            cubicTo(17.7f, 16.6f, 17f, 16.1f, 16.6f, 15.2f)
+        }
+        val picture: Path.() -> Unit = {
+            addRoundRect(3.5f, 4.5f, 20.5f, 19.5f, 3f, 3f, CW)
+            addCircle(8.6f, 9.4f, 1.5f, CW)
+            lines(4.2f, 17.2f, 9.4f, 13f, 12.4f, 15.4f, 16.2f, 11f, 20f, 14.8f)
+        }
+        /** What a camera sees, with the picture in it. */
+        val shot: Path.() -> Unit = {
+            corners(3.5f, 4.6f)
+            addCircle(12f, 12f, 3.4f, CW)
+        }
+
+        /** Four round corners, [edge] from the outside and [long] on each arm. */
+        private fun Path.corners(edge: Float, long: Float) {
+            for (x in listOf(edge, 24f - edge)) for (y in listOf(edge, 24f - edge)) {
+                val h = if (x < 12f) 1f else -1f
+                val v = if (y < 12f) 1f else -1f
+                moveTo(x + h * (long + .4f), y)
+                lineTo(x + h * 2.4f, y)
+                quadTo(x, y, x, y + v * 2.4f)
+                lineTo(x, y + v * (long + .4f))
+            }
+        }
 
         fun enter(a: KeyboardView.Action): Path.() -> Unit = when (a) {
             KeyboardView.Action.NEW_LINE -> ({

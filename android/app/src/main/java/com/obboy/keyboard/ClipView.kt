@@ -2,6 +2,8 @@ package com.obboy.keyboard
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -9,6 +11,7 @@ import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.FrameLayout
 import android.widget.GridView
+import android.widget.ImageView
 import android.widget.LinearLayout
 
 /** Everything copied lately, as cards. Tap one to paste it. */
@@ -41,7 +44,9 @@ class ClipView(
     init {
         header(R.string.clips, clear) { listener.closeSheet() }
         val grid = GridView(context).apply {
-            numColumns = 2
+            // Two on most phones. In any of them a phone number stays in one piece.
+            numColumns = GridView.AUTO_FIT
+            columnWidth = dp(150)
             horizontalSpacing = dp(7)
             verticalSpacing = dp(7)
             stretchMode = GridView.STRETCH_COLUMN_WIDTH
@@ -56,6 +61,14 @@ class ClipView(
         middle.addView(empty, FrameLayout.LayoutParams(MATCH, MATCH))
         addView(middle, LayoutParams(MATCH, 0, 1f))
         footer(R.string.clips_note, listener)
+    }
+
+    /** The pictures among them, for as long as somebody looks. */
+    private val pictures = HashMap<String, Bitmap?>()
+
+    override fun onVisibilityChanged(changed: View, visibility: Int) {
+        super.onVisibilityChanged(changed, visibility)
+        if (visibility != VISIBLE) pictures.clear()
     }
 
     fun refresh() {
@@ -73,12 +86,19 @@ class ClipView(
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), 0, 0, 0)
         }
+        private val image = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply { setColor(palette.ground); cornerRadius = dp(10).toFloat() }
+            clipToOutline = true
+            contentDescription = context.getString(R.string.picture)
+        }
         private val pin = icon(Icons.pin, palette.hint, R.string.pin) { clip?.let(store::pin) }
 
         init {
             background = pressable(palette.chosen, 14)
             layoutParams = android.widget.AbsListView.LayoutParams(MATCH, dp(84))
             addView(body, LayoutParams(0, MATCH, 1f))
+            addView(image, LayoutParams(0, MATCH, 1f).apply { setMargins(dp(6), dp(6), 0, dp(6)) })
             val side = LinearLayout(context).apply { orientation = VERTICAL }
             side.addView(pin, LayoutParams(dp(38), 0, 1f))
             side.addView(icon(Icons.cross, palette.hint, R.string.remove, .7f) { clip?.let(store::remove) }, LayoutParams(dp(38), 0, 1f))
@@ -89,6 +109,16 @@ class ClipView(
         fun show(c: Clip) {
             clip = c
             body.text = c.text.take(200)
+            body.visibility = if (c.picture == null) VISIBLE else GONE
+            image.visibility = if (c.picture == null) GONE else VISIBLE
+            image.setImageBitmap(c.picture?.let(pictures::get))
+            if (c.picture != null && c.picture !in pictures) {
+                pictures[c.picture] = null
+                store.look(c, dp(84)) {
+                    pictures[c.picture] = it
+                    if (clip === c) image.setImageBitmap(it)
+                }
+            }
             pin.colour = if (c.pinned) palette.accent else palette.hint
             pin.filled = c.pinned
             pin.contentDescription = context.getString(if (c.pinned) R.string.unpin else R.string.pin)

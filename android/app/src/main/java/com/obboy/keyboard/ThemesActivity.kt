@@ -30,7 +30,7 @@ class ThemesActivity : PageActivity() {
             addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         }
         setContentView(root)
-        spread { l, t, r, b ->
+        spread(MOST) { l, t, r, b ->
             root.setPadding(l, t, r, 0)
             scroll.setPadding(dp(14), 0, dp(14), b + dp(20))
         }
@@ -93,7 +93,7 @@ class ThemesActivity : PageActivity() {
                 addView(pen, FrameLayout.LayoutParams(dp(44), dp(44), android.view.Gravity.TOP or android.view.Gravity.END))
             }
         }
-        val columns = ThemeCard.columns(resources.configuration.screenWidthDp.toFloat(), 172)
+        val columns = ThemeCard.columns(resources.configuration.screenWidthDp.coerceAtMost(MOST).toFloat(), 172)
         for (line in views.chunked(columns)) list.addView(LinearLayout(this).apply {
             for (v in line) addView(v, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             repeat(columns - line.size) { addView(View(context), LinearLayout.LayoutParams(0, 1, 1f)) }
@@ -109,5 +109,10 @@ class ThemesActivity : PageActivity() {
     override fun onResume() {
         super.onResume()
         if (Recipes.own(this) !== shown) fill() else if (wear()) cards.forEach { it.on(worn!!) }
+    }
+
+    private companion object {
+        /** Pictures can fill more of a tablet than lines of text. */
+        const val MOST = 1000
     }
 }

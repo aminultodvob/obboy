@@ -6,7 +6,6 @@ import android.app.Application
 import android.content.ClipData
 import android.content.Intent
 import android.content.pm.ApplicationInfo
-import android.content.pm.ResolveInfo
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -248,7 +247,7 @@ class FirstRunTest {
         v.draw(c)
         c.translate(0f, top.toFloat())
         keys.draw(c)
-        write(name, b)
+        keep(name, b)
     }
 
     /** [long]: as tall as the page is, to see what one has to scroll to. */
@@ -259,14 +258,7 @@ class FirstRunTest {
             v.measure(View.MeasureSpec.makeMeasureSpec(v.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(v.width * 5, View.MeasureSpec.EXACTLY))
             v.layout(0, 0, v.measuredWidth, v.measuredHeight)
         }
-        val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
-        v.draw(Canvas(b))
-        write(name, b)
-    }
-
-    private fun write(name: String, b: Bitmap) {
-        val f = File(System.getProperty("shots")!!, "$name.png").apply { parentFile!!.mkdirs() }
-        f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        keep(name, v)
     }
 }
 

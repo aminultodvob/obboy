@@ -138,10 +138,7 @@ class ThemesTest {
 
     private fun save(name: String, v: View) {
         shadowOf(Looper.getMainLooper()).idle()
-        val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
-        v.draw(Canvas(b))
-        val dir = File(System.getProperty("shots")!!).apply { mkdirs() }
-        File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        keep(name, v)
     }
 
     private fun unreadable(p: Palette): String {

@@ -8,12 +8,14 @@ import android.graphics.Canvas
 import android.graphics.Path
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.LinearLayout
+import android.widget.Space
 import android.widget.TextView
 
 /** A panel that stands where the keys are: a title, its contents, and the way back. */
@@ -29,7 +31,7 @@ abstract class Sheet(context: Context, worn: Palette) : LinearLayout(context) {
         fun backspace()
     }
 
-    private val density = resources.displayMetrics.density
+    private val density = resources.unit
     protected fun dp(v: Int) = (v * density).toInt()
 
     init {
@@ -39,52 +41,68 @@ abstract class Sheet(context: Context, worn: Palette) : LinearLayout(context) {
         isClickable = true
     }
 
-    protected fun header(title: Int, action: View, close: () -> Unit) = addView(
-        row(
+    /** A phone on its side has no height to give away, so there all stands in one line at the top. */
+    protected val low = resources.low
+    private lateinit var top: LinearLayout
+
+    /** [action] is what else can be done here, if anything. */
+    protected fun header(title: Int, action: View = Space(context), close: () -> Unit) {
+        top = row(
             icon(Icons.back, palette.quiet, R.string.back, act = close) to LayoutParams(dp(46), MATCH),
             text(16f, palette.ink, 600).apply {
                 setText(title)
                 gravity = Gravity.CENTER_VERTICAL
-            } to LayoutParams(0, MATCH, 1f),
+            } to if (low) LayoutParams(WRAP, MATCH) else LayoutParams(0, MATCH, 1f),
             action to LayoutParams(WRAP, MATCH),
-        ),
-        LayoutParams(MATCH, dp(46)),
-    )
+        )
+        addView(top, LayoutParams(MATCH, dp(46)))
+    }
 
-    protected fun footer(note: Int, listener: Listener) = addView(
-        row(
-            button(key(text(15.5f, palette.quiet, 600).apply { setText(R.string.letters) })) { listener.closeSheet() }
-                to LayoutParams(dp(64), dp(40)),
-            text(12.5f, palette.hint).apply {
-                setText(note)
-                gravity = Gravity.CENTER
-                setPadding(dp(6), 0, dp(6), 0)
-            } to LayoutParams(0, MATCH, 1f),
-            eraser(listener) to LayoutParams(dp(64), dp(40)),
-        ).apply {
-            gravity = Gravity.CENTER_VERTICAL
+    /** The way back to the letters, a [note], and an eraser. Gives back the note, for it may change. */
+    protected fun footer(note: Int, listener: Listener): TextView {
+        val said = text(12.5f, palette.hint).apply {
+            setText(note)
+            gravity = Gravity.CENTER
             setPadding(dp(6), 0, dp(6), 0)
-        },
-        LayoutParams(MATCH, dp(50)),
-    )
+        }
+        if (low) return said.also {
+            top.addView(it, top.childCount - 1, LayoutParams(0, MATCH, 1f))
+            top.addView(eraser(listener), LayoutParams(dp(54), MATCH))
+        }
+        addView(
+            row(
+                button(key(text(15.5f, palette.quiet, 600).apply { setText(R.string.letters) })) { listener.closeSheet() }
+                    to LayoutParams(dp(64), dp(40)),
+                said to LayoutParams(0, MATCH, 1f),
+                eraser(listener) to LayoutParams(dp(64), dp(40)),
+            ).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(6), 0, dp(6), 0)
+            },
+            LayoutParams(MATCH, dp(50)),
+        )
+        return said
+    }
 
-    /** Erases as soon as it is touched, and goes on for as long as it is held, like the one among the keys. */
-    @SuppressLint("ClickableViewAccessibility") // A click without a finger erases once.
-    protected fun eraser(listener: Listener): View = key(IconView(Icons.backspace, palette.quiet, 1f)).apply {
-        contentDescription = context.getString(R.string.erase)
+    protected fun eraser(listener: Listener): View = repeating(key(IconView(Icons.backspace, palette.quiet, 1f)), listener::backspace)
+        .apply { contentDescription = context.getString(R.string.erase) }
+
+    /** Acts as soon as it is touched, and goes on for as long as it is held, like the erase key among the letters. */
+    @SuppressLint("ClickableViewAccessibility") // A click without a finger acts once.
+    protected fun <V : View> repeating(view: V, act: () -> Unit): V = view.apply {
         val again = object : Runnable {
             override fun run() {
-                listener.backspace()
+                act()
                 postDelayed(this, AGAIN)
             }
         }
-        setOnClickListener { listener.backspace() }
+        setOnClickListener { act() }
         setOnTouchListener { v, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     v.isPressed = true
                     feedback.tap()
-                    listener.backspace()
+                    act()
                     v.postDelayed(again, HELD)
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -111,10 +129,17 @@ abstract class Sheet(context: Context, worn: Palette) : LinearLayout(context) {
     }
 
     protected fun text(size: Float, color: Int, weight: Int = 450) = TextView(context).apply {
-        textSize = size
+        textSize = size * resources.grown
         setTextColor(color)
         typeface = Fonts.get(context, Fonts.BANGLA, weight.coerceAtLeast(500))
         includeFontPadding = false
+    }
+
+    /** On one line, whatever the phone's own letters are. A long name is written smaller, never cut. */
+    protected fun TextView.fit(most: Float) {
+        maxLines = 1
+        val n = (most * resources.grown).toInt()
+        setAutoSizeTextTypeUniformWithConfiguration(8, n, 1, TypedValue.COMPLEX_UNIT_DIP)
     }
 
     protected fun pressable(color: Int, radius: Int) = RippleDrawable(
@@ -124,6 +149,12 @@ abstract class Sheet(context: Context, worn: Palette) : LinearLayout(context) {
 
     protected fun <V : View> key(v: V): V = v.apply {
         background = pressable(palette.quietKey, 10)
+        if (this is TextView) gravity = Gravity.CENTER
+    }
+
+    /** Stands out from the page in every theme. */
+    protected fun <V : View> card(v: V): V = v.apply {
+        background = pressable(palette.chosen, 14)
         if (this is TextView) gravity = Gravity.CENTER
     }
 

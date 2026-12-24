@@ -40,12 +40,17 @@ enum class Door : Thing { BRING, MORE }
 object Pictures {
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "pictures") }
     private val main = Handler(Looper.getMainLooper())
-    private const val DAY = 24 * 60 * 60_000L
+    private const val HOUR = 60 * 60_000L
+    private const val DAY = 24 * HOUR
     private const val RECENT = 24
+
+    /** The shorter side of a photo that has to be written anew. */
+    private const val LARGE = 1600
 
     const val GIF = "image/gif"
     const val WEBP = "image/webp"
     const val PNG = "image/png"
+    const val JPEG = "image/jpeg"
 
     /** What WhatsApp calls a sticker: 512 pixels square, and no more than 100 KB. */
     const val STICKER = "image/webp.wasticker"
@@ -55,8 +60,8 @@ object Pictures {
     fun open(context: Context) = context.getSystemService(UserManager::class.java).isUserUnlocked
 
     fun folder(context: Context) = File(context.cacheDir, "pictures")
-    private fun uri(context: Context, file: File): Uri =
-        Uri.Builder().scheme("content").authority("${context.packageName}.pictures").path(file.name).build()
+    fun authority(context: Context) = "${context.packageName}.pictures"
+    private fun uri(context: Context, file: File): Uri = Uri.Builder().scheme("content").authority(authority(context)).path(file.name).build()
 
     /** What to make for a field that takes [field]. Null if it has no use for any of it. */
     fun type(field: Array<String>?, moving: Boolean): String? = (if (moving) listOf(GIF) else listOf(STICKER, WEBP, PNG)).firstOrNull { ours ->
@@ -64,17 +69,40 @@ object Pictures {
         field.orEmpty().any { if (ours == STICKER) it == ours else ClipDescription.compareMimeTypes(ours, it) }
     }
 
+    /** The same for a picture that is there already, of the kind [has]. As it is where that will do. */
+    fun kind(field: Array<String>?, has: String): String? = listOf(has, PNG, JPEG, WEBP).firstOrNull { ours ->
+        ours in ENDINGS && field.orEmpty().any { ClipDescription.compareMimeTypes(ours, it) }
+    }
+
+    /** What we can keep and hand on, and how such files end. */
+    val ENDINGS = mapOf(GIF to "gif", PNG to "png", JPEG to "jpg", WEBP to "webp")
+
     /** Makes a file of the kind [type] and hands over its address on the main thread, or null if it could not be made. */
-    fun make(context: Context, what: Thing, type: String, done: (Uri?) -> Unit) = worker.execute {
+    fun make(context: Context, what: Thing, type: String, done: (Uri?) -> Unit) = make(context, type, done) { write(context, what, type, it) }
+
+    /** Hands on the picture at [from], which is of the kind [has]. */
+    fun copy(context: Context, from: Uri, has: String, type: String, done: (Uri?) -> Unit) = make(context, type, done) { to ->
+        if (type == has) context.contentResolver.openInputStream(from)!!.use { input -> to.outputStream().use(input::copyTo) }
+        else to.outputStream().use { Photos.upright(context, from, LARGE)!!.compress(if (type == PNG) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 92, it) }
+    }
+
+    private fun make(context: Context, type: String, done: (Uri?) -> Unit, write: (File) -> Unit) = worker.execute {
         val made = runCatching {
-            val folder = folder(context).apply { mkdirs() }
-            // An app may still be reading what was sent a moment ago, so files stay for a day.
-            val now = System.currentTimeMillis()
-            folder.listFiles()?.forEach { if (now - it.lastModified() > DAY) it.delete() }
-            val ending = when (type) { GIF -> "gif"; PNG -> "png"; else -> "webp" }
-            uri(context, File(folder, "obboy-$now.$ending").also { write(context, what, type, it) })
+            val file = File(folder(context).apply { mkdirs() }, "obboy-${System.currentTimeMillis()}.${ENDINGS[type] ?: "webp"}")
+            write(file)
+            uri(context, file)
         }.getOrNull()
         main.post { done(made) }
+    }
+
+    private var cleaned = 0L
+
+    /** An app may still be reading what was sent a moment ago, so files stay for a day. Called often, does it seldom. */
+    fun clean(context: Context) {
+        val now = System.currentTimeMillis()
+        if (now - cleaned in 0..HOUR) return
+        cleaned = now
+        worker.execute { folder(context).listFiles()?.forEach { if (now - it.lastModified() > DAY) it.delete() } }
     }
 
     private fun write(context: Context, what: Thing, type: String, to: File) {
@@ -213,12 +241,7 @@ class PictureProvider : ContentProvider() {
         return ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
-    override fun getType(uri: Uri): String = when (uri.lastPathSegment?.substringAfterLast('.')) {
-        "gif" -> Pictures.GIF
-        "png" -> Pictures.PNG
-        "jpg" -> "image/jpeg"
-        else -> Pictures.WEBP
-    }
+    override fun getType(uri: Uri): String = uri.lastPathSegment?.substringAfterLast('.').let { end -> Pictures.ENDINGS.entries.firstOrNull { it.value == end }?.key ?: Pictures.WEBP }
 
     override fun query(uri: Uri, projection: Array<String>?, selection: String?, args: Array<String>?, order: String?): Cursor {
         val f = file(uri)

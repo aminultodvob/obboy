@@ -1,8 +1,6 @@
 package com.obboy.keyboard
 
 import android.app.Activity
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.os.Looper
 import android.text.InputType
 import android.view.View
@@ -147,10 +145,7 @@ class WordsTest {
             v.layout(0, 0, v.measuredWidth, v.measuredHeight)
             v.update(s.second, false, r.strip, r.next)
             shadowOf(Looper.getMainLooper()).idle()
-            val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
-            v.draw(Canvas(b))
-            val file = File(System.getProperty("shots")!!, "words-$i.png").apply { parentFile!!.mkdirs() }
-            file.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            keep("words-$i", v)
         }
     }
 }

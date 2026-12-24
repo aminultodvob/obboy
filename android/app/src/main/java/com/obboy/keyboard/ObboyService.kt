@@ -33,6 +33,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     private val unlocked = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = clips.load()
     }
+    private val shots by lazy { Shots(this, ::offer) }
     private val speech by lazy { Voice(this, this) }
     private var panel: Panel? = null
     private var search: EmojiSearch? = null
@@ -59,6 +60,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         clipboard.removePrimaryClipChangedListener(copied)
         unregisterReceiver(unlocked)
         clips.changed = {}
+        shots.stop()
         words.close()
         speech.stop()
         main.removeCallbacksAndMessages(null)
@@ -231,9 +233,21 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
             lookAtClipboard()
             showClips()
             begin(attribute, false)
+            open = true
             Pictures.arrived()?.let(::openPictures)
+            // The keys come first.
+            main.post(::watchScreen)
         }
     }
+
+    /** Pictures of the screen are looked for only while the keyboard is open, where one could be sent. */
+    private fun watchScreen() {
+        if (open && !Fields.isPrivate(info) && takes(Pictures.PNG)) shots.start() else shots.stop()
+        Pictures.clean(this)
+    }
+
+    /** The keys are there. */
+    private var open = false
 
     private fun show(v: KeyboardView, r: Core.Result) {
         v.slides = Fields.takesLayouts(info)
@@ -264,11 +278,14 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         } else if (!editor.selectionChanged(oldSelStart, oldSelEnd, newSelStart, newSelEnd)) return
         speech.stop()
         lookAround()
+        selected()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
         view?.cancelAll()
         speech.stop()
+        open = false
+        shots.stop()
         words.save()
         super.onFinishInputView(finishingInput)
     }
@@ -372,18 +389,116 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
 
     override fun hand(which: Int) {
         prefs.hand = which
+        if (which != 0) prefs.thumb = which
         view?.hand = which
+    }
+
+    // ---- The tools ----
+
+    override fun openTools() {
+        speech.stop()
+        panel?.show(Panel.Layer.TOOLS)
+    }
+
+    override fun isOn(t: ToolsView.Tool): Boolean? = when (t) {
+        ToolsView.Tool.HAND -> prefs.hand != 0
+        ToolsView.Tool.NUMBERS -> prefs.numberRow
+        ToolsView.Tool.CORRECTS -> prefs.smart
+        ToolsView.Tool.SHOTS -> Shots.isOn(this)
+        else -> null
+    }
+
+    override fun isHere(t: ToolsView.Tool) = when (t) {
+        ToolsView.Tool.HAND, ToolsView.Tool.NUMBERS -> !resources.low
+        ToolsView.Tool.CORRECTS -> corrects() != null
+        ToolsView.Tool.VOICE -> canHear()
+        // What stands in a password field is nobody's business, not even ours.
+        ToolsView.Tool.EDIT, ToolsView.Tool.GIFS, ToolsView.Tool.STICKERS -> !Fields.isSecret(info)
+        else -> true
+    }
+
+    override fun use(t: ToolsView.Tool) {
+        when (t) {
+            ToolsView.Tool.CLIPS -> openClips()
+            ToolsView.Tool.EDIT -> {
+                panel?.show(Panel.Layer.EDIT)
+                selected()
+            }
+            ToolsView.Tool.GIFS -> openPictures(true)
+            ToolsView.Tool.STICKERS -> openPictures(false)
+            ToolsView.Tool.THEMES -> openThemes()
+            ToolsView.Tool.HAND -> {
+                hand(if (prefs.hand == 0) prefs.thumb else 0)
+                closeSheet()
+            }
+            ToolsView.Tool.SIZE -> openSize()
+            ToolsView.Tool.NUMBERS -> {
+                prefs.numberRow = !prefs.numberRow
+                view?.numberRow = prefs.numberRow
+                closeSheet()
+            }
+            ToolsView.Tool.CORRECTS -> {
+                closeSheet()
+                autocorrect()
+            }
+            ToolsView.Tool.SHOTS -> page(ShotsActivity::class.java)
+            ToolsView.Tool.VOICE -> {
+                closeSheet()
+                voice()
+            }
+            ToolsView.Tool.SETTINGS -> menu(KeyboardView.Menu.SETTINGS)
+        }
+    }
+
+    /** A page of the app, in place of the keyboard. */
+    private fun page(p: Class<*>) {
+        requestHideSelf(0)
+        startActivity(Intent(this, p).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    // ---- Working on what is written ----
+
+    override fun go(way: EditView.Way, marking: Boolean) {
+        val forward = way == EditView.Way.RIGHT || way == EditView.Way.DOWN || way == EditView.Way.END
+        if (info.inputType == 0) return editor.sendKey(
+            when (way) {
+                EditView.Way.LEFT -> KeyEvent.KEYCODE_DPAD_LEFT
+                EditView.Way.RIGHT -> KeyEvent.KEYCODE_DPAD_RIGHT
+                EditView.Way.UP -> KeyEvent.KEYCODE_DPAD_UP
+                EditView.Way.DOWN -> KeyEvent.KEYCODE_DPAD_DOWN
+                EditView.Way.START -> KeyEvent.KEYCODE_MOVE_HOME
+                EditView.Way.END -> KeyEvent.KEYCODE_MOVE_END
+            },
+        )
+        ready()
+        val moved = when (way) {
+            EditView.Way.START, EditView.Way.END -> editor.edge(forward, marking)
+            else if editor.hasSelection && !marking -> true.also { editor.release(atEnd = forward) }
+            EditView.Way.UP, EditView.Way.DOWN -> editor.line(forward, marking)
+            else if marking -> editor.stretch(forward) { core.step(it, back = !forward) }
+            else -> editor.step(forward) { core.step(it, back = !forward) }
+        }
+        if (!moved) return
+        lookAround()
+        selected()
+    }
+
+    override fun edit(deed: EditView.Deed) {
+        ready()
+        editor.menu(deed.action)
+        if (deed == EditView.Deed.COPY || deed == EditView.Deed.CUT) panel?.edit?.say(R.string.edit_copied)
+        lookAround()
+    }
+
+    private fun selected() {
+        panel?.run { if (front == Panel.Layer.EDIT) edit.selected(editor.hasSelection) }
     }
 
     // ---- Voice ----
 
     override fun voice() {
         if (speech.on) return speech.stop()
-        if (!Voice.allowed(this)) {
-            requestHideSelf(0)
-            startActivity(Intent(this, VoiceActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return
-        }
+        if (!Voice.allowed(this)) return page(VoiceActivity::class.java)
         speech.start(Voice.language(layout))
     }
 
@@ -442,9 +557,45 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     private fun inPrivate() = Fields.isPrivate(info) && (isInputViewShown || currentInputStarted && info.inputType != 0)
 
     private fun showClips() {
-        view?.fresh = if (Fields.isPrivate(info)) null else clips.fresh()?.text
+        offer()
         panel?.run { if (front == Panel.Layer.CLIPS) clips.refresh() }
     }
+
+    /** What a tap on the thing offered above the keys does with it. */
+    private var take: () -> Unit = {}
+
+    /** What was copied, or the picture of the screen that was taken, whichever came last. Pictures only where they can be sent. */
+    private fun offer() {
+        val v = view ?: return
+        val shot = shots.fresh?.takeIf { takes(it.type) }
+        val clip = clips.fresh()
+        v.fresh = when {
+            Fields.isPrivate(info) -> null
+            // Some phones copy each picture of the screen by themselves. It is one and the same.
+            shot != null && (clip == null || clip.at < shot.at + SAME) -> {
+                take = { hand(shot) }
+                KeyboardView.Fresh(getString(R.string.shots), shot.small)
+            }
+            shots.asks && (clip == null || clip.picture != null) -> {
+                take = { page(ShotsActivity::class.java) }
+                KeyboardView.Fresh(getString(R.string.shots_offer), icon = Icons.shot)
+            }
+            clip == null || clip.picture != null && !takes(clip.type) -> null
+            else -> {
+                take = { paste(clip) }
+                if (clip.picture == null) KeyboardView.Fresh(clip.text.take(FRESH_WORDS)) else KeyboardView.Fresh(getString(R.string.picture), clip.small, Icons.picture)
+            }
+        }
+    }
+
+    private fun hand(shot: Shot) {
+        shots.used(shot.at)
+        clips.fresh()?.let { if (it.picture != null && it.at < shot.at + SAME) clips.used(it) }
+        send(shot.uri, shot.type)
+    }
+
+    /** Whether the field takes a picture of this kind, as it is or changed into another. */
+    private fun takes(type: String) = Pictures.kind((outside ?: info).contentMimeTypes, type) != null
 
     override fun openClips() {
         speech.stop()
@@ -473,8 +624,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     }
 
     override fun makeTheme() {
-        requestHideSelf(0)
-        startActivity(Intent(this, MakerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        page(MakerActivity::class.java)
     }
 
     override fun choose(p: Palette) {
@@ -500,11 +650,15 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
 
     // ---- Clipboard, pasting ----
 
-    override fun pasteFresh() {
-        clips.fresh()?.let(::paste)
-    }
+    override fun pasteFresh() = take()
 
     override fun paste(c: Clip) {
+        if (c.picture != null) {
+            clips.used(c)
+            shots.used(c.at + SAME)
+            closeSheet()
+            return send(Uri.fromFile(clips.file(c)), c.type)
+        }
         ready()
         editor.paste(c.text)
         apply(core.cursorMoved(if (Fields.isSecret(info)) "" else editor.textBefore()))
@@ -627,18 +781,31 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         val field = info
         Pictures.make(this, what, type) { made ->
             done()
-            when {
-                made == null -> Toast.makeText(this, R.string.picture_failed, Toast.LENGTH_SHORT).show()
-                // The person has gone somewhere else meanwhile.
-                !sameField(field) || !currentInputStarted -> return@make
-                taken != null && give(made, type) -> Unit
-                else -> {
-                    requestHideSelf(0)
-                    startActivity(Pictures.share(made, type))
-                }
-            }
-            if (made != null && !Fields.isPrivate(field)) Pictures.remember(this, what, moving)
+            if (handOver(made, type, field, taken == null) && !Fields.isPrivate(field)) Pictures.remember(this, what, moving)
         }
+    }
+
+    /** A picture that is there already: copied, or taken of the screen. */
+    private fun send(from: Uri, has: String) {
+        val type = Pictures.kind(info.contentMimeTypes, has)
+        val field = info
+        Pictures.copy(this, from, has, type ?: has) { handOver(it, type ?: has, field, type == null) }
+    }
+
+    /** The app gets the picture at [made], or if it takes none the person says where it goes. False if nothing came of it. */
+    private fun handOver(made: Uri?, type: String, field: EditorInfo, share: Boolean): Boolean {
+        when {
+            made == null -> Toast.makeText(this, R.string.picture_failed, Toast.LENGTH_SHORT).show()
+            // The person has gone somewhere else meanwhile.
+            !sameField(field) || !currentInputStarted -> Unit
+            !share && give(made, type) -> return true
+            else -> {
+                requestHideSelf(0)
+                startActivity(Pictures.share(made, type))
+                return true
+            }
+        }
+        return false
     }
 
     private fun give(made: Uri, type: String): Boolean {
@@ -666,6 +833,12 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     private companion object {
         /** Long enough for an app to put the cursor back after setting its text. */
         const val LOOK_AGAIN = 80L
+
+        /** A picture that was copied and one that was taken so close together are the same. */
+        const val SAME = 6_000L
+
+        /** More of a copied text is not shown. */
+        const val FRESH_WORDS = 60
 
         /** Longer lines would be too small on a picture. */
         const val MOST_WORDS = 48

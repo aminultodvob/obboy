@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -116,16 +117,22 @@ class MakerActivity : PageActivity() {
         private fun dp(v: Float) = v * density
     }
 
+    /** All four in one size. Large letters on a small phone make them a little smaller, so that no name is cut. */
     private fun tabRow() = LinearLayout(this).apply {
-        listOf(R.string.maker_ground, R.string.maker_keys, R.string.maker_side, R.string.maker_shape).forEachIndexed { i, name ->
-            val t = text(14.5f, name).apply {
+        val names = listOf(R.string.maker_ground, R.string.maker_keys, R.string.maker_side, R.string.maker_shape)
+        for ((i, name) in names.withIndex()) {
+            val t = text(14.5f, name, bold = true).apply {
                 gravity = Gravity.CENTER
                 maxLines = 1
+                setPadding(dp(4), 0, dp(4), 0)
                 setOnClickListener { tab = i; fill() }
             }
             tabs += t
-            addView(t, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
+            addView(t, LinearLayout.LayoutParams(WRAP_CONTENT, MATCH_PARENT, 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
         }
+        val room = resources.displayMetrics.widthPixels - dp(28 + 14 * names.size + 4)
+        val need = tabs.sumOf { it.paint.measureText("${it.text}").toDouble() }.toFloat()
+        if (need > room) for (t in tabs) t.setTextSize(TypedValue.COMPLEX_UNIT_PX, t.textSize * room / need)
     }
 
     /** Puts the theme on the preview and on this page, and shows the controls of the open tab. */

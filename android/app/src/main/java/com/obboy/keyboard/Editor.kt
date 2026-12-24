@@ -1,5 +1,7 @@
 package com.obboy.keyboard
 
+import android.os.SystemClock
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
@@ -177,8 +179,7 @@ class Editor(private val connection: () -> InputConnection?) {
     fun step(forward: Boolean, size: (CharSequence) -> Int): Boolean = write {
         val ic = connection() ?: return false
         if (!known) return false
-        if (composing > 0) ic.finishComposingText()
-        drop()
+        close(ic)
         val text = (if (forward) ic.getTextAfterCursor(CONTEXT, 0) else ic.getTextBeforeCursor(CONTEXT, 0)) ?: ""
         val n = size(text)
         if (n == 0) return false
@@ -189,6 +190,92 @@ class Editor(private val connection: () -> InputConnection?) {
         return true
     }
 
+    // ---- For the page that works on what is written ----
+
+    /** What is being written is finished, so that something else can be done with the text. */
+    fun close(): Unit = write { connection()?.let(::close) }
+
+    private fun close(ic: InputConnection) {
+        if (composing > 0) ic.finishComposingText()
+        drop()
+    }
+
+    /** The end of the selection that stays where it is while the other one moves. */
+    private var fixed = UNKNOWN
+
+    /** Decides which end that is: the one it was, or if the person selected this by hand, the one further from the move. */
+    private fun fix(forward: Boolean) {
+        if (start == end) fixed = start
+        else if (fixed != start && fixed != end) fixed = if (forward) start else end
+    }
+
+    private fun InputConnection.select(from: Int, to: Int) {
+        start = minOf(from, to)
+        end = maxOf(from, to)
+        setSelection(start, end)
+    }
+
+    /** Lets go of what is selected, at its end or its start. */
+    fun release(atEnd: Boolean): Unit = write {
+        val at = if (atEnd) end else start
+        connection()?.select(at, at)
+    }
+
+    /** Selects one letter more or less, as long as [size] says. False if it cannot go further. */
+    fun stretch(forward: Boolean, size: (CharSequence) -> Int): Boolean = write {
+        val ic = connection() ?: return false
+        if (!known) return false
+        close(ic)
+        fix(forward)
+        val moving = if (fixed == start) end else start
+        val text = when {
+            // Back over what is already selected.
+            forward && moving < fixed -> ic.getSelectedText(0)?.take(CONTEXT)
+            !forward && moving > fixed -> ic.getSelectedText(0)?.takeLast(CONTEXT)
+            forward -> ic.getTextAfterCursor(CONTEXT, 0)
+            else -> ic.getTextBeforeCursor(CONTEXT, 0)
+        }
+        val n = size(text ?: "")
+        if (n == 0) return false
+        ic.select(fixed, maxOf(0, if (forward) moving + n else moving - n))
+        return true
+    }
+
+    /** To the very end of the text or its start. When [marking] everything on the way is selected. */
+    fun edge(atEnd: Boolean, marking: Boolean): Boolean = write {
+        val ic = connection() ?: return false
+        if (!known) return false
+        close(ic)
+        val to = if (atEnd) end + (ic.getTextAfterCursor(FAR, 0) ?: return false).length else 0
+        if (marking) fix(atEnd) else fixed = to
+        ic.select(fixed, to)
+        return true
+    }
+
+    /** A line up or down. Only the app knows where its lines break, so it gets the key for it. */
+    fun line(down: Boolean, marking: Boolean): Boolean {
+        val ic = connection() ?: return false
+        write { close(ic) }
+        val rest = if (down) ic.getTextAfterCursor(NEAR, 0) else ic.getTextBeforeCursor(NEAR, 0)
+        // Where the text ends the key would lead into the app's next field.
+        if (rest != null && rest.length < NEAR && '\n' !in rest) return rest.isNotEmpty() && edge(down, marking)
+        if (marking && known) {
+            fix(down)
+            // The app moves the end that was named last.
+            if (start != end) write { ic.setSelection(fixed, if (fixed == start) end else start) }
+        }
+        sendKey(if (down) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP, marking)
+        return true
+    }
+
+    /** Select all, copy, cut or paste: the app does it, as when its own menu is used. */
+    fun menu(action: Int) {
+        close()
+        connection()?.performContextMenuAction(action)
+    }
+
+    // ---- Sliding from the erase key ----
+
     /** Where the cursor stood when marking began. */
     private var anchor = UNKNOWN
 
@@ -198,8 +285,7 @@ class Editor(private val connection: () -> InputConnection?) {
         if (!known) return false
         if (anchor == UNKNOWN) {
             if (start != end) return false
-            if (composing > 0) ic.finishComposingText()
-            drop()
+            close(ic)
             anchor = end
         }
         // Read from where the mark began, whatever is marked now.
@@ -256,10 +342,19 @@ class Editor(private val connection: () -> InputConnection?) {
     /** The character right of the cursor, 0 if there is none. */
     fun after(): Int = connection()?.getTextAfterCursor(2, 0)?.takeIf { it.isNotEmpty() }?.let { Character.codePointAt(it, 0) } ?: 0
 
-    fun sendKey(code: Int) {
+    /** A key of an ordinary keyboard, for apps that listen to those, and with [shift] held down if need be. */
+    fun sendKey(code: Int, shift: Boolean = false) {
         val ic = connection() ?: return
-        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
-        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+        val now = SystemClock.uptimeMillis()
+        val meta = if (shift) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
+        fun send(action: Int, code: Int) = ic.sendKeyEvent(
+            // The finger is still on the glass: without this the app would think it had left it for real keys.
+            KeyEvent(now, now, action, code, 0, meta, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE),
+        )
+        if (shift) send(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT)
+        send(KeyEvent.ACTION_DOWN, code)
+        send(KeyEvent.ACTION_UP, code)
+        if (shift) send(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SHIFT_LEFT)
     }
 
     companion object {
@@ -267,5 +362,9 @@ class Editor(private val connection: () -> InputConnection?) {
         const val CONTEXT = 64
         /** As far back as words can be marked in one go. */
         private const val MARKED = 1000
+
+        /** Hardly any line on a phone is shorter. */
+        private const val NEAR = 14
+        private const val FAR = 100_000
     }
 }

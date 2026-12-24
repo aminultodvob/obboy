@@ -1,8 +1,6 @@
 package com.obboy.keyboard
 
 import android.app.Activity
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -19,7 +17,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.io.File
 import java.util.concurrent.TimeUnit
 
 /** The height by dragging, upright and on the side, and larger letters. */
@@ -81,13 +78,6 @@ class SizeTest {
         }
     }
 
-    private fun save(name: String, v: View) {
-        val dir = File(System.getProperty("shots")!!).apply { mkdirs() }
-        val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
-        v.draw(Canvas(b))
-        File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
-
     @Test fun theKeyboardFollowsTheFinger() {
         val r = Rig()
         val before = r.panel.height
@@ -132,7 +122,7 @@ class SizeTest {
         r.press(R.string.size_usual)
         repeat(2) { r.press(R.string.size_less) }
         assertEquals(90, prefs.heightNow)
-        save("size-land", r.panel)
+        keep("size-land", r.panel)
         RuntimeEnvironment.setQualifiers("+port")
         assertEquals("upright it is as it was", 115, prefs.heightNow)
     }
@@ -141,19 +131,19 @@ class SizeTest {
         for (theme in listOf("muslin", "kohl")) {
             if (theme == "kohl") RuntimeEnvironment.setQualifiers("+night")
             val r = Rig()
-            save("tools-$theme", r.panel)
+            keep("tools-$theme", r.panel)
             r.panel.show(Panel.Layer.SIZE)
             r.settle()
-            save("size-$theme", r.panel)
+            keep("size-$theme", r.panel)
         }
         RuntimeEnvironment.setQualifiers("+bn-notnight")
-        Rig().run { panel.show(Panel.Layer.SIZE); settle(); save("size-bn", panel) }
+        Rig().run { panel.show(Panel.Layer.SIZE); settle(); keep("size-bn", panel) }
         prefs.large = true
         for ((name, layout) in listOf("avro" to Core.PHONETIC, "probhat" to Core.PROBHAT, "english" to Core.ENGLISH)) {
             val r = Rig()
             r.panel.keys.update(layout, false, listOf("আমরা", "আমরাই", "amra"))
             r.settle()
-            save("large-$name", r.panel)
+            keep("large-$name", r.panel)
         }
     }
 }

@@ -2,10 +2,15 @@ package com.obboy.keyboard
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Shader
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
@@ -39,6 +44,8 @@ class KeyboardView(
         /** To the next layout, or with -1 to the one before. */
         fun language(step: Int)
         fun openEmoji()
+        /** All that the keyboard can do besides typing. */
+        fun openTools() = Unit
         fun openClips()
         fun openThemes()
         /** Lets the height be dragged. */
@@ -99,8 +106,9 @@ class KeyboardView(
         var since = SystemClock.uptimeMillis()
     }
 
-    private val landscape = resources.displayMetrics.run { widthPixels > heightPixels }
-    private val density = resources.displayMetrics.density
+    /** No room for a row of numbers, nor any need of one hand. */
+    private val low = resources.low
+    private val density = resources.unit
     private fun dp(v: Float) = v * density
 
     /** For the strip above the keys. */
@@ -125,10 +133,7 @@ class KeyboardView(
     /** The candidates are guesses at the next word: they share the strip with the tools. */
     private var guessing = false
 
-    /** The tools were asked for while guesses were in their place. */
-    private var tools = false
-
-    private enum class Tool { MORE, CLIPS, HAND, SIZE, AUTO, THEMES, SETTINGS, VOICE, GLOBE }
+    private enum class Tool { MORE, CLIPS, AUTO, THEMES, SETTINGS, VOICE, GLOBE }
 
     /** What stands on the strip now, and where its middle is. */
     private var shown: List<Pair<Tool, Float>> = emptyList()
@@ -148,7 +153,7 @@ class KeyboardView(
     /** 1 leaves room at the right for a left thumb, 2 the other way round. */
     var hand = 0
         set(v) {
-            field = if (landscape) 0 else v
+            field = if (low) 0 else v
             requestLayout()
             place()
             invalidate()
@@ -160,8 +165,10 @@ class KeyboardView(
     /** There is no room for it when the phone is on its side. */
     var numberRow = false
         set(v) {
-            field = v && !landscape
+            if (field == (v && !low)) return
+            field = v && !low
             requestLayout()
+            rebuild()
         }
     var languageKey = false
     /** Height of the keys against the usual. */
@@ -183,13 +190,20 @@ class KeyboardView(
             invalidate()
         }
     private val wordSize get() = dp(if (large) WORD * 1.15f else WORD)
-    /** Something copied a moment ago, offered for pasting with one tap. */
-    var fresh: String? = null
+
+    /** Offered with one tap, in place of anything else, until the person types: [words], or a [picture] and what it is. */
+    data class Fresh(val words: String, val picture: Bitmap? = null, val icon: (Path.() -> Unit)? = null)
+
+    /** Something copied, or a picture of the screen taken, a moment ago. */
+    var fresh: Fresh? = null
         set(v) {
-            field = v?.take(60)?.replace('\n', ' ')?.trim()
+            if (field == v) return
+            field = v
+            offered = v != null
             layOut()
             invalidate()
         }
+    private var offered = false
     private val chip = RectF()
     /** What the tools leave free. */
     private val middle = RectF()
@@ -251,7 +265,7 @@ class KeyboardView(
         shift = if (capital) Shift.AUTO else Shift.OFF
         candidates = emptyList()
         guessing = false
-        tools = false
+        offered = fresh != null
         rebuild()
     }
 
@@ -261,7 +275,6 @@ class KeyboardView(
         val newShift = if (shift == Shift.OFF || shift == Shift.AUTO) auto else shift
         this.candidates = candidates
         guessing = next && candidates.isNotEmpty()
-        tools = false
         layOut()
         if (layout != this.layout || newShift != shift) {
             if (layout != this.layout) {
@@ -402,7 +415,7 @@ class KeyboardView(
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         val m = resources.displayMetrics
         // Never more than about 47% of the screen, 55% when it is on its side.
-        val most = m.heightPixels * (if (landscape) .55f else .47f) - strip
+        val most = m.heightPixels * (if (low) .55f else .47f) - strip
         val lines = if (numberRow) 4 + NUMBER_ROW else 4f
         // The owner of the phone may go beyond that, but the app must stay visible.
         usual = min(dp(54f) * lines, most)
@@ -449,11 +462,16 @@ class KeyboardView(
         }
     }
 
-    /** The room beside the keys when they stand to one side. */
-    private val spare get() = if (hand == 0) 0f else (width - 2 * side) * .19f
+    /** The room beside the keys when they stand to one side. On a tablet they are as wide as a phone, for no thumb reaches further. */
+    private val spare get() = if (hand == 0) 0f else (width - 2 * side).let { max(it * .19f, it - dp(HAND)) }
 
-    /** The middle of that room. */
-    private val spareX get() = if (hand == 2) side + spare / 2 + dp(2f) else width - side - spare / 2 - dp(2f)
+    /** What the buttons take of that room, next to the keys, and the middle of it. */
+    private val beside get() = min(spare, dp(88f))
+    private val besideX get() = if (hand == 2) stripFrom + beside / 2 + dp(2f) else stripTo - beside / 2 - dp(2f)
+
+    /** The strip stays above the keys and their buttons. */
+    private val stripFrom get() = side + if (hand == 2) spare - beside else 0f
+    private val stripTo get() = width - side - if (hand == 1) spare - beside else 0f
 
     /**
      * The key meant by a finger. Near an edge, the letter more likely to come next wins, though
@@ -513,7 +531,9 @@ class KeyboardView(
             shown.forEach { (t, x) ->
                 add(10 + t.ordinal, resources.getString(toolName(t)), RectF(x - half, 0f, x + half, strip)) { tapTool(t) }
             }
-            if (freshShown) add(2, resources.getString(R.string.paste, fresh), RectF(chip)) { listener.pasteFresh() }
+            if (freshShown) fresh?.let { f ->
+                add(2, if (f.picture == null && f.icon == null) resources.getString(R.string.paste, f.words) else f.words, RectF(chip)) { listener.pasteFresh() }
+            }
             if (!tooling) candidates.forEachIndexed { i, s ->
                 add(30 + i, s, RectF(edges[i], 0f, edges[i + 1], strip)) { listener.pick(i) }
             }
@@ -521,12 +541,12 @@ class KeyboardView(
             add(3, resources.getString(R.string.back), RectF(0f, 0f, resultsLeft(), strip)) { listener.closeSearch() }
             search?.results?.forEachIndexed { i, e ->
                 val left = resultsLeft() + resultCell * i
-                if (left + resultCell < width) add(30 + i, e.base, RectF(left, 0f, left + resultCell, strip)) { listener.pick(i) }
+                if (left + resultCell < stripTo) add(30 + i, e.base, RectF(left, 0f, left + resultCell, strip)) { listener.pick(i) }
             }
         }
-        if (spare > 0f) for ((i, name) in listOf(R.string.hand_both, R.string.hand_other).withIndex()) {
-            val top = strip + area / 2 * i
-            add(4 + i, resources.getString(name), RectF(spareX - spare / 2, top, spareX + spare / 2, top + area / 2)) { tapBeside(top + 1) }
+        if (spare > 0f) Beside.entries.forEachIndexed { i, b ->
+            val top = strip + area / Beside.entries.size * i
+            add(4 + i, resources.getString(b.title), RectF(besideX - beside / 2, top, besideX + beside / 2, top + area / Beside.entries.size)) { act(b) }
         }
         val upper = shift != Shift.OFF
         keys.forEachIndexed { i, k ->
@@ -539,8 +559,6 @@ class KeyboardView(
     private fun toolName(t: Tool) = when (t) {
         Tool.MORE -> R.string.tools
         Tool.CLIPS -> R.string.clips
-        Tool.HAND -> if (hand == 0) R.string.hand_one else R.string.hand_both
-        Tool.SIZE -> R.string.size
         Tool.AUTO -> if (corrects == true) R.string.smart_turn_off else R.string.smart_turn_on
         Tool.THEMES -> R.string.themes
         Tool.SETTINGS -> R.string.settings
@@ -611,6 +629,9 @@ class KeyboardView(
     /** For tests: the middles of the buttons in the strip, from the left. */
     fun toolPlaces() = shown.map { it.second }
 
+    /** For tests: the middle of what is offered for one tap, or null if nothing is. */
+    fun chipPlace(): Pair<Float, Float>? = if (freshShown) chip.centerX() to chip.centerY() else null
+
     /** For tests. */
     fun findKey(match: (Key) -> Boolean): Key? = keys.firstOrNull(match)
 
@@ -648,12 +669,22 @@ class KeyboardView(
             invalidate()
             return
         }
-        if (spare > 0f && abs(x - spareX) < spare / 2) return tapBeside(y)
+        if (spare > 0f && y > strip && abs(x - besideX) < beside / 2) {
+            pressed = Beside.entries[((y - strip) / (area / Beside.entries.size)).toInt().coerceIn(Beside.entries.indices)]
+            stripDown = id
+            invalidate()
+            return
+        }
         val held = touches.values.firstOrNull { it.key.kind == Kind.SHIFT }
         held?.chorded = true
         val key = aim(x, y) ?: return
         val t = Touch(key, x, y, held != null || shift != Shift.OFF)
         touches[id] = t
+        // From here on the words matter more.
+        if (offered && key.kind != Kind.PAGE) {
+            offered = false
+            layOut()
+        }
         fading.remove(key)
         feedback.key(key.kind)
         when (key.kind) {
@@ -880,6 +911,7 @@ class KeyboardView(
         fading.clear()
         stripDown = -1
         aimed = null
+        pressed = null
         invalidate()
     }
 
@@ -895,7 +927,7 @@ class KeyboardView(
         fun yes(act: () -> Unit) = true.also { act() }
         fun span(left: Float, right: Float) = RectF(left, 0f, right, strip)
         search?.let { s ->
-            if (x < side + dp(36f)) return Aim(span(0f, side + dp(36f))) { search != null && yes(listener::closeSearch) }
+            if (x < stripFrom + dp(36f)) return Aim(span(0f, stripFrom + dp(36f))) { search != null && yes(listener::closeSearch) }
             val n = ((x - resultsLeft()) / resultCell).toInt()
             val e = s.results.getOrNull(n).takeIf { x > resultsLeft() } ?: return null
             val left = resultsLeft() + resultCell * n
@@ -910,8 +942,8 @@ class KeyboardView(
             return Aim(span(at - half, at + half)) { shown.any { it.first == t } && yes { tapTool(t) } }
         }
         if (freshShown && chip.contains(x, y)) {
-            val text = fresh
-            return Aim(RectF(chip)) { freshShown && fresh == text && yes(listener::pasteFresh) }
+            val what = fresh
+            return Aim(RectF(chip)) { freshShown && fresh == what && yes(listener::pasteFresh) }
         }
         if (tooling) return null
         val i = edges.indexOfFirst { x < it } - 1
@@ -925,9 +957,17 @@ class KeyboardView(
     /** What was touched, not what is there now: words come and go while the finger is down. */
     private fun tapStrip(x: Float, y: Float) {
         val a = aimed
+        val b = pressed
         stripDown = -1
         aimed = null
+        pressed = null
         invalidate()
+        if (b != null) {
+            // Sliding onto the keys takes this one back too.
+            if (abs(x - besideX) > beside / 2 + dp(SLACK)) return
+            feedback.tap()
+            return act(b)
+        }
         // Sliding off takes the tap back.
         if (a == null || y > strip || x < a.place.left - dp(SLACK) || x > a.place.right + dp(SLACK)) return
         if (a.act()) feedback.tap()
@@ -935,14 +975,8 @@ class KeyboardView(
 
     private fun tapTool(t: Tool) {
         when (t) {
-            Tool.MORE -> {
-                tools = true
-                layOut()
-                invalidate()
-            }
+            Tool.MORE -> listener.openTools()
             Tool.CLIPS -> listener.openClips()
-            Tool.HAND -> listener.hand(if (hand == 0) 2 else 0)
-            Tool.SIZE -> listener.openSize()
             Tool.AUTO -> listener.autocorrect()
             Tool.THEMES -> listener.openThemes()
             Tool.SETTINGS -> listener.menu(Menu.SETTINGS)
@@ -951,13 +985,17 @@ class KeyboardView(
         }
     }
 
-    /** Beside the narrow keys: to the other side, or back to full width. */
-    private fun tapBeside(y: Float) {
-        feedback.tap()
-        listener.hand(if (y < strip + area / 2) 0 else 3 - hand)
+    /** In the room beside the narrow keys, from the top. */
+    private enum class Beside(val title: Int) { WIDE(R.string.hand_both), OTHER(R.string.hand_other), SIZE(R.string.size) }
+    private var pressed: Beside? = null
+
+    private fun act(b: Beside) = when (b) {
+        Beside.WIDE -> listener.hand(0)
+        Beside.OTHER -> listener.hand(3 - hand)
+        Beside.SIZE -> listener.openSize()
     }
 
-    private val tooling get() = candidates.isEmpty() || tools
+    private val tooling get() = candidates.isEmpty() || offered
     private val freshShown get() = tooling && fresh != null && chip.width() > 0f
 
     /** Tools, or words between two tools, or words alone. Longer words get more room. */
@@ -966,22 +1004,22 @@ class KeyboardView(
         val tools = tooling
         val leading = when {
             // Something to paste needs the room more.
-            tools -> listOfNotNull(Tool.CLIPS, Tool.HAND.takeIf { !landscape }, Tool.SIZE.takeIf { fresh == null }, Tool.AUTO.takeIf { fresh == null && corrects != null })
+            tools -> listOfNotNull(Tool.MORE, Tool.CLIPS, Tool.AUTO.takeIf { fresh == null && corrects != null })
             guessing -> listOf(Tool.MORE)
             else -> emptyList()
         }
         val end = listOfNotNull(
-            Tool.THEMES.takeIf { tools }, Tool.SETTINGS.takeIf { tools },
+            Tool.THEMES.takeIf { tools && fresh == null }, Tool.SETTINGS.takeIf { tools && fresh == null },
             Tool.VOICE.takeIf { hears && (tools || guessing) }, Tool.GLOBE.takeIf { switcher },
         )
-        val edge = side + dp(2f)
+        val edge = dp(2f)
         // On a very narrow screen the themes give way. They are in the settings too.
-        val most = ((width - 2 * edge) / cell).toInt()
+        val most = ((stripTo - stripFrom - 2 * edge) / cell).toInt()
         val trailing = if (width > 0 && leading.size + end.size > most) end - Tool.THEMES else end
-        shown = leading.mapIndexed { i, t -> t to edge + cell * (i + .5f) } +
-            trailing.mapIndexed { i, t -> t to width - edge - cell * (trailing.size - i - .5f) }
-        val left = if (leading.isEmpty()) side else edge + cell * leading.size
-        val right = width - if (trailing.isEmpty()) side else edge + cell * trailing.size
+        shown = leading.mapIndexed { i, t -> t to stripFrom + edge + cell * (i + .5f) } +
+            trailing.mapIndexed { i, t -> t to stripTo - edge - cell * (trailing.size - i - .5f) }
+        val left = stripFrom + if (leading.isEmpty()) 0f else edge + cell * leading.size
+        val right = stripTo - if (trailing.isEmpty()) 0f else edge + cell * trailing.size
         middle.set(left, 0f, right, strip)
         val wide = candidates.mapIndexed { i, s ->
             face(s, i == 0 && !guessing).run {
@@ -1035,7 +1073,7 @@ class KeyboardView(
         val y = strip / 2 + dp(2f)
         search?.let { return drawSearch(c, y, it) }
         if (voice != Voice.State.OFF) return drawVoice(c, y)
-        said?.let { return word(c, it, width / 2f, y, dp(15.5f), above.ink, true, width - 2 * side - dp(24f)) }
+        said?.let { return word(c, it, (stripFrom + stripTo) / 2, y, dp(15.5f), above.ink, true, stripTo - stripFrom - dp(24f)) }
         if (!tooling) candidates.forEachIndexed { i, s ->
             val first = i == 0 && !guessing
             val x = (edges[i] + edges[i + 1]) / 2
@@ -1051,15 +1089,13 @@ class KeyboardView(
             val icon = when (t) {
                 Tool.MORE -> Icons.more
                 Tool.CLIPS -> Icons.clipboard
-                Tool.HAND -> Icons.hand
-                Tool.SIZE -> Icons.height
                 Tool.AUTO -> if (corrects == true) Icons.corrects else Icons.exact
                 Tool.THEMES -> Icons.palette
                 Tool.SETTINGS -> Icons.sliders
                 Tool.VOICE -> Icons.microphone
                 Tool.GLOBE -> Icons.globe
             }
-            icons.draw(c, x, y, if (t == Tool.HAND && hand > 0 || t == Tool.AUTO && corrects == true) above.accent else above.quiet, build = icon)
+            icons.draw(c, x, y, if (t == Tool.AUTO && corrects == true) above.accent else above.quiet, build = icon)
         }
         chip.setEmpty()
         if (tooling) fresh?.let { drawChip(c, y, it) }
@@ -1067,7 +1103,7 @@ class KeyboardView(
 
     /** The strip while the phone listens: what to do, how loud it hears, and a tap to stop. */
     private fun drawVoice(c: Canvas, y: Float) {
-        val x = width - side - dp(2f + TOOL / 2)
+        val x = stripTo - dp(2f + TOOL / 2)
         val moving = android.animation.ValueAnimator.areAnimatorsEnabled()
         fill.shader = null
         if (voice.hearing) {
@@ -1082,7 +1118,7 @@ class KeyboardView(
         } else {
             icons.draw(c, x, y, above.hint, build = Icons.microphone)
         }
-        val left = side + dp(10f)
+        val left = stripFrom + dp(10f)
         val right = x - dp(30f)
         val text = resources.getString(
             when (voice) {
@@ -1117,23 +1153,35 @@ class KeyboardView(
         if (moving) postInvalidateOnAnimation()
     }
 
-    /** Two buttons in the room beside the keys. */
+    /** Three round buttons in the room beside the keys. */
     private fun drawBeside(c: Canvas) {
         if (spare == 0f) return
-        for ((y, icon) in listOf(strip + area * .25f to Icons.expand, strip + area * .75f to if (hand == 2) Icons.back else Icons.forward)) {
-            icons.draw(c, spareX, y, palette.quiet, scale = 1.1f, build = icon)
+        val each = area / Beside.entries.size
+        val r = min(dp(21f), min(beside / 2 - dp(5f), each / 2 - dp(4f)))
+        Beside.entries.forEachIndexed { i, b ->
+            val y = strip + each * (i + .5f)
+            rect.set(besideX - r, y - r, besideX + r, y + r)
+            skin.round(c, rect, if (pressed == b) 1f else 0f)
+            icons.draw(
+                c, besideX, y, palette.quiet, scale = r / dp(21f),
+                build = when (b) {
+                    Beside.WIDE -> Icons.expand
+                    Beside.OTHER -> if (hand == 2) Icons.back else Icons.forward
+                    Beside.SIZE -> Icons.height
+                },
+            )
         }
     }
 
-    private val boxWidth get() = min(dp(124f), (width - 2 * side) * .36f)
-    private fun resultsLeft() = side + dp(36f) + boxWidth + dp(6f)
+    private val boxWidth get() = min(dp(124f), (stripTo - stripFrom) * .36f)
+    private fun resultsLeft() = stripFrom + dp(36f) + boxWidth + dp(6f)
     private val resultCell = dp(41f)
     private val searchHint = resources.getString(R.string.emoji_search)
 
     /** A way back, what is typed, and what it finds, best first. */
     private fun drawSearch(c: Canvas, y: Float, s: Search) {
-        icons.draw(c, side + dp(18f), y, above.quiet, build = Icons.back)
-        val left = side + dp(36f)
+        icons.draw(c, stripFrom + dp(18f), y, above.quiet, build = Icons.back)
+        val left = stripFrom + dp(36f)
         val h = dp(17f)
         fill.shader = null
         fill.color = above.chosen
@@ -1157,12 +1205,12 @@ class KeyboardView(
             c.drawRect(at, y - dp(9f), at + dp(1.5f), y + dp(9f), fill)
         }
         c.save()
-        c.clipRect(resultsLeft(), 0f, width - side, strip)
+        c.clipRect(resultsLeft(), 0f, stripTo, strip)
         pen.textSize = dp(27f)
         val drop = -(pen.fontMetrics.ascent + pen.fontMetrics.descent) / 2
         s.results.forEachIndexed { i, e ->
             val at = resultsLeft() + resultCell * (i + .5f)
-            if (at < width) c.drawText(e.base, at, y + drop, pen)
+            if (at < stripTo) c.drawText(e.base, at, y + drop, pen)
         }
         c.restore()
         if (!empty && s.results.isEmpty()) {
@@ -1172,20 +1220,36 @@ class KeyboardView(
 
     private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
 
-    private fun drawChip(c: Canvas, y: Float, s: String) {
+    /** The words of it, or a small picture and what it is. */
+    private fun drawChip(c: Canvas, y: Float, f: Fresh) {
+        val s = f.words.take(60).replace('\n', ' ').trim()
         val p = face(s, false)
         p.textSize = dp(14.5f)
         val room = middle.width() - dp(8f)
         if (room < dp(56f)) return
-        val shown = android.text.TextUtils.ellipsize(s, android.text.TextPaint(p), room - dp(28f), android.text.TextUtils.TruncateAt.END)
-        val wide = p.measureText(shown.toString()) + dp(28f)
+        val before = if (f.picture != null || f.icon != null) dp(38f) else dp(14f)
+        val shown = android.text.TextUtils.ellipsize(s, android.text.TextPaint(p), room - before - dp(14f), android.text.TextUtils.TruncateAt.END).toString()
+        val wide = p.measureText(shown) + before + dp(14f)
         val left = middle.left + (room - wide) / 2 + dp(4f)
-        chip.set(left, y - dp(15.5f), left + wide, y + dp(15.5f))
+        val r = dp(16.5f)
+        chip.set(left, y - r, left + wide, y + r)
         fill.shader = null
         fill.color = above.chosen
-        c.drawRoundRect(chip, dp(15.5f), dp(15.5f), fill)
-        word(c, shown.toString(), chip.centerX(), y, dp(14.5f), above.ink, false, wide)
+        c.drawRoundRect(chip, r, r, fill)
+        if (f.picture != null) {
+            rect.set(left + dp(6f), y - dp(12.5f), left + dp(31f), y + dp(12.5f))
+            thumb.shader = shaded.takeIf { it.first === f.picture }?.second ?: BitmapShader(f.picture, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).also { shaded = f.picture to it }
+            thumbAt.setScale(rect.width() / f.picture.width, rect.height() / f.picture.height)
+            thumbAt.postTranslate(rect.left, rect.top)
+            thumb.shader.setLocalMatrix(thumbAt)
+            c.drawRoundRect(rect, dp(6f), dp(6f), thumb)
+        } else if (f.icon != null) icons.draw(c, left + dp(20f), y, above.accent, scale = .85f, build = f.icon)
+        word(c, shown, left + before + (wide - before - dp(14f)) / 2, y, dp(14.5f), above.ink, false, wide)
     }
+
+    private val thumb = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val thumbAt = Matrix()
+    private var shaded: Pair<Bitmap?, Shader?> = null to null
 
     private fun drawKey(c: Canvas, k: Key, glow: Float) {
         val b = k.box
@@ -1421,6 +1485,9 @@ class KeyboardView(
     }
 
     companion object {
+        /** The keys for one hand are no wider than this. */
+        private const val HAND = 420f
+
         /** The room of one tool on the strip, in dp. */
         private const val TOOL = 42f
         /** How far beside a word in the strip the finger may lift. */

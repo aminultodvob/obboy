@@ -17,9 +17,9 @@ class Panel(
     private val host: Host,
     private val makeKeys: (Palette) -> KeyboardView,
 ) : FrameLayout(context) {
-    interface Host : Drawer.Listener, ClipView.Listener, ThemeView.Listener, SizeView.Listener, WordBox.Listener
+    interface Host : Drawer.Listener, ToolsView.Listener, EditView.Listener, ClipView.Listener, ThemeView.Listener, SizeView.Listener, WordBox.Listener
 
-    enum class Layer { KEYS, DRAWER, CLIPS, THEMES, SIZE }
+    enum class Layer { KEYS, DRAWER, TOOLS, EDIT, CLIPS, THEMES, SIZE }
 
     lateinit var palette: Palette
         private set
@@ -27,6 +27,8 @@ class Panel(
         private set
     val drawer get() = layer(Layer.DRAWER) as Drawer
     val emoji get() = drawer.emoji
+    val tools get() = layer(Layer.TOOLS) as ToolsView
+    val edit get() = layer(Layer.EDIT) as EditView
     val clips get() = layer(Layer.CLIPS) as ClipView
     val themes get() = layer(Layer.THEMES) as ThemeView
     val size get() = layer(Layer.SIZE) as SizeView
@@ -43,6 +45,8 @@ class Panel(
         private set
 
     init {
+        // Bangla and English run from left to right, whatever language the phone itself speaks.
+        layoutDirection = LAYOUT_DIRECTION_LTR
         dress(Themes.current(context))
         // Ready before the first tap on the emoji key.
         EmojiStore.load { }
@@ -79,6 +83,8 @@ class Panel(
         when (l) {
             Layer.KEYS -> keys
             Layer.DRAWER -> Drawer(context, palette, host)
+            Layer.TOOLS -> ToolsView(context, palette, host)
+            Layer.EDIT -> EditView(context, palette, host)
             Layer.CLIPS -> ClipView(context, palette, clipStore, host)
             Layer.THEMES -> ThemeView(context, palette, host)
             Layer.SIZE -> SizeView(context, palette, host) { keys }
@@ -101,7 +107,7 @@ class Panel(
 
     /** As tall as the keys. The others would take the whole screen if asked. */
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
-        val above = if (front == Layer.KEYS && box != null) (WRITING * resources.displayMetrics.density).toInt() else 0
+        val above = if (front == Layer.KEYS && box != null) (WRITING * resources.unit).toInt() else 0
         (keys.layoutParams as LayoutParams).topMargin = above
         keys.measure(widthSpec, heightSpec)
         super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(keys.measuredHeight + above, MeasureSpec.EXACTLY))
@@ -117,7 +123,7 @@ class Panel(
         written()
         return WordBox(context, palette, moving, host).also {
             box = it
-            addView(it, LayoutParams(LayoutParams.MATCH_PARENT, (WRITING * resources.displayMetrics.density).toInt()))
+            addView(it, LayoutParams(LayoutParams.MATCH_PARENT, (WRITING * resources.unit).toInt()))
             insets?.let(it::dispatchApplyWindowInsets)
             show(Layer.KEYS)
         }
@@ -134,6 +140,8 @@ class Panel(
         val v = layer(l)
         if (l != Layer.KEYS) keys.cancelAll()
         when (v) {
+            is ToolsView -> v.refresh()
+            is EditView -> v.open()
             is ClipView -> v.refresh()
             is SizeView -> v.open()
         }

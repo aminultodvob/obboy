@@ -44,17 +44,23 @@ abstract class PageActivity : Activity() {
         if (Build.VERSION.SDK_INT < 33 && spoken != Prefs(this).language) recreate()
     }
 
-    /** Call once the content is set. [pads] gets the room the system's bars need. */
-    protected fun spread(pads: (left: Int, top: Int, right: Int, bottom: Int) -> Unit) {
+    /**
+     * Call once the content is set. [pads] gets the room the system's bars need. On a tablet a page is no wider than
+     * [most] dp and stays in the middle: lines across the whole of it are hard to read, and its buttons far apart.
+     */
+    protected fun spread(most: Int = 680, pads: (left: Int, top: Int, right: Int, bottom: Int) -> Unit) {
+        fun spare(taken: Int) = ((resources.displayMetrics.widthPixels - taken - dp(most)) / 2).coerceAtLeast(0)
         val content = findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
         content.setOnApplyWindowInsetsListener { _, insets ->
             if (Build.VERSION.SDK_INT >= 30) {
                 val i = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
-                pads(i.left, i.top, i.right, i.bottom)
+                val side = spare(i.left + i.right)
+                pads(i.left + side, i.top, i.right + side, i.bottom)
                 // Taken care of here, so a preview inside does not make room for the bars again.
                 WindowInsets.CONSUMED
             } else @Suppress("DEPRECATION") {
-                pads(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
+                val side = spare(0)
+                pads(side, insets.systemWindowInsetTop, side, insets.systemWindowInsetBottom)
                 insets.consumeSystemWindowInsets()
             }
         }

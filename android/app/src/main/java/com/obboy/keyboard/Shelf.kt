@@ -44,7 +44,7 @@ abstract class Shelf<T : Any>(context: Context, worn: Palette) : View(context) {
     /** The keys' own, once the panel is put together, so that the person's setting holds here too. */
     var feedback = Feedback(this)
 
-    protected val density = resources.displayMetrics.density
+    protected val density = resources.unit
     protected fun dp(v: Float) = v * density
 
     protected val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -150,15 +150,26 @@ abstract class Shelf<T : Any>(context: Context, worn: Palette) : View(context) {
         invalidate()
     }
 
+    /** What others have put on the bar, at its left and right end. */
+    private var before = 0f
+    private var after = 0f
+
+    fun share(before: Float, after: Float) {
+        this.before = before
+        this.after = after
+        layOut()
+    }
+
     private val leadWide by lazy {
         words.textSize = dp(TAB_WORD)
         lead?.word?.takeIf { it.isNotEmpty() }?.let { dp(LEAD + 8f) + words.measureText(it) } ?: dp(LEAD)
     }
-    private val barLeft get() = if (lead == null) dp(4f) else leadWide + dp(10f)
+    private val barLeft get() = before + if (lead == null) dp(4f) else leadWide + dp(10f)
+    private val barRight get() = width - after
 
     private fun layTabs() {
         words.textSize = dp(TAB_WORD)
-        val room = width - barLeft - dp(4f)
+        val room = barRight - barLeft - dp(4f)
         val own = parts.map { if (it.icon != null) dp(29f) else words.measureText(it.name) + dp(24f) }
         // Icons share what is left over. Names stand as wide as they are.
         val more = if (parts.all { it.icon != null }) max(0f, room - own.sum()) / max(1, own.size) else 0f
@@ -222,7 +233,7 @@ abstract class Shelf<T : Any>(context: Context, worn: Palette) : View(context) {
         val now = tabs.getOrNull(here) ?: return
         if (here != shownPart) {
             shownPart = here
-            if (across.limit > 0f) across.to(now.middle - (width - barLeft) / 2)
+            if (across.limit > 0f) across.to(now.middle - (barRight - barLeft) / 2)
         }
         val half = if (parts[here].icon != null) min((now.right - now.left) / 2 - dp(1f), dp(20f)) else (now.right - now.left) / 2 - dp(2f)
         val goal = now.middle - half to now.middle + half
@@ -233,7 +244,7 @@ abstract class Shelf<T : Any>(context: Context, worn: Palette) : View(context) {
         val y = bar / 2 + dp(1f)
         val r = dp(16f)
         c.save()
-        if (across.limit > 0f) c.clipRect(barLeft, 0f, width.toFloat(), bar)
+        if (across.limit > 0f) c.clipRect(barLeft, 0f, barRight, bar)
         c.translate(barLeft - across.at, 0f)
         fill.color = palette.chosen
         c.drawRoundRect(next.first, y - r, next.second, y + r, r, r, fill)
@@ -249,11 +260,11 @@ abstract class Shelf<T : Any>(context: Context, worn: Palette) : View(context) {
         c.restore()
         lead?.let {
             fill.color = palette.action
-            c.drawRoundRect(dp(6f), y - r, dp(6f) + leadWide, y + r, r, r, fill)
-            icons.draw(c, dp(6f + LEAD / 2), y, palette.onAction, scale = .86f, build = it.icon)
+            c.drawRoundRect(before + dp(6f), y - r, before + dp(6f) + leadWide, y + r, r, r, fill)
+            icons.draw(c, before + dp(6f + LEAD / 2), y, palette.onAction, scale = .86f, build = it.icon)
             words.color = palette.onAction
             words.textAlign = Paint.Align.LEFT
-            if (it.word.isNotEmpty()) c.drawText(it.word, dp(LEAD - 1f), y + dp(TAB_WORD) * .335f, words)
+            if (it.word.isNotEmpty()) c.drawText(it.word, before + dp(LEAD - 1f), y + dp(TAB_WORD) * .335f, words)
         }
         if (next != goal) postInvalidateOnAnimation()
     }
@@ -449,10 +460,10 @@ abstract class Shelf<T : Any>(context: Context, worn: Palette) : View(context) {
 
     private fun items(): List<KeyNodes.Item> {
         val all = ArrayList<KeyNodes.Item>()
-        lead?.let { all += KeyNodes.Item(1, it.name, RectF(0f, 0f, barLeft, bar), false, emptyList()) { _ -> it.act() } }
+        lead?.let { all += KeyNodes.Item(1, it.name, RectF(before, 0f, barLeft, bar), false, emptyList()) { _ -> it.act() } }
         tabs.forEachIndexed { i, t ->
             val place = RectF(barLeft + t.left - across.at, 0f, barLeft + t.right - across.at, bar)
-            if (place.right > barLeft && place.left < width) all += KeyNodes.Item(10 + i, parts[i].name, place, false, emptyList()) { go(i) }
+            if (place.right > barLeft && place.left < barRight) all += KeyNodes.Item(10 + i, parts[i].name, place, false, emptyList()) { go(i) }
         }
         val from = rowAt(along.at)
         for (n in from until rows.size) {
@@ -512,7 +523,7 @@ abstract class Shelf<T : Any>(context: Context, worn: Palette) : View(context) {
     fun tab(name: String): Pair<Float, Float>? = tabs.getOrNull(parts.indexOfFirst { it.name == name })?.let { barLeft + it.middle - across.at to bar / 2 }
 
     /** The middle of the button before the tabs. */
-    fun leadPlace() = dp(6f) + leadWide / 2 to bar / 2
+    fun leadPlace() = before + dp(6f) + leadWide / 2 to bar / 2
 
     protected fun grid(things: List<T>, columns: Int, wide: Float, tall: Float): List<Line<T>> {
         val cell = wide / columns

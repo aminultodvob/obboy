@@ -36,7 +36,7 @@ class WordBox(context: Context, worn: Palette, val moving: Boolean, private val 
     }
 
     private val palette = worn.page
-    private val density = resources.displayMetrics.density
+    private val density = resources.unit
     private fun dp(v: Float) = v * density
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Fonts.get(context, Fonts.BANGLA, 500) }

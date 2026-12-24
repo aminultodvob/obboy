@@ -3,10 +3,6 @@ package com.obboy.keyboard
 import android.app.Activity
 import android.content.ClipData
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.RectF
 import android.os.Looper
 import android.os.PersistableBundle
 import android.os.SystemClock
@@ -542,7 +538,7 @@ class KeyboardTest {
                     send(MotionEvent.ACTION_DOWN, b.centerX() to b.centerY())
                     idle(400)
                 }.view,
-                "chip" to Rig().apply { view.fresh = "লিখিতের মানসিক দক্ষতা অংশের জন্যও একই ধাঁচে একটা বই" }.view,
+                "chip" to Rig().apply { view.fresh = KeyboardView.Fresh("লিখিতের মানসিক দক্ষতা অংশের জন্যও একই ধাঁচে একটা বই") }.view,
                 "menu" to Rig().apply {
                     view.languageKey = true
                     use(Core.PHONETIC)
@@ -723,10 +719,7 @@ class KeyboardTest {
 
     private fun save(name: String, v: View) {
         shadowOf(Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
-        val dir = File(System.getProperty("shots")!!).apply { mkdirs() }
-        val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
-        v.draw(Canvas(b))
-        File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        keep(name, v)
     }
 
     private fun copy(s: String, at: Long, secret: Boolean = false) = ClipData.newPlainText("", s).apply {
@@ -909,6 +902,15 @@ internal object NoHost : Panel.Host {
     override fun leaveWords() = Unit
     override fun wordsReady() = Unit
     override fun wordsTouched() = Unit
+    override fun use(t: ToolsView.Tool) = Unit
+    override fun isOn(t: ToolsView.Tool) = when (t) {
+        ToolsView.Tool.NUMBERS, ToolsView.Tool.CORRECTS -> true
+        ToolsView.Tool.HAND, ToolsView.Tool.SHOTS -> false
+        else -> null
+    }
+    override fun isHere(t: ToolsView.Tool) = true
+    override fun go(way: EditView.Way, marking: Boolean) = Unit
+    override fun edit(deed: EditView.Deed) = Unit
 }
 
 internal object Rig0 : KeyboardView.Listener {

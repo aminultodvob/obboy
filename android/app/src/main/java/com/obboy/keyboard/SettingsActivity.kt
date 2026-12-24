@@ -4,6 +4,8 @@ import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.text.SpannableString
 import android.text.TextUtils
@@ -12,6 +14,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RadioGroup
 import android.widget.ScrollView
@@ -69,6 +72,7 @@ class SettingsActivity : PageActivity() {
             Part.CLIPS -> {
                 switch(R.id.clips, R.string.clips_keep, R.string.clips_keep_note, prefs.clips) { prefs.clips = it }
                 findViewById<View>(R.id.clips_clear).setOnClickListener { clips.clear() }
+                findViewById<View>(R.id.shots).setOnClickListener { startActivity(Intent(this, ShotsActivity::class.java)) }
                 clips.load()
             }
         }
@@ -115,10 +119,7 @@ class SettingsActivity : PageActivity() {
 
     /** A name, a line on what it does, and the preview shows it at once. */
     private fun switch(id: Int, name: Int, note: Int, on: Boolean, set: (Boolean) -> Unit) = findViewById<Switch>(id).run {
-        val title = getString(name)
-        text = SpannableString("$title\n${getString(note)}").apply {
-            setSpan(RelativeSizeSpan(.82f), title.length, length, 0)
-        }
+        text = noted(getString(name), getString(note))
         isChecked = on
         setOnCheckedChangeListener { _, now ->
             set(now)
@@ -126,6 +127,8 @@ class SettingsActivity : PageActivity() {
             wear()
         }
     }
+
+    private fun noted(title: String, note: String) = SpannableString("$title\n$note").apply { setSpan(RelativeSizeSpan(.82f), title.length, length, 0) }
 
     private fun askToForget() {
         AlertDialog.Builder(this)
@@ -178,6 +181,13 @@ class SettingsActivity : PageActivity() {
             background = card(0)
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(60)
+            if (c.picture != null) addView(ImageView(context).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = GradientDrawable().apply { setColor(worn?.hint ?: 0); cornerRadius = 10 * density }
+                clipToOutline = true
+                contentDescription = getString(R.string.picture)
+                clips.look(c, dp(64)) { setImageBitmap(it) }
+            }, LinearLayout.LayoutParams(dp(64), dp(64)).apply { setMargins(dp(12), dp(10), 0, dp(10)) })
             addView(text(16f).apply {
                 text = c.text.take(300)
                 maxLines = 3
@@ -190,13 +200,18 @@ class SettingsActivity : PageActivity() {
             )
             addView(IconButton(this@SettingsActivity, Icons.cross, R.string.remove) { clips.remove(c) }, LinearLayout.LayoutParams(dp(48), dp(56)))
             setOnClickListener {
-                getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", c.text))
-                Toast.makeText(context, R.string.clips_copied, Toast.LENGTH_SHORT).show()
+                if (c.picture == null) copy(ClipData.newPlainText("", c.text))
+                else Pictures.copy(applicationContext, Uri.fromFile(clips.file(c)), c.type, c.type) { if (it != null) copy(ClipData.newUri(contentResolver, "", it)) }
             }
         }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) })
         colour(list)
         findViewById<View>(R.id.clips_empty).visibility = if (all.isEmpty()) View.VISIBLE else View.GONE
         findViewById<View>(R.id.clips_clear).visibility = if (all.any { !it.pinned }) View.VISIBLE else View.GONE
+    }
+
+    private fun copy(what: ClipData) {
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(what)
+        Toast.makeText(this, R.string.clips_copied, Toast.LENGTH_SHORT).show()
     }
 
     override fun onResume() {
@@ -212,6 +227,8 @@ class SettingsActivity : PageActivity() {
         if (part == Part.CLIPS) {
             clips.watchers += showClips
             fillClips()
+            val note = Shots.name(this)?.let { getString(R.string.shots_on, it) } ?: getString(R.string.shots_title)
+            findViewById<TextView>(R.id.shots).text = noted(getString(R.string.shots), note)
         }
     }
 

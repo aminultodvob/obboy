@@ -1,8 +1,6 @@
 package com.obboy.keyboard
 
 import android.app.Activity
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -14,7 +12,6 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.io.File
 import java.util.concurrent.TimeUnit
 
 /** The two symbol pages, key for key where the owner asked for them. */
@@ -68,13 +65,6 @@ class SymbolsTest {
 
     private fun name(s: String) = when (s) { "\u200c" -> "SPLIT"; "\t" -> "TAB"; else -> s }
 
-    private fun save(name: String, v: View) {
-        val dir = File(System.getProperty("shots")!!).apply { mkdirs() }
-        val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
-        v.draw(Canvas(b))
-        File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
-
     private val second = "@ # ৳ % & * - + ( )"
     private val third = "PAGE ! \" ' : ; / ? BACKSPACE"
     private val last = "PAGE , SPACE . ENTER"
@@ -87,13 +77,13 @@ class SymbolsTest {
             assertEquals("৳$ *★ -_ (< )>", r.corners[1])
             assertEquals(":ঃ", r.corners[2])
             assertEquals("", r.corners[3])
-            if (row) save("symbols-$layout", r.view)
+            if (row) keep("symbols-$layout", r.view)
             r.turn(Page.MORE)
             assertEquals(
                 listOf("~ ` | ঽ √ π ÷ × { }", "TAB £ $ ℅ ^ ° _ = [ ]", "PAGE SPLIT ® © ™ \\ < > BACKSPACE", last), r.shown,
             )
             assertEquals(listOf("ঽ৺ πΠ", "^→ °• =≠", "SPLITর\u200d্য", ""), r.corners)
-            if (row) save("symbols-more-$layout", r.view)
+            if (row) keep("symbols-more-$layout", r.view)
         }
     }
 
@@ -133,7 +123,7 @@ class SymbolsTest {
 
     @Test @Config(qualifiers = "+night") fun picturesAtNight() {
         val r = Rig(Core.PHONETIC).turn(Page.SYMBOLS)
-        save("symbols-night", r.view)
-        save("symbols-more-night", r.turn(Page.MORE).view)
+        keep("symbols-night", r.view)
+        keep("symbols-more-night", r.turn(Page.MORE).view)
     }
 }

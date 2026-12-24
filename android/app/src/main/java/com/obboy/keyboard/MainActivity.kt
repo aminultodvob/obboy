@@ -13,7 +13,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -59,7 +58,7 @@ class MainActivity : PageActivity() {
         list.addView(enable, wide(top = 4))
         list.addView(choose, wide(top = 8))
 
-        list.addView(EditText(this).apply {
+        list.addView(TryBox(this).apply {
             id = R.id.try_here
             tag = CARD
             background = card(0)

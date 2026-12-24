@@ -167,6 +167,16 @@ class Skin(val p: Palette, private val density: Float) {
         if (p.edge != 0 && s == Surface.KEY) edge(c, b, r)
     }
 
+    /** A round button beside the keys. */
+    fun round(c: Canvas, b: RectF, glow: Float) {
+        fill.shader = null
+        fill.color = p.chosen
+        c.drawOval(b, fill)
+        if (glow == 0f) return
+        fill.color = p.pressed
+        c.drawOval(b, fill)
+    }
+
     /** Light on the upper edge, gone halfway down the sides. */
     private fun edge(c: Canvas, b: RectF, r: Float) {
         matrix.setScale(1f, b.height() * .6f)

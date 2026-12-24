@@ -62,15 +62,26 @@
             android:name=".SettingsActivity"
             android:exported="false" />
 
+        <!-- Opened from the keyboard too, and then in a task of their own: the way back leads to the chat, not to this app. -->
         <activity
             android:name=".MakerActivity"
-            android:exported="false" />
+            android:autoRemoveFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="" />
 
         <activity
             android:name=".VoiceActivity"
-            android:exported="false" />
+            android:autoRemoveFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="" />
 
-        <!-- Only leads to the phone's own picker and back, in a task of its own. -->
+        <activity
+            android:name=".ShotsActivity"
+            android:autoRemoveFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="" />
+
+        <!-- Only leads to the phone's own picker and back. -->
         <activity
             android:name=".BringActivity"
             android:excludeFromRecents="true"

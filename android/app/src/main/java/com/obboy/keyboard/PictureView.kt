@@ -203,7 +203,7 @@ class PictureView(context: Context, worn: Palette, private val moving: Boolean, 
         val d = films[o]
         if (d == null) {
             val tall = box.height()
-            load(o) { film(file(o), tall.toInt())?.let { post { films[o] = it; (it as? AnimatedImageDrawable)?.start() } } }
+            load(o) { film(file(o), tall.toInt())?.let { post { films[o] = it; if (Build.VERSION.SDK_INT >= 28 && it is AnimatedImageDrawable) it.start() } } }
             fill.color = palette.chosen
             return c.drawRoundRect(box, dp(10f), dp(10f), fill)
         }

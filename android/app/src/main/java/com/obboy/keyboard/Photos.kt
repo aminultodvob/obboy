@@ -12,6 +12,7 @@ import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
 import java.io.File
+import java.io.InputStream
 import java.lang.ref.WeakReference
 import kotlin.math.max
 import kotlin.math.min
@@ -56,6 +57,19 @@ object Photos {
             else -> 0f
         }
         return if (turn == 0f) raw else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { setRotate(turn) }, true)
+    }
+
+    /** Slow. The middle of a picture, [side] pixels square. */
+    fun small(side: Int, open: () -> InputStream?): Bitmap? {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        open()?.use { BitmapFactory.decodeStream(it, null, o) }
+        if (o.outWidth <= 0) return null
+        o.inJustDecodeBounds = false
+        o.inSampleSize = sample(min(o.outWidth, o.outHeight), side)
+        val raw = open()?.use { BitmapFactory.decodeStream(it, null, o) } ?: return null
+        val cut = min(raw.width, raw.height)
+        val m = Matrix().apply { setScale(side / cut.toFloat(), side / cut.toFloat()) }
+        return Bitmap.createBitmap(raw, (raw.width - cut) / 2, (raw.height - cut) / 2, cut, cut, m, true)
     }
 
     /** Slow. Cut to about the shape of a keyboard, and measured. */

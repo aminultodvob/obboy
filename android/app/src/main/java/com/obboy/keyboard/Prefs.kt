@@ -80,7 +80,7 @@ class Prefs(private val context: Context) {
         get() = if (onItsSide) heightSide else height
         set(v) = if (onItsSide) heightSide = v else height = v
 
-    private val onItsSide get() = context.resources.displayMetrics.run { widthPixels > heightPixels }
+    val onItsSide get() = context.resources.displayMetrics.run { widthPixels > heightPixels }
 
     /** Larger letters on the same keys. On from the start where the phone's own letters are. */
     var large: Boolean
@@ -112,6 +112,16 @@ class Prefs(private val context: Context) {
         get() = store.getBoolean("clips", true)
         set(v) = store.edit().putBoolean("clips", v).apply()
 
+    /** The folder with the phone's screenshots, as the person allowed it. Empty without. */
+    var shots: String
+        get() = store.getString("shots", null).orEmpty()
+        set(v) = store.edit().putString("shots", v).apply()
+
+    /** How often a screenshot was offered above the keys before we were shown the folder. */
+    var shotsTold: Int
+        get() = store.getInt("shotsTold", 0)
+        set(v) = store.edit().putInt("shotsTold", v).apply()
+
     var digits: Int
         get() = store.getInt("digits", 0)
         set(v) = store.edit().putInt("digits", v).apply()
@@ -125,6 +135,11 @@ class Prefs(private val context: Context) {
     var hand: Int
         get() = store.getInt("hand", 0)
         set(v) = store.edit().putInt("hand", v).apply()
+
+    /** The side the keys go to when one hand is asked for again: the one it was last. */
+    var thumb: Int
+        get() = store.getInt("thumb", 2)
+        set(v) = store.edit().putInt("thumb", v).apply()
 
     /** 0 none, 1 light, 2 as the phone does it, 3 strong. */
     var buzz: Int

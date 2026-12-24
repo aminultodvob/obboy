@@ -35,18 +35,28 @@ class Drawer(context: Context, private val worn: Palette, private val listener: 
     val faces get() = page(Part.FACES) as FaceView
 
     init {
-        addView(room, LayoutParams(MATCH, 0, 1f))
-        addView(
-            row(
-                button(key(text(15.5f, palette.quiet, 600).apply { setText(R.string.letters) })) { listener.closeSheet() } to LayoutParams(dp(60), dp(40)),
-                *buttons.map { it to LayoutParams(0, dp(40), 1f) }.toTypedArray(),
-                eraser(listener) to LayoutParams(dp(60), dp(40)),
-            ).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(6), 0, dp(6), 0)
+        val letters = button(key(text(15.5f, palette.quiet, 600).apply { setText(R.string.letters) })) { listener.closeSheet() }
+        // A phone on its side has little height: its bar lies in one line with the page's own.
+        if (low) addView(
+            FrameLayout(context).apply {
+                addView(room, FrameLayout.LayoutParams(MATCH, MATCH))
+                addView(
+                    row(letters to LayoutParams(dp(NARROW), MATCH), *buttons.map { it to LayoutParams(dp(PART), MATCH) }.toTypedArray()),
+                    FrameLayout.LayoutParams(WRAP, dp(LINE), Gravity.TOP or Gravity.START),
+                )
+                addView(eraser(listener), FrameLayout.LayoutParams(dp(NARROW), dp(LINE), Gravity.TOP or Gravity.END))
             },
-            LayoutParams(MATCH, dp(50)),
-        )
+            LayoutParams(MATCH, 0, 1f),
+        ) else {
+            addView(room, LayoutParams(MATCH, 0, 1f))
+            addView(
+                row(letters to LayoutParams(dp(60), dp(40)), *buttons.map { it to LayoutParams(0, dp(40), 1f) }.toTypedArray(), eraser(listener) to LayoutParams(dp(60), dp(40))).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(6), 0, dp(6), 0)
+                },
+                LayoutParams(MATCH, dp(50)),
+            )
+        }
     }
 
     /** Made when it is first asked for: most people open one or two of them. */
@@ -56,6 +66,7 @@ class Drawer(context: Context, private val worn: Palette, private val listener: 
         Part.FACES -> FaceView(context, worn, listener)
     }.also {
         it.feedback = feedback
+        if (low) it.share(before = dp(NARROW + PART * Part.entries.size).toFloat(), after = dp(NARROW).toFloat())
         it.visibility = INVISIBLE
         pages[p.ordinal] = it
         room.addView(it, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -85,9 +96,16 @@ class Drawer(context: Context, private val worn: Palette, private val listener: 
         }
     }
 
+    private companion object {
+        /** Of a page's own bar, in dp, and what ours take beside it. */
+        const val LINE = 46
+        const val NARROW = 54
+        const val PART = 42
+    }
+
     /** One of the buttons on the bar. A light lies behind the open one. */
     private inner class Button(val part: Part) : View(context) {
-        private val icons = Icons(resources.displayMetrics.density)
+        private val icons = Icons(resources.unit)
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.chosen }
 
         init {

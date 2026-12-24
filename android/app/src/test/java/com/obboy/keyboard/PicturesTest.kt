@@ -9,9 +9,11 @@ import android.net.Uri
 import android.os.Looper
 import android.os.SystemClock
 import android.text.InputType
+import android.text.style.ImageSpan
 import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.widget.EditText
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -55,10 +57,7 @@ class PicturesTest {
         return b
     }
 
-    private fun save(name: String, v: View) {
-        val b = look(v)
-        File(System.getProperty("shots")!!).apply { mkdirs() }.resolve("$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
+    private fun save(name: String, v: View) = keep(name, look(v))
 
     private fun tap(v: View, at: Pair<Float, Float>) {
         for (a in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
@@ -126,6 +125,35 @@ class PicturesTest {
         assertNull(type(false, "image/gif"))
         assertNull(type(false))
         assertNull(Pictures.type(null, true))
+    }
+
+    /** The app's own box to try the keyboard in is a small chat. */
+    @Test fun theBoxInTheAppShowsWhatComes() {
+        val p = phone().open(text)
+        val page = p.page(false)
+        tap(page, page.place { it is Piece && it.look == "hug" }!!)
+        until("a sticker was given") { p.given.isNotEmpty() }
+        provider
+        Prefs(app).welcome = Prefs.DONE
+        fun box() = Robolectric.buildActivity(MainActivity::class.java).setup().get().findViewById<EditText>(R.id.try_here)
+        val box = box()
+        box.setText("আমার ")
+        box.setSelection(box.length())
+        val info = EditorInfo()
+        val line = box.onCreateInputConnection(info)!!
+        assertEquals("image/webp", Pictures.type(info.contentMimeTypes, false))
+        assertTrue(line.commitContent(p.given[0], 0, null))
+        until("nothing came") { TryBox.PICTURE in box.text }
+        val picture = box.text.getSpans(0, box.length(), ImageSpan::class.java).single().drawable.bounds
+        assertEquals("a few lines high", 192 to 192, picture.width() to picture.height())
+        save("try-box", box.rootView)
+        // The words are still there after a turn of the phone, and nothing stands for a picture that is not.
+        val turned = box()
+        turned.onRestoreInstanceState(box.onSaveInstanceState())
+        assertEquals("আমার ", "${turned.text}")
+        line.deleteSurroundingText(1, 0)
+        assertEquals("আমার ", "${box.text}")
+        assertEquals(0, box.text.getSpans(0, box.length(), ImageSpan::class.java).size)
     }
 
     /** A search box, say. Another app can still have the picture. */

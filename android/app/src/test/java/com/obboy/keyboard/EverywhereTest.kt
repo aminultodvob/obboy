@@ -1,30 +1,16 @@
 package com.obboy.keyboard
 
-import android.app.Activity
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.inputmethodservice.InputMethodService
 import android.os.Looper
-import android.os.SystemClock
 import android.text.InputType
-import android.view.MotionEvent
-import android.view.View
 import android.view.inputmethod.EditorInfo
-import android.widget.EditText
-import android.widget.FrameLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.util.ReflectionHelpers
-import java.io.File
-import java.util.concurrent.TimeUnit
 
 /** The person's own layout in address bars too, and autocorrect that can be turned off from the keys. */
 @RunWith(RobolectricTestRunner::class)
@@ -35,23 +21,16 @@ class EverywhereTest {
     private val mail = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
     private val password = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
 
-    private fun save(name: String, v: View) {
-        val dir = File(System.getProperty("shots")!!).apply { mkdirs() }
-        val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
-        v.draw(Canvas(b))
-        File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
-
     @Test fun aBrowsersAddressBarTakesAvro() {
         prefs.layout = Core.PHONETIC
         val r = Phone().open(bar).type("amra")
-        save("bar-avro", r.panel)
+        keep("bar-avro", r.panel)
         assertEquals("আমরা ", r.type(" ").text)
         r.slide()
         assertTrue("a slide changes it: ${prefs.layout}", prefs.layout != Core.PHONETIC)
         prefs.layout = Core.ENGLISH
         r.open(bar)
-        save("bar-english", r.panel)
+        keep("bar-english", r.panel)
         assertEquals("addresses stay as typed", "teh ", r.type("teh ").text)
         assertTrue("with their keys", r.keys.findKey { it.code == '/' } != null)
     }
@@ -72,16 +51,16 @@ class EverywhereTest {
     @Test fun autocorrectIsOneTapAway() {
         prefs.layout = Core.PHONETIC
         val r = Phone().open(InputType.TYPE_CLASS_TEXT)
-        save("auto-on", r.panel)
+        keep("auto-on", r.panel)
         assertEquals(true, r.keys.corrects)
         r.service.autocorrect()
-        save("auto-said", r.panel)
+        keep("auto-said", r.panel)
         assertFalse(prefs.smart)
         assertEquals("আম্রা ", r.type("amra ").text)
         r.settle()
         r.open(InputType.TYPE_CLASS_TEXT)
         repeat(8) { r.settle() }
-        save("auto-off", r.panel)
+        keep("auto-off", r.panel)
         r.service.autocorrect()
         assertEquals("আমরা ", r.type("amra ").text)
         prefs.layout = Core.ENGLISH
@@ -114,15 +93,15 @@ class EverywhereTest {
         // This box takes everything, as WhatsApp's does.
         r.edit.keyListener = null
         r.edit.filters = emptyArray()
-        save("pad", r.panel)
+        keep("pad", r.panel)
         r.type("017 ")
         r.turn(Page.LETTERS)
-        save("pad-letters", r.panel)
+        keep("pad-letters", r.panel)
         r.type("amra ").type("17")
         r.turn(Page.PAD).type("5+")
         assertEquals("017 আমরা 175+", r.text)
         r.turn(Page.SYMBOLS)
-        save("pad-symbols", r.panel)
+        keep("pad-symbols", r.panel)
         r.turn(Page.PAD).type("6").turn(Page.SYMBOLS).turn(Page.LETTERS)
         r.slide()
         assertEquals("the choice stays", Core.PROBHAT, prefs.layout)
@@ -311,10 +290,10 @@ class EverywhereTest {
         r.keys.showSwitcher(true)
         r.settle()
         val at = r.keys.toolPlaces()
-        assertTrue("$at", at.size >= 7)
+        assertTrue("$at", at.size >= 6)
         for ((a, b) in at.zipWithNext()) assertTrue("$at", b - a >= 80)
         assertTrue(at.first() >= 40 && at.last() <= r.keys.width - 40)
-        save("strip-narrow", r.panel)
+        keep("strip-narrow", r.panel)
     }
 
     /** The flick on a digit is for the digits the key itself does not write. */
