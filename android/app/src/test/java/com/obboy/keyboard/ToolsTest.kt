@@ -401,6 +401,22 @@ class ToolsTest {
         }
     }
 
+    @Test fun picturesInOtherThemes() {
+        for (theme in listOf(Themes.CALM[1], Themes.SCENES[1], Themes.LIGHTS[0], Themes.COLOURS[0])) {
+            Themes.choose(app, theme)
+            val p = phone().open(text, EditorInfo.IME_ACTION_SEND)
+            save("worn-tools-${theme.id}", p.tools())
+            p.use("লেখা সম্পাদনা")
+            save("worn-edit-${theme.id}", p.panel)
+            p.service.closeSheet()
+            p.service.hand(1)
+            copied(ClipData.newPlainText("", "কাল সকাল ১০টায় আসবেন"))
+            p.panel.requestLayout()
+            save("worn-hand-${theme.id}", p.panel)
+            p.service.hand(0)
+        }
+    }
+
     private companion object {
         val SIZES = mapOf(
             "small" to "w360dp-h640dp-xhdpi", "large" to "w412dp-h915dp-xxhdpi", "tiny" to "w280dp-h653dp-xhdpi",
