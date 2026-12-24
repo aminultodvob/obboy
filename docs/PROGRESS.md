@@ -120,7 +120,7 @@ Tried with a throwaway key: the bundle builds and signs, and on an English phone
 Not done: nothing is uploaded. The privacy policy needs a name, an address, a date and a web page. The owner has decided to keep the label "অভ্র"; asking its owners for leave is on the list in `docs/store/RELEASE.md`.
 
 ## Website. Done, live on Vercel
-One page in Bangla (`/`) and English (`/en/`), and the privacy policy. Words in `site/bn.json` and `site/en.json`, layout in `site/page.html`.
+One page in Bangla (`/`) and English (`/en/`), and the privacy policy. Words in `site/bn.json` and `site/en.json`, layout in `site/index.html`. That file is a pattern with blanks in it: only what the script writes to `build/site` can be put on the web.
 The look is black, white and the red of Ekushey. The middle of the page remembers 21 February 1952 and sells nothing there. Sources disagree on the day Abdus Salam died (7 or 25 April), so the page gives no date for him.
 It loads nothing from other sites and counts nobody. The moving keyboard plays back answers recorded from the real engine; it converts nothing itself.
 Try it: `python3 scripts/site.py`, then open `build/site/index.html`. New store pictures: `python3 scripts/site_art.py`.

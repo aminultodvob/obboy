@@ -44,7 +44,7 @@ keys = "".join(
     )
 )
 
-page = (SITE / "page.html").read_text()
+page = (SITE / "index.html").read_text()
 texts = {lang: json.loads((SITE / f"{lang}.json").read_text()) for lang in ("bn", "en")}
 assert texts["bn"].keys() == texts["en"].keys(), texts["bn"].keys() ^ texts["en"].keys()
 for lang, t in texts.items():
