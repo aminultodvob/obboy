@@ -103,7 +103,7 @@ class PicturesTest {
     @Test fun aStickerIsWhatWhatsAppAsksFor() {
         val p = phone().open(text)
         val page = p.page(false)
-        tap(page, page.place { it is Piece && it.look == "namaste" }!!)
+        tap(page, page.place { it is Piece && it.look == "hug" }!!)
         until("a sticker was given") { p.given.isNotEmpty() }
         assertEquals("image/webp.wasticker", p.given[0].description.getMimeType(0))
         val file = p.read()
@@ -221,7 +221,7 @@ class PicturesTest {
     @Test fun nothingOfAPrivateFieldIsKept() {
         val p = phone().open(text, incognito)
         val page = p.page(false)
-        tap(page, page.place { it is Piece && it.look == "namaste" }!!)
+        tap(page, page.place { it is Piece && it.look == "hug" }!!)
         until("a sticker was given") { p.given.isNotEmpty() }
         idle(50)
         assertEquals(emptyList<Thing>(), Pictures.recent(app, false))

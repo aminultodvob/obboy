@@ -176,10 +176,6 @@ object Looks {
         shade(0xFF0F6B53, 0xFF094636)
         turn(time * 45, .5f, .5f) { alpona(.5f, .5f, 1.3f, 0x30F6E3A8) }
     }
-    private val namaste = Look(Ink(WHITE, 0xFFFFF1CC, 0xFFA8340A), Move.POP, "1f64f", acts = true) {
-        shade(0xFFFFB13D, 0xFFF97316)
-        drift("1f33c", 9, up = false, clear = .8f)
-    }
     private val boishakh = Look(Ink(WHITE, 0xFFFFE9D6, 0xFF5E0B14, font = Ink.BRUSH), Move.HOP, still = "1f941", front = {
         pic("1f941", .11f, .84f, .27f, turn = 6 * now(2))
         pic("1fa81", .88f, .2f + .03f * now(), .3f, turn = 8 * now())
@@ -342,7 +338,7 @@ object Looks {
         "blown" to blown, "silly" to silly, "shy" to shy, "meh" to meh, "hungry" to hungry, "rice" to rice, "money" to money,
         "hundred" to hundred, "winner" to winner, "six" to six, "road" to road, "jam" to jam, "clock" to clock, "study" to study,
         "bloom" to bloom, "luck" to luck, "birthday" to birthday, "cheers" to cheers, "wedding" to wedding, "salam" to salam,
-        "dua" to dua, "eid" to eid, "jumma" to jumma, "namaste" to namaste, "boishakh" to boishakh, "puja" to puja, "lamp" to lamp,
+        "dua" to dua, "eid" to eid, "jumma" to jumma, "boishakh" to boishakh, "puja" to puja, "lamp" to lamp,
         "snow" to snow, "lotus" to lotus, "flag" to flag, "ekush" to ekush,
     )
 
@@ -350,7 +346,7 @@ object Looks {
 
     val shelves = listOf(
         Shelf(R.string.art_everyday, listOf(
-            "আসসালামু আলাইকুম" by "salam", "নমস্কার" by "namaste", "কেমন আছো?" by "hug", "শুভ সকাল" by "morning", "শুভ রাত্রি" by "night",
+            "আসসালামু আলাইকুম" by "salam", "ওয়ালাইকুম আসসালাম" by "salam", "কেমন আছো?" by "hug", "শুভ সকাল" by "morning", "শুভ রাত্রি" by "night",
             "ধন্যবাদ" by "flowers", "ঠিক আছে" by "okay", "চা হবে?" by "tea", "আসছি…" by "road", "জ্যামে আছি" by "jam", "এক মিনিট!" by "clock",
             "ভাত খেয়েছো?" by "rice", "খিদে পেয়েছে" by "hungry", "ঘুম পাচ্ছে" by "sleep", "চলো!" by "rocket", "পরীক্ষা চলছে" by "study",
             "ভালো থেকো" by "bloom", "বাই বাই" by "bye",
