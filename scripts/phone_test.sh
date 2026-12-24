@@ -14,6 +14,7 @@ adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb shell input keyevent KEYCODE_HOME
 sleep 5
+adb logcat -G 8M || true
 adb logcat -c || true
 RUN="adb shell am instrument -w"
 ON=com.obboy.keyboard.test/androidx.test.runner.AndroidJUnitRunner
@@ -26,6 +27,8 @@ if ! grep -q "^OK (" phone-test.txt; then
     adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp|isKeyguardShowing" || true
     adb shell uiautomator dump /sdcard/ui.xml && adb shell cat /sdcard/ui.xml | grep -oE '(text|package)="[^"]+"' | sort | uniq -c | head -30
     adb logcat -d | grep -iE "InputMethod|ImeTracker|obboy|ANR in" | grep -v UiDevice | tail -60
+    echo "The first minute:"
+    adb logcat -d | grep -E "TestRunner: |ANR in|ImeTracker|Input dispatching|Skipped [0-9]+ frames|Dropp|untrusted|Displayed" | head -80
     adb shell dumpsys input_method | grep -iE "mCurId|mSelectedMethodId|mShowRequested|mInputShown|HardKeyboard|mLastImeTargetWindow" | head -20
     mkdir -p phone-shots && adb exec-out screencap -p > phone-shots/failed.png
 fi

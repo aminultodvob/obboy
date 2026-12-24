@@ -33,17 +33,31 @@ class Editor(private val connection: () -> InputConnection?) {
         composing = 0
     }
 
-    /** Whether the open word still stands before the cursor. */
-    fun stillThere() = connection()?.getTextBeforeCursor(open.length, 0)?.toString() == open
+    /** Whether the open word still stands before the cursor. Null while nobody answers. */
+    private fun stillThere(): Boolean? = connection()?.getTextBeforeCursor(open.length, 0)?.let { it.toString() == open }
+
+    /** The open word stands before the cursor after all, wherever the app has moved both. False if it does not. */
+    fun holdOn(cursor: Int = start): Boolean {
+        if (composing == 0) return false
+        when (stillThere()) {
+            false -> return false
+            // News of the cursor comes late, and may be of a moment while the app was still at work.
+            true -> at(place() ?: cursor)
+            // The app has just set its text, which cuts this connection. The field is about to start again.
+            null -> if (!answers) return false
+        }
+        loosen()
+        return true
+    }
 
     /** The cursor is here, with the open word before it. */
-    fun at(cursor: Int) {
+    private fun at(cursor: Int) {
         start = cursor
         end = cursor
     }
 
     /** Where the field itself says the cursor is. Null if it does not say, or if text is selected. */
-    fun place(): Int? = connection()?.getExtractedText(ExtractedTextRequest(), 0)
+    private fun place(): Int? = connection()?.getExtractedText(ExtractedTextRequest(), 0)
         ?.takeIf { it.selectionStart >= 0 && it.selectionStart == it.selectionEnd }?.let { it.startOffset + it.selectionEnd }
 
     fun isAt(selectionStart: Int, selectionEnd: Int) = start == selectionStart && end == selectionEnd
@@ -191,11 +205,23 @@ class Editor(private val connection: () -> InputConnection?) {
         val onTheWay = newStart == newEnd && start == end &&
             (newStart - oldStart).toLong() * (start - newStart) >= 0
         if (known && !fromHere && onTheWay) return false
+        // Some versions of Android tell of the app's own changes before they start the field again.
+        if (newStart == newEnd && holdOn(newStart) || cut) return false
         begin(newStart, newEnd)
         return true
     }
 
-    fun textBefore(): CharSequence = connection()?.getTextBeforeCursor(CONTEXT, 0) ?: ""
+    fun textBefore(): CharSequence {
+        val text = connection()?.getTextBeforeCursor(CONTEXT, 0)
+        answers = text != null
+        return text ?: ""
+    }
+
+    /** Some fields never say what is in them. */
+    private var answers = false
+
+    /** This field used to answer and does not any more. Asks for no letters at all, so it is fit for passwords. */
+    private val cut get() = answers && connection()?.getTextBeforeCursor(0, 0) == null
 
     /** The character right of the cursor, 0 if there is none. */
     fun after(): Int = connection()?.getTextAfterCursor(2, 0)?.takeIf { it.isNotEmpty() }?.let { Character.codePointAt(it, 0) } ?: 0

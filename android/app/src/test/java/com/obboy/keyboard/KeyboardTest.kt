@@ -438,7 +438,11 @@ class KeyboardTest {
         assertTrue(!editor.selectionChanged(0, 0, 1, 1))
         assertTrue(!editor.selectionChanged(1, 1, 2, 2))
         assertTrue(!editor.selectionChanged(2, 2, 3, 3))
+        assertTrue("late news of a moment that has passed", !editor.selectionChanged(3, 3, 1, 1))
+        fake.connection.setSelection(1, 1)
         assertTrue("a real move back", editor.selectionChanged(3, 3, 1, 1))
+        fake.connection.setSelection(0, 3)
+        fake.connection.commitText("", 1)
         assertTrue("an app clearing its field", editor.selectionChanged(1, 1, 0, 0))
     }
 

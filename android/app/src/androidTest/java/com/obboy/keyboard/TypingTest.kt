@@ -1,5 +1,6 @@
 package com.obboy.keyboard
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Point
 import android.os.Build
@@ -49,6 +50,7 @@ class TypingTest {
         field.click()
         until("the keyboard did not open") { view()?.isShown == true && view()!!.height > 0 }
         SystemClock.sleep(800)
+        listen()
     }
 
     @After fun upright() {
@@ -80,10 +82,44 @@ class TypingTest {
     private fun at(k: Kind) = at { it.kind == k }
     private fun at(c: Char) = at { it.kind == Kind.CHAR && it.code == c }
 
+    /** What was sent, and what the keys felt, for when a letter goes missing. */
+    private val touches = ArrayList<String>()
+    private val felt = java.util.Collections.synchronizedList(ArrayList<String>())
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun listen() = test.runOnMainSync {
+        view()?.setOnTouchListener { v, e ->
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) felt += "${e.x.toInt()},${e.y.toInt()} at ${SystemClock.uptimeMillis() % 100000} of ${v.hashCode()}"
+            false
+        }
+    }
+
+    private fun story(): String {
+        var now = ""
+        test.runOnMainSync {
+            now = WindowInspector.getGlobalWindowViews().joinToString("\n") { w ->
+                val xy = IntArray(2).also(w::getLocationOnScreen)
+                "window ${w.width}x${w.height} at ${xy[0]},${xy[1]} shown ${w.isShown} focus ${w.hasWindowFocus()} box ${w.findViewById<EditText>(R.id.try_here)?.run { "[$text] $isFocused" }}"
+            } + "\nkeys ${view()?.run { "${hashCode()} shown $isShown ${width}x$height" }}"
+        }
+        val system = device.executeShellCommand("dumpsys window").lines().filter { "mCurrentFocus" in it || "imeLayeringTarget" in it || "Application Not Responding" in it }.take(6)
+        return "sent ${touches.takeLast(12)}\nfelt ${felt.takeLast(12)}\n$now\n$system\n"
+    }
+
+    @get:org.junit.Rule val clock = object : org.junit.rules.TestWatcher() {
+        private var began = 0L
+        override fun starting(d: org.junit.runner.Description) { began = SystemClock.uptimeMillis() }
+        override fun finished(d: org.junit.runner.Description) = test.sendStatus(0, android.os.Bundle().apply {
+            putString("stream", "\nTook ${(SystemClock.uptimeMillis() - began) / 1000} s: ${d.methodName}\n")
+        })
+    }
+
     private fun touch(action: Int, down: Long, p: Point) {
         val e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, p.x.toFloat(), p.y.toFloat(), 0)
         e.source = InputDevice.SOURCE_TOUCHSCREEN
-        test.uiAutomation.injectInputEvent(e, true)
+        val sent = SystemClock.uptimeMillis()
+        val taken = test.uiAutomation.injectInputEvent(e, true)
+        if (action == MotionEvent.ACTION_DOWN) touches += "${p.x},${p.y} at ${sent % 100000} taken $taken in ${SystemClock.uptimeMillis() - sent} ms"
         e.recycle()
     }
 
@@ -125,20 +161,14 @@ class TypingTest {
             if (good) return
             SystemClock.sleep(100)
         }
-        error(why)
+        error("$why\n${story()}")
     }
 
     private fun shows(want: String) {
         val end = SystemClock.uptimeMillis() + 5000
         while (text() != want && SystemClock.uptimeMillis() < end) SystemClock.sleep(100)
         if (text() == want) return
-        // Is there another page with the letters in it?
-        val boxes = ArrayList<String>()
-        test.runOnMainSync {
-            for (w in WindowInspector.getGlobalWindowViews()) w.findViewById<EditText>(R.id.try_here)
-                ?.let { boxes += "[${it.text}] focus ${it.isFocused} of ${it.hasWindowFocus()}, keys ${view()?.isShown}, page ${w.hashCode()}" }
-        }
-        assertEquals("$boxes", want, text())
+        assertEquals(story(), want, text())
     }
 
     private fun shot(name: String) {

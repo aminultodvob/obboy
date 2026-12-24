@@ -167,8 +167,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
             doubt = false
             return
         }
-        if (editor.stillThere()) {
-            if (doubt) editor.place()?.let(editor::at)
+        if (editor.holdOn()) {
             doubt = false
             return
         }
@@ -246,7 +245,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         doubt = false
         if (editor.loose) {
-            if (newSelStart == newSelEnd && editor.stillThere()) return editor.at(newSelStart)
+            if (newSelStart == newSelEnd && editor.holdOn(newSelStart)) return
             editor.drop()
             editor.begin(newSelStart, newSelEnd)
         } else if (!editor.selectionChanged(oldSelStart, oldSelEnd, newSelStart, newSelEnd)) return

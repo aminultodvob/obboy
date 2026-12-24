@@ -70,11 +70,18 @@ class EverywhereTest {
             override fun finishComposingText() = !cut && super.finishComposingText()
             override fun deleteSurroundingText(a: Int, b: Int) = !cut && super.deleteSurroundingText(a, b)
             override fun setSelection(a: Int, b: Int) = !cut && super.setSelection(a, b)
-            override fun getTextBeforeCursor(n: Int, f: Int) = if (cut) null else super.getTextBeforeCursor(n, f)
-            override fun getTextAfterCursor(n: Int, f: Int) = if (cut) null else super.getTextAfterCursor(n, f)
+            override fun getTextBeforeCursor(n: Int, f: Int) = if (cut || mute) null else super.getTextBeforeCursor(n, f).also { if (n > 0) read++ }
+            override fun getTextAfterCursor(n: Int, f: Int) = if (cut || mute) null else super.getTextAfterCursor(n, f).also { if (n > 0) read++ }
+            override fun getExtractedText(r: android.view.inputmethod.ExtractedTextRequest?, f: Int) = if (cut || mute) null else super.getExtractedText(r, f).also { read++ }
         }
 
         private var line: Line? = null
+
+        /** An app that never says what is in its field. */
+        var mute = false
+
+        /** How often the text was looked at. */
+        var read = 0
 
         fun cut() {
             line?.cut = true
@@ -295,7 +302,7 @@ class EverywhereTest {
     }
 
     /** The box starts again after every letter, as Android does itself whenever an app sets the text anew. */
-    private fun Rig.restless() = apply {
+    private fun Rig.restless(told: Boolean = false) = apply {
         edit.addTextChangedListener(object : android.text.TextWatcher {
             private var mine = false
             private var cursor = 0
@@ -310,14 +317,19 @@ class EverywhereTest {
                 cut()
                 edit.setSelection(cursor)
                 mine = false
-                android.os.Handler(Looper.getMainLooper()).post { again() }
+                val to = cursor
+                android.os.Handler(Looper.getMainLooper()).post {
+                    // Android 11 tells of the cursor at the start and back again before it starts the field anew.
+                    if (told) for ((a, b) in listOf(to to 0, 0 to to)) service.onUpdateSelection(a, a, b, b, -1, -1)
+                    again()
+                }
             }
         })
     }
 
-    @Test fun avroWhereTheAppSetsTheTextAnew() {
+    @Test fun avroWhereTheAppSetsTheTextAnew() = listOf(false, true).forEach { told ->
         prefs.layout = Core.PHONETIC
-        val r = Rig().open(plain).restless()
+        val r = Rig().open(plain).restless(told)
         r.type("amar sonar ")
         assertEquals("আমার সোনার ", r.text)
         r.type("bangl")
@@ -393,7 +405,7 @@ class EverywhereTest {
             prefs.layout = layout
             val dice = java.util.Random(layout + 5L)
             val calm = Rig().open(plain)
-            val restless = Rig().open(plain).restless()
+            val restless = Rig().open(plain).restless(told = layout != Core.PROBHAT)
             repeat(60) {
                 val n = dice.nextInt(letters.length + 6)
                 val where = dice.nextInt(calm.text.length + 1)
@@ -453,7 +465,7 @@ class EverywhereTest {
         prefs.layout = Core.PHONETIC
         val ends = listOf(false, true).map { restless ->
             val r = Rig().open(plain)
-            if (restless) r.restless()
+            if (restless) r.restless(told = true)
             r.type("amar sonar bangla ").select(0, 4).type("k").type("i ")
             val one = r.text
             r.select(one.length, one.length).type("ma").select(2, 2).type("o").erase()
@@ -461,5 +473,22 @@ class EverywhereTest {
         }
         assertTrue("${ends[0]}", ends[0][0].startsWith("কি"))
         assertEquals(ends[0], ends[1])
+    }
+
+    @Test fun aPasswordIsNeverRead() {
+        prefs.layout = Core.PHONETIC
+        for (type in listOf(password, InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD)) {
+            val r = Rig().open(type).type("12").select(1, 1).type("3").become(type).type("4").select(0, 2)
+            r.erase()
+            r.select(0, 0).type("5")
+            assertEquals("$type ${r.text}", 0, r.read)
+        }
+    }
+
+    /** Games and terminals may never say what is in the field. The cursor still ends a word. */
+    @Test fun aFieldThatNeverAnswers() {
+        prefs.layout = Core.PHONETIC
+        val r = Rig().apply { mute = true }.open(plain).type("ami ").type("ka").select(0, 0).type("k ")
+        assertEquals("ক আমি কা", r.text)
     }
 }
