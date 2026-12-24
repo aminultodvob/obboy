@@ -55,7 +55,7 @@ class SizeTest {
             if (settled) prefs.heightNow = percent
         }
 
-        override fun closeSheet() = panel.show(panel.keys)
+        override fun closeSheet() = panel.show(Panel.Layer.KEYS)
 
         fun settle() = shadowOf(Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
 
@@ -91,7 +91,7 @@ class SizeTest {
     @Test fun theKeyboardFollowsTheFinger() {
         val r = Rig()
         val before = r.panel.height
-        r.panel.show(r.panel.size)
+        r.panel.show(Panel.Layer.SIZE)
         r.settle()
         assertEquals("the keys stay in sight", View.VISIBLE, r.panel.keys.visibility)
         r.drag(up = 160f)
@@ -113,7 +113,7 @@ class SizeTest {
 
     @Test fun andWithoutADrag() {
         val r = Rig()
-        r.panel.show(r.panel.size)
+        r.panel.show(Panel.Layer.SIZE)
         r.press(R.string.size_more)
         assertEquals(105, prefs.height)
         repeat(9) { r.press(R.string.size_less) }
@@ -128,7 +128,7 @@ class SizeTest {
         assertEquals("as upright until it is changed", 115, prefs.heightSide)
         RuntimeEnvironment.setQualifiers("+land")
         val r = Rig()
-        r.panel.show(r.panel.size)
+        r.panel.show(Panel.Layer.SIZE)
         r.press(R.string.size_usual)
         repeat(2) { r.press(R.string.size_less) }
         assertEquals(90, prefs.heightNow)
@@ -142,12 +142,12 @@ class SizeTest {
             if (theme == "kohl") RuntimeEnvironment.setQualifiers("+night")
             val r = Rig()
             save("tools-$theme", r.panel)
-            r.panel.show(r.panel.size)
+            r.panel.show(Panel.Layer.SIZE)
             r.settle()
             save("size-$theme", r.panel)
         }
         RuntimeEnvironment.setQualifiers("+bn-notnight")
-        Rig().run { panel.show(panel.size); settle(); save("size-bn", panel) }
+        Rig().run { panel.show(Panel.Layer.SIZE); settle(); save("size-bn", panel) }
         prefs.large = true
         for ((name, layout) in listOf("avro" to Core.PHONETIC, "probhat" to Core.PROBHAT, "english" to Core.ENGLISH)) {
             val r = Rig()

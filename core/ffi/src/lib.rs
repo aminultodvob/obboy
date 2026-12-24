@@ -407,12 +407,21 @@ pub unsafe extern "C" fn ob_labels(
     r.map_or(0, |r| copy_out(&r, out, cap))
 }
 
+/// The first group of faces made of signs, for [`emoji_lines`].
+const FACES: u32 = 100;
+
 /// Emoji as text, one a line: the emoji, then its skin tones, separated by spaces.
-/// `query` empty: all of `group`. Otherwise the best matches for the readings in
-/// `query`, one a line. Needs no session, so it may run on any thread.
+/// `query` empty: all of `group`, and from 100 on the faces made of signs, which have no
+/// tones. Otherwise the best matches for the readings in `query`, one a line.
+/// Needs no session, so it may run on any thread.
 pub fn emoji_lines(group: u32, query: &str) -> String {
     let line = |e: &obboy_core::emoji::Emoji| format!("{} {}\n", e.emoji, e.tones);
     if query.is_empty() {
+        if let Some(g) = group.checked_sub(FACES) {
+            return obboy_core::faces::group(g as usize)
+                .map(|f| format!("{f}\n"))
+                .collect();
+        }
         let g = u8::try_from(group).unwrap_or(u8::MAX);
         return obboy_core::emoji::group(g).map(line).collect();
     }
@@ -574,6 +583,8 @@ mod tests {
     fn emoji_by_group_and_by_name() {
         assert!(emoji_lines(1, "").contains("👍 👍🏻 👍🏼"));
         assert!(emoji_lines(0, "হাসি\nlaugh").contains("😂"));
+        assert!(emoji_lines(100, "").starts_with(":-)\n;-)\n"));
+        assert_eq!(emoji_lines(99, ""), "");
         assert_eq!(emoji_lines(300, ""), "");
         let mut small = [0u8; 4];
         let need = unsafe { ob_emoji(0, std::ptr::null(), 0, small.as_mut_ptr(), 4) };

@@ -16,6 +16,11 @@ class Emoji(val base: String, val tones: List<String>)
 object EmojiStore {
     private const val GROUPS = 9
     private const val RECENT = 36
+
+    /** Where the core keeps the faces made of signs, and how many groups there are. */
+    private const val FACES = 100
+    private const val FACE_GROUPS = 15
+    private const val RECENT_FACES = 24
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "emoji").apply { isDaemon = true } }
     private val main = Handler(Looper.getMainLooper())
     private val pen = Paint()
@@ -24,13 +29,19 @@ object EmojiStore {
     var groups: List<List<Emoji>> = emptyList()
         private set
 
+    /** Faces made of signs, in the groups the core has them in. */
+    var faces: List<List<String>> = emptyList()
+        private set
+
     /** Calls back on the main thread, at once if everything is loaded. */
     fun load(ready: () -> Unit) {
         if (groups.isNotEmpty()) return ready()
         worker.execute {
             val all = List(GROUPS) { parse(Core.emoji(it, "")) }
+            val signs = List(FACE_GROUPS) { Core.emoji(FACES + it, "").lines().filter(::drawable) }
             main.post {
                 groups = all
+                faces = signs
                 ready()
             }
         }
@@ -53,10 +64,25 @@ object EmojiStore {
         if (!pen.hasGlyph(base)) null else Emoji(base, parts.drop(1).filter(pen::hasGlyph))
     }.toList()
 
+    /** The phone has every sign in it. Marks that sit on other signs cannot be asked about alone. */
+    private fun drawable(face: String) = face.isNotEmpty() && face.codePoints().allMatch {
+        it == ' '.code || Character.getType(it) == Character.NON_SPACING_MARK.toInt() || pen.hasGlyph(String(Character.toChars(it)))
+    }
+
     fun recent(context: Context): List<String> =
         Prefs(context).store.getString("recentEmoji", "")!!.split(' ').filter { it.isNotEmpty() }
 
-    fun forget(context: Context) = Prefs(context).store.edit().remove("recentEmoji").apply()
+    /** One a line, for some have spaces in them. */
+    fun recentFaces(context: Context): List<String> =
+        Prefs(context).store.getString("recentFaces", "")!!.lines().filter { it.isNotEmpty() }
+
+    fun forget(context: Context) = Prefs(context).store.edit().remove("recentEmoji").remove("recentFaces").apply()
+
+    /** Never called for private fields. */
+    fun rememberFace(context: Context, face: String) {
+        val list = (listOf(face) + recentFaces(context)).distinct().take(RECENT_FACES)
+        Prefs(context).store.edit().putString("recentFaces", list.joinToString("\n")).apply()
+    }
 
     /** Never called for private fields. */
     fun remember(context: Context, emoji: String) {

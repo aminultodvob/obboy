@@ -287,7 +287,7 @@ class TypingTest {
         assertEquals("the app's text must not change while searching", "😀", text())
         test.runOnMainSync { view()!!.search!!.let { service().pick(0) } }
         shows("😀😀")
-        test.runOnMainSync { service().closeSearch(); service().closeEmoji() }
+        test.runOnMainSync { service().closeSearch(); service().closeSheet() }
         type("k ")
         shows("😀😀ক ")
         repeat(3) { tap(at(Kind.BACKSPACE)) }

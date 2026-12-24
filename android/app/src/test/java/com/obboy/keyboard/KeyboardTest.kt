@@ -568,7 +568,6 @@ class KeyboardTest {
     private class EmojiRig : EmojiView.Listener {
         val activity: Activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val picked = ArrayList<String>()
-        var erased = 0
         val view = EmojiView(activity, Themes.current(activity), this)
 
         init {
@@ -581,8 +580,6 @@ class KeyboardTest {
         }
 
         override fun emoji(s: String) { picked += s }
-        override fun backspace() { erased++ }
-        override fun closeEmoji() = Unit
         override fun searchEmoji() = Unit
 
         fun touch(action: Int, x: Float, y: Float) {
@@ -600,12 +597,13 @@ class KeyboardTest {
         val context = Robolectric.buildActivity(Activity::class.java).setup().get()
         val panel = panel(context)
         val screen = context.resources.displayMetrics.heightPixels
+        panel.openDrawer(Drawer.Part.EMOJI)
         panel.measure(
             View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(screen, View.MeasureSpec.AT_MOST),
         )
         assertTrue("${panel.measuredHeight} of $screen", panel.measuredHeight in 1..screen / 2)
-        assertEquals(panel.measuredHeight, panel.emoji.measuredHeight)
+        assertEquals(panel.measuredHeight, panel.drawer.measuredHeight)
     }
 
     private fun panel(context: Activity) =
@@ -658,14 +656,14 @@ class KeyboardTest {
         val panel = panel(context)
         context.setContentView(FrameLayout(context).apply { addView(panel) })
         shadowOf(Looper.getMainLooper()).idle()
-        panel.run { show(themes) }
+        panel.show(Panel.Layer.THEMES)
         for (p in Themes.ALL) {
             panel.dress(p)
             shadowOf(Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
             assertEquals(p, panel.palette)
             assertEquals(View.VISIBLE, panel.themes.visibility)
             assertEquals(View.INVISIBLE, panel.keys.visibility)
-            assertEquals("the old look has gone", 5, panel.childCount)
+            assertEquals("the old look has gone", 2, panel.childCount)
         }
     }
 
@@ -717,7 +715,7 @@ class KeyboardTest {
             Themes.choose(context, Themes.ALL.first { it.id == id })
             val panel = panel(context)
             context.setContentView(FrameLayout(context).apply { addView(panel) })
-            panel.run { show(themes) }
+            panel.show(Panel.Layer.THEMES)
             shadowOf(Looper.getMainLooper()).idle()
             save("themes-$id", panel)
         }
@@ -807,7 +805,7 @@ class KeyboardTest {
         r.tap(r.view.find("😀")!!)
         assertEquals(listOf("😀"), r.picked)
         // The second tab is people. Hold a waving hand for its skin tones, slide to the third.
-        r.tap(60 * d to 20 * d)
+        r.tap(r.view.tab(r.activity.resources.getStringArray(R.array.emoji_groups)[2])!!)
         val hand = r.view.find("👋")!!
         r.touch(MotionEvent.ACTION_DOWN, hand.first, hand.second)
         idle(400)
@@ -901,7 +899,7 @@ internal object NoHost : Panel.Host {
     override fun makeTheme() = Unit
     override fun resize(percent: Int, settled: Boolean) = Unit
     override fun emoji(s: String) = Unit
-    override fun closeEmoji() = Unit
+    override fun face(s: String) = Unit
     override fun searchEmoji() = Unit
 }
 

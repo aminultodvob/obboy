@@ -59,13 +59,13 @@ class StoreTest {
         picture("$name-4-themes", start(ThemesActivity::class.java))
         picture("$name-5-practice", start(LessonActivity::class.java, 4), keyboard(Core.PHONETIC, emptyList()))
         wear("sal")
-        picture("$name-6-emoji", page("শুভ সকাল! আজ ছুটির দিন "), panel { show(emoji) })
+        picture("$name-6-emoji", page("শুভ সকাল! আজ ছুটির দিন "), panel { openDrawer(Drawer.Part.EMOJI) })
         wear("mist")
         listOf("https://bn.wikipedia.org", "বাসা ১২, রোড ৫, ধানমন্ডি, ঢাকা", "বিকেল ৪টায় দেখা হবে, লাইব্রেরির সামনে।").forEachIndexed { i, s ->
             ClipStore.of(app).add(ClipData.newPlainText("", s))
             idle(60L * i)
         }
-        picture("$name-7-clipboard", page("চলে এসো। ঠিকানা: "), panel { show(clips) })
+        picture("$name-7-clipboard", page("চলে এসো। ঠিকানা: "), panel { show(Panel.Layer.CLIPS) })
         wear("muslin")
         picture("$name-8-privacy", start(PrivacyActivity::class.java))
     }

@@ -30,6 +30,25 @@
         <item>Symbols</item>
         <item>Flags</item>
     </string-array>
+    <string name="faces">Faces made of signs</string>
+    <string-array name="face_groups">
+        <item>Recent</item>
+        <item>Classic</item>
+        <item>Happy</item>
+        <item>Love</item>
+        <item>Hugs</item>
+        <item>Hello</item>
+        <item>Tea and rest</item>
+        <item>Cool</item>
+        <item>Strong</item>
+        <item>Dancing</item>
+        <item>Animals</item>
+        <item>Surprised</item>
+        <item>Who knows?</item>
+        <item>Table</item>
+        <item>Angry</item>
+        <item>Sad</item>
+    </string-array>
     <string name="english">English</string>
     <string name="clips">Clipboard</string>
     <string name="clips_keep">Keep what I copy for 24 hours</string>

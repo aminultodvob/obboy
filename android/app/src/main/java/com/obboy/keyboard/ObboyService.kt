@@ -429,21 +429,21 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
 
     private fun showClips() {
         view?.fresh = if (Fields.isPrivate(info)) null else clips.fresh()?.text
-        panel?.run { if (clips.visibility == View.VISIBLE) clips.refresh() }
+        panel?.run { if (front == Panel.Layer.CLIPS) clips.refresh() }
     }
 
     override fun openClips() {
         speech.stop()
-        panel?.run { show(clips) }
+        panel?.show(Panel.Layer.CLIPS)
     }
 
     override fun closeSheet() {
-        panel?.run { show(keys) }
+        panel?.show(Panel.Layer.KEYS)
     }
 
     override fun openSize() {
         speech.stop()
-        panel?.run { show(size) }
+        panel?.show(Panel.Layer.SIZE)
     }
 
     override fun resize(percent: Int, settled: Boolean) {
@@ -455,7 +455,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
 
     override fun openThemes() {
         speech.stop()
-        panel?.run { show(themes) }
+        panel?.show(Panel.Layer.THEMES)
     }
 
     override fun makeTheme() {
@@ -502,11 +502,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     override fun openEmoji() {
         speech.stop()
         if (search != null) endSearch()
-        panel?.run { show(emoji) }
-    }
-
-    override fun closeEmoji() {
-        panel?.run { show(keys) }
+        panel?.openDrawer(Drawer.Part.EMOJI)
     }
 
     override fun closeSearch() = openEmoji()
@@ -517,6 +513,12 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         if (!Fields.isPrivate(info)) EmojiStore.remember(this, s)
     }
 
+    override fun face(s: String) {
+        ready()
+        apply(core.text(s))
+        if (!Fields.isPrivate(info)) EmojiStore.rememberFace(this, s)
+    }
+
     override fun searchEmoji() {
         val v = view ?: return
         // Never the number pad: it has no emoji.
@@ -524,7 +526,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         v.slides = true
         v.startField(layout, Core.TEXT, KeyboardView.Action.DONE, false)
         v.search = KeyboardView.Search("", emptyList())
-        panel?.run { show(keys) }
+        panel?.show(Panel.Layer.KEYS)
     }
 
     /** Back to the app's own text, looking at it afresh. */
@@ -539,9 +541,8 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         search?.close()
         search = null
         view?.search = null
-        panel?.run { show(keys) }
+        panel?.show(Panel.Layer.KEYS)
     }
-
 
     override fun nextKeyboard() {
         if (Build.VERSION.SDK_INT >= 28) switchToNextInputMethod(false)

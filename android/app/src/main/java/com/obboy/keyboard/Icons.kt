@@ -212,6 +212,15 @@ class Icons(private val density: Float) {
             lines(15f, 9.4f, 15f, 10.2f)
         }
 
+        /** A face made of signs. */
+        val face: Path.() -> Unit = {
+            lines(4.6f, 9f, 4.6f, 9.1f)
+            lines(4.6f, 15f, 4.6f, 15.1f)
+            lines(8.6f, 12f, 12.6f, 12f)
+            moveTo(16.4f, 5.8f)
+            cubicTo(20.6f, 9.4f, 20.6f, 14.6f, 16.4f, 18.2f)
+        }
+
         /** Recent, then the nine groups. */
         val TABS: List<Path.() -> Unit> = listOf(
             {

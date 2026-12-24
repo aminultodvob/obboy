@@ -1,0 +1,92 @@
+package com.obboy.keyboard
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+
+/** What can be said without letters: emoji, and faces made of signs. One bar below changes between them. */
+@SuppressLint("ViewConstructor")
+class Drawer(context: Context, private val worn: Palette, private val listener: Listener) : Sheet(context, worn) {
+    interface Listener : Sheet.Listener, EmojiView.Listener, FaceView.Listener
+
+    /** In the order they stand on the bar. */
+    enum class Part(val icon: Path.() -> Unit, val title: Int) {
+        EMOJI(Icons.smile, R.string.emoji),
+        FACES(Icons.face, R.string.faces),
+    }
+
+    /** The one that is open. */
+    var part = Part.EMOJI
+        private set
+    private val room = FrameLayout(context)
+    private val pages = arrayOfNulls<View>(Part.entries.size)
+    private val buttons = Part.entries.map { Button(it) }
+
+    val emoji get() = page(Part.EMOJI) as EmojiView
+    val faces get() = page(Part.FACES) as FaceView
+
+    init {
+        addView(room, LayoutParams(MATCH, 0, 1f))
+        addView(
+            row(
+                button(key(text(15.5f, palette.quiet, 600).apply { setText(R.string.letters) })) { listener.closeSheet() } to LayoutParams(dp(60), dp(40)),
+                *buttons.map { it to LayoutParams(0, dp(40), 1f) }.toTypedArray(),
+                eraser(listener) to LayoutParams(dp(60), dp(40)),
+            ).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(6), 0, dp(6), 0)
+            },
+            LayoutParams(MATCH, dp(50)),
+        )
+    }
+
+    /** Made when it is first asked for: most people open one or two of them. */
+    private fun page(p: Part): View = pages[p.ordinal] ?: when (p) {
+        Part.EMOJI -> EmojiView(context, worn, listener)
+        Part.FACES -> FaceView(context, worn, listener)
+    }.also {
+        it.feedback = feedback
+        it.visibility = INVISIBLE
+        pages[p.ordinal] = it
+        room.addView(it, FrameLayout.LayoutParams(MATCH, MATCH))
+    }
+
+    fun open(p: Part) {
+        part = p
+        val front = page(p)
+        when (front) {
+            is EmojiView -> front.open()
+            is FaceView -> front.open()
+        }
+        for (v in pages) v?.visibility = if (v === front) VISIBLE else INVISIBLE
+        appear(front)
+        for (b in buttons) {
+            b.isSelected = b.part == p
+            b.invalidate()
+        }
+    }
+
+    /** One of the buttons on the bar. A light lies behind the open one. */
+    private inner class Button(val part: Part) : View(context) {
+        private val icons = Icons(resources.displayMetrics.density)
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.chosen }
+
+        init {
+            contentDescription = context.getString(part.title)
+            button(this) { if (this@Drawer.part != part) open(part) }
+        }
+
+        override fun onDraw(c: Canvas) {
+            val x = width / 2f
+            val y = height / 2f
+            val half = minOf(x - dp(2), dp(26).toFloat())
+            if (isSelected) c.drawRoundRect(x - half, y - dp(17), x + half, y + dp(17), dp(17).toFloat(), dp(17).toFloat(), fill)
+            icons.draw(c, x, y, if (isSelected) palette.accent else palette.hint, build = part.icon)
+        }
+    }
+}

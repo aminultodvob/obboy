@@ -1,5 +1,6 @@
 package com.obboy.keyboard
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
@@ -8,6 +9,7 @@ import android.graphics.Path
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -58,13 +60,45 @@ abstract class Sheet(context: Context, worn: Palette) : LinearLayout(context) {
                 gravity = Gravity.CENTER
                 setPadding(dp(6), 0, dp(6), 0)
             } to LayoutParams(0, MATCH, 1f),
-            key(icon(Icons.backspace, palette.quiet, R.string.erase) { listener.backspace() }) to LayoutParams(dp(64), dp(40)),
+            eraser(listener) to LayoutParams(dp(64), dp(40)),
         ).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(6), 0, dp(6), 0)
         },
         LayoutParams(MATCH, dp(50)),
     )
+
+    /** Erases as soon as it is touched, and goes on for as long as it is held, like the one among the keys. */
+    @SuppressLint("ClickableViewAccessibility") // A click without a finger erases once.
+    protected fun eraser(listener: Listener): View = key(IconView(Icons.backspace, palette.quiet, 1f)).apply {
+        contentDescription = context.getString(R.string.erase)
+        val again = object : Runnable {
+            override fun run() {
+                listener.backspace()
+                postDelayed(this, AGAIN)
+            }
+        }
+        setOnClickListener { listener.backspace() }
+        setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    v.isPressed = true
+                    feedback.tap()
+                    listener.backspace()
+                    v.postDelayed(again, HELD)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.isPressed = false
+                    v.removeCallbacks(again)
+                }
+            }
+            true
+        }
+        addOnAttachStateChangeListener(object : OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = Unit
+            override fun onViewDetachedFromWindow(v: View) { v.removeCallbacks(again) }
+        })
+    }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
         val (bottom, side) = Insets.of(insets)
@@ -114,8 +148,19 @@ abstract class Sheet(context: Context, worn: Palette) : LinearLayout(context) {
     protected fun icon(build: Path.() -> Unit, color: Int, name: Int, scale: Float = 1f, act: () -> Unit) =
         button(IconView(build, color, scale), act).apply { contentDescription = context.getString(name) }
 
-    protected companion object {
-        const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
-        const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+    companion object {
+        @JvmStatic protected val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+        @JvmStatic protected val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+        private const val HELD = 340L
+        private const val AGAIN = 60L
+
+        /** Comes in softly over what was there, and then calls [done]. */
+        fun appear(v: View, done: () -> Unit = {}) {
+            v.animate().cancel()
+            v.alpha = 1f
+            if (!ValueAnimator.areAnimatorsEnabled() || !v.isAttachedToWindow) return done()
+            v.alpha = 0f
+            v.animate().alpha(1f).setDuration(110).withEndAction(done).start()
+        }
     }
 }

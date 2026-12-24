@@ -9,6 +9,7 @@ pub mod cursor;
 pub mod dict;
 pub mod emoji;
 pub mod engine;
+pub mod faces;
 pub mod probhat;
 mod session;
 pub mod spell;

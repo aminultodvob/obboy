@@ -9,7 +9,7 @@ import android.view.WindowInsets
 import android.widget.FrameLayout
 import android.widget.ImageView
 
-/** The keys, the emoji, the clipboard, the themes and the height, one in front of the others, always the same size. */
+/** The keys, and whatever may stand in their place: always one in front, always the same size. */
 @SuppressLint("ViewConstructor")
 class Panel(
     context: Context,
@@ -17,26 +17,29 @@ class Panel(
     private val host: Host,
     private val makeKeys: (Palette) -> KeyboardView,
 ) : FrameLayout(context) {
-    interface Host : EmojiView.Listener, ClipView.Listener, ThemeView.Listener, SizeView.Listener
+    interface Host : Drawer.Listener, ClipView.Listener, ThemeView.Listener, SizeView.Listener
+
+    enum class Layer { KEYS, DRAWER, CLIPS, THEMES, SIZE }
 
     lateinit var palette: Palette
         private set
     lateinit var keys: KeyboardView
         private set
-    lateinit var emoji: EmojiView
-        private set
-    lateinit var clips: ClipView
-        private set
-    lateinit var themes: ThemeView
-        private set
-    lateinit var size: SizeView
-        private set
-    private val layers get() = listOf(keys, emoji, clips, themes, size)
+    val drawer get() = layer(Layer.DRAWER) as Drawer
+    val emoji get() = drawer.emoji
+    val clips get() = layer(Layer.CLIPS) as ClipView
+    val themes get() = layer(Layer.THEMES) as ThemeView
+    val size get() = layer(Layer.SIZE) as SizeView
+
+    private val made = arrayOfNulls<View>(Layer.entries.size)
     private var insets: WindowInsets? = null
+
+    /** What stands in front. */
+    var front = Layer.KEYS
+        private set
 
     init {
         dress(Themes.current(context))
-        show(keys)
         // Ready before the first tap on the emoji key.
         EmojiStore.load { }
     }
@@ -44,22 +47,19 @@ class Panel(
     /** Puts on a theme. The old look fades away over the new one, and whatever was open stays open. */
     fun dress(p: Palette) {
         val before = if (isLaidOut && width > 0) picture() else null
-        val front = if (childCount == 0) 0 else layers.indexOfLast { it.visibility == VISIBLE }
-        val scroll = if (childCount == 0) null else themes.scroll
+        val scroll = (made[Layer.THEMES.ordinal] as? ThemeView)?.scroll
+        val part = (made[Layer.DRAWER.ordinal] as? Drawer)?.part
         if (childCount > 0) keys.cancelAll()
         removeAllViews()
+        made.fill(null)
         palette = p
         keys = makeKeys(p)
-        emoji = EmojiView(context, p, host)
-        clips = ClipView(context, p, clipStore, host)
-        themes = ThemeView(context, p, host)
-        size = SizeView(context, p, host) { keys }
-        emoji.feedback = keys.feedback
-        for (v in listOf(clips, themes, size)) v.feedback = keys.feedback
-        for (v in layers) addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        insets?.let { i -> layers.forEach { it.dispatchApplyWindowInsets(i) } }
-        show(layers[front])
-        scroll?.let { themes.scroll = it }
+        put(Layer.KEYS, keys)
+        when (front) {
+            Layer.DRAWER -> openDrawer(part ?: Drawer.Part.EMOJI)
+            else -> show(front)
+        }
+        if (front == Layer.THEMES) scroll?.let { themes.scroll = it }
         if (before == null) return
         val old = ImageView(context).apply { setImageBitmap(before) }
         addView(old, LayoutParams(width, height))
@@ -67,6 +67,27 @@ class Panel(
     }
 
     private fun picture() = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { draw(Canvas(it)) }
+
+    /** Made when it is first asked for, so that the keys are there as soon as they can be. */
+    private fun layer(l: Layer): View = made[l.ordinal] ?: put(
+        l,
+        when (l) {
+            Layer.KEYS -> keys
+            Layer.DRAWER -> Drawer(context, palette, host)
+            Layer.CLIPS -> ClipView(context, palette, clipStore, host)
+            Layer.THEMES -> ThemeView(context, palette, host)
+            Layer.SIZE -> SizeView(context, palette, host) { keys }
+        },
+    )
+
+    private fun put(l: Layer, v: View): View {
+        made[l.ordinal] = v
+        if (v is Sheet) v.feedback = keys.feedback
+        v.visibility = INVISIBLE
+        addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        insets?.let(v::dispatchApplyWindowInsets)
+        return v
+    }
 
     override fun dispatchApplyWindowInsets(insets: WindowInsets): WindowInsets {
         this.insets = insets
@@ -79,13 +100,31 @@ class Panel(
         super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(keys.measuredHeight, MeasureSpec.EXACTLY))
     }
 
-    fun show(front: View) {
-        if (front !== keys) keys.cancelAll()
-        if (front === emoji && emoji.visibility != VISIBLE) emoji.open()
-        if (front === clips) clips.refresh()
-        if (front === size) size.open()
-        // The keys stay in sight while their size is changed, but only to the eye.
-        for (v in layers) v.visibility = if (v === front || front === size && v === keys) VISIBLE else INVISIBLE
-        keys.importantForAccessibility = if (front === size) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_YES
+    fun openDrawer(part: Drawer.Part) {
+        show(Layer.DRAWER)
+        drawer.open(part)
+    }
+
+    fun show(l: Layer) {
+        val before = front
+        front = l
+        val v = layer(l)
+        if (l != Layer.KEYS) keys.cancelAll()
+        when (v) {
+            is ClipView -> v.refresh()
+            is SizeView -> v.open()
+        }
+        keys.importantForAccessibility = if (l == Layer.SIZE) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_YES
+        settle()
+        if (before == l || l == Layer.KEYS || !isLaidOut) return
+        // It comes in over what was there, so nothing flashes through from behind.
+        v.bringToFront()
+        made[before.ordinal]?.visibility = VISIBLE
+        Sheet.appear(v, ::settle)
+    }
+
+    /** Only what is in front can be seen. The keys stay in sight while their size is changed, but only to the eye. */
+    private fun settle() = made.forEachIndexed { i, v ->
+        v?.visibility = if (i == front.ordinal || front == Layer.SIZE && i == Layer.KEYS.ordinal) VISIBLE else INVISIBLE
     }
 }

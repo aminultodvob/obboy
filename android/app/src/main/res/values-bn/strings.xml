@@ -30,6 +30,25 @@
         <item>চিহ্ন</item>
         <item>পতাকা</item>
     </string-array>
+    <string name="faces">চিহ্নের মুখ</string>
+    <string-array name="face_groups">
+        <item>সাম্প্রতিক</item>
+        <item>চেনা</item>
+        <item>খুশি</item>
+        <item>ভালোবাসা</item>
+        <item>আলিঙ্গন</item>
+        <item>সালাম</item>
+        <item>চা ও ঘুম</item>
+        <item>ভাব</item>
+        <item>শক্তি</item>
+        <item>নাচ</item>
+        <item>পশুপাখি</item>
+        <item>অবাক</item>
+        <item>কে জানে</item>
+        <item>টেবিল</item>
+        <item>রাগ</item>
+        <item>মন খারাপ</item>
+    </string-array>
     <string name="english">English</string>
     <string name="clips">ক্লিপবোর্ড</string>
     <string name="clips_keep">কপি করা লেখা ২৪ ঘণ্টা রাখুন</string>
