@@ -342,8 +342,7 @@ class ReviewTest {
                 layout(0, 0, measuredWidth, measuredHeight)
             }
         }
-        // Android has let apps measure this since version 10.
-        val node = if (Build.VERSION.SDK_INT >= 29) android.graphics.RenderNode("keys").apply { setPosition(0, 0, view.width, view.height) } else null
+        val recorder = if (Build.VERSION.SDK_INT >= 29) Recorder(view) else null
         val took = LinkedHashMap<String, ArrayList<Long>>()
         fun time(name: String, act: () -> Unit) {
             val began = System.nanoTime()
@@ -370,10 +369,7 @@ class ReviewTest {
                         straight.setComposingText(words[took.getValue("the core").size % 2], 1)
                         straight.endBatchEdit()
                     }
-                    if (node != null) time("drawing") {
-                        view.draw(node.beginRecording())
-                        node.endRecording()
-                    }
+                    if (recorder != null) time("drawing", recorder::draw)
                 }
                 SystemClock.sleep(30)
             }
