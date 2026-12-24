@@ -167,7 +167,11 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
             doubt = false
             return
         }
-        if (editor.stillThere()) return
+        if (editor.stillThere()) {
+            if (doubt) editor.place()?.let(editor::at)
+            doubt = false
+            return
+        }
         editor.drop()
         if (doubt) editor.begin(info.initialSelStart, info.initialSelEnd)
         doubt = false

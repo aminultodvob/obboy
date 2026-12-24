@@ -102,3 +102,4 @@ Newest last. Each has the choice and the reason.
 | 96 | Where an app wants no suggestions, Avro and Probhat still get them. English does not, and nothing is learnt there | The app means a dictionary. Loose Avro is spelt wrong without the words |
 | 97 | Enter in a box of one line without an action is sent as the key | A line break is lost there, and the app waits for the key |
 | 98 | A flick on a digit gives the kind the key does not write, whatever the digit setting; the letters in a password offer $ and not ৳ | With "Bangla everywhere" the flick gave the same digit again. A password has no Bangla sign |
+| 99 | One result from the core changes the text of a field once at most, by marking the old words and writing over them | When an app sets its text anew, Android cuts the connection at that moment. A second change is lost: the word was taken out and never put back. Only the virtual phones showed it |

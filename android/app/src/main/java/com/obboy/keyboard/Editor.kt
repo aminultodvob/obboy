@@ -1,6 +1,7 @@
 package com.obboy.keyboard
 
 import android.view.KeyEvent
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 
 /**
@@ -16,7 +17,7 @@ class Editor(private val connection: () -> InputConnection?) {
 
     /**
      * The app set its text anew while a word was open. The letters are there, but Android no longer
-     * knows them as composing. The next change takes them out first, so the word goes on.
+     * knows them as composing. The next change marks them so again, and the word goes on.
      */
     var loose = false
         private set
@@ -41,6 +42,10 @@ class Editor(private val connection: () -> InputConnection?) {
         end = cursor
     }
 
+    /** Where the field itself says the cursor is. Null if it does not say, or if text is selected. */
+    fun place(): Int? = connection()?.getExtractedText(ExtractedTextRequest(), 0)
+        ?.takeIf { it.selectionStart >= 0 && it.selectionStart == it.selectionEnd }?.let { it.startOffset + it.selectionEnd }
+
     fun isAt(selectionStart: Int, selectionEnd: Int) = start == selectionStart && end == selectionEnd
 
     val hasSelection get() = start != end
@@ -51,41 +56,64 @@ class Editor(private val connection: () -> InputConnection?) {
         drop()
     }
 
+    /**
+     * The text changes once at most. An app that sets its text anew when it changes makes Android cut this
+     * connection at that moment, and a second change would be lost: a word taken out and never put back.
+     */
     fun apply(r: Core.Result) {
         val ic = connection() ?: return
         // Words for the strip change nothing in the text.
         if (loose && !r.finish && r.commit.isEmpty() && r.delete == 0 && r.composing == open) return
+        val writes = r.commit.isNotEmpty() || r.composing.isNotEmpty()
         ic.beginBatchEdit()
         if (loose) {
-            if (!r.finish) {
-                ic.deleteSurroundingText(open.length, 0)
-                if (known) at(maxOf(0, start - open.length))
+            loose = false
+            if (r.finish) composing = 0
+            else if (known && start >= composing) ic.setComposingRegion(start - composing, start)
+            else {
+                ic.deleteSurroundingText(composing, 0)
+                composing = 0
             }
-            drop()
         }
         if (r.finish) {
             ic.finishComposingText()
             composing = 0
         }
         if (r.replaceSelection) {
-            ic.commitText("", 1)
+            // What is written takes the place of the selection by itself.
+            if (!writes) ic.commitText("", 1)
             put(0)
         }
         if (r.delete > 0) {
-            ic.deleteSurroundingText(r.delete, 0)
-            if (known) begin(maxOf(0, start - r.delete), maxOf(0, start - r.delete))
+            val at = if (writes && composing == 0) place() else null
+            if (at != null && at >= r.delete) {
+                // What is written takes the place of this too.
+                ic.setComposingRegion(at - r.delete, at)
+                begin(at, at)
+                composing = r.delete
+            } else {
+                ic.deleteSurroundingText(r.delete, 0)
+                if (known) begin(maxOf(0, start - r.delete), maxOf(0, start - r.delete))
+            }
         }
-        if (r.commit.isNotEmpty()) {
-            ic.commitText(r.commit, 1)
-            put(r.commit.length)
-            composing = 0
-        }
-        if (r.composing.isNotEmpty() || composing > 0) {
-            ic.setComposingText(r.composing, 1)
-            // An empty composing text is simply gone.
-            put(r.composing.length)
+        if (r.commit.isNotEmpty() && r.composing.isNotEmpty() && known) {
+            ic.setComposingText(r.commit + r.composing, 1)
+            put(r.commit.length + r.composing.length)
+            ic.setComposingRegion(start - r.composing.length, start)
             composing = r.composing.length
             open = r.composing
+        } else {
+            if (r.commit.isNotEmpty()) {
+                ic.commitText(r.commit, 1)
+                put(r.commit.length)
+            }
+            if (r.composing.isNotEmpty() || composing > 0) {
+                ic.setComposingText(r.composing, 1)
+                // An empty composing text is simply gone.
+                put(r.composing.length)
+                composing = r.composing.length
+                open = r.composing
+            }
         }
         ic.endBatchEdit()
     }

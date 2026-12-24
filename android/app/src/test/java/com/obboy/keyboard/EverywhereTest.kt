@@ -59,11 +59,30 @@ class EverywhereTest {
         /** Keys and actions that reached the app. */
         val sent = ArrayList<String>()
 
+        /** As Android does it: once the app sets its text, the connection of before does nothing any more. */
+        private inner class Line(info: EditorInfo) : android.view.inputmethod.InputConnectionWrapper(edit.onCreateInputConnection(info), false) {
+            var cut = false
+            override fun sendKeyEvent(e: android.view.KeyEvent) = !cut && super.sendKeyEvent(e).also { if (e.action == 0) sent += "key ${e.keyCode}" }
+            override fun performEditorAction(id: Int) = !cut && super.performEditorAction(id).also { sent += "action $id" }
+            override fun commitText(t: CharSequence?, at: Int) = !cut && super.commitText(t, at)
+            override fun setComposingText(t: CharSequence?, at: Int) = !cut && super.setComposingText(t, at)
+            override fun setComposingRegion(a: Int, b: Int) = !cut && super.setComposingRegion(a, b)
+            override fun finishComposingText() = !cut && super.finishComposingText()
+            override fun deleteSurroundingText(a: Int, b: Int) = !cut && super.deleteSurroundingText(a, b)
+            override fun setSelection(a: Int, b: Int) = !cut && super.setSelection(a, b)
+            override fun getTextBeforeCursor(n: Int, f: Int) = if (cut) null else super.getTextBeforeCursor(n, f)
+            override fun getTextAfterCursor(n: Int, f: Int) = if (cut) null else super.getTextAfterCursor(n, f)
+        }
+
+        private var line: Line? = null
+
+        fun cut() {
+            line?.cut = true
+        }
+
         private fun connect(info: EditorInfo) {
-            val c = object : android.view.inputmethod.InputConnectionWrapper(edit.onCreateInputConnection(info), false) {
-                override fun sendKeyEvent(e: android.view.KeyEvent) = super.sendKeyEvent(e).also { if (e.action == 0) sent += "key ${e.keyCode}" }
-                override fun performEditorAction(id: Int) = super.performEditorAction(id).also { sent += "action $id" }
-            }
+            val c = Line(info)
+            line = c
             for (f in listOf("mInputConnection", "mStartedInputConnection")) ReflectionHelpers.setField(InputMethodService::class.java, service, f, c)
         }
 
@@ -128,6 +147,14 @@ class EverywhereTest {
             connect(info)
             service.onStartInput(info, true)
             service.onStartInputView(info, true)
+            settle()
+        }
+
+        /** The person puts the cursor here, or marks this. */
+        fun select(from: Int, to: Int) = apply {
+            val (a, b) = edit.selectionStart to edit.selectionEnd
+            edit.setSelection(from, to)
+            service.onUpdateSelection(a, b, from, to, -1, -1)
             settle()
         }
 
@@ -271,13 +298,17 @@ class EverywhereTest {
     private fun Rig.restless() = apply {
         edit.addTextChangedListener(object : android.text.TextWatcher {
             private var mine = false
+            private var cursor = 0
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {
+                if (!mine) cursor = a + c
+            }
             override fun afterTextChanged(s: android.text.Editable) {
                 if (mine) return
                 mine = true
                 edit.setText(s.toString())
-                edit.setSelection(edit.length())
+                cut()
+                edit.setSelection(cursor)
                 mine = false
                 android.os.Handler(Looper.getMainLooper()).post { again() }
             }
@@ -293,6 +324,11 @@ class EverywhereTest {
         r.erase()
         r.type("la ")
         assertEquals("আমার সোনার বাংলা ", r.text)
+        // Bringing back what was typed before a correction, in one change too.
+        r.type("amra ")
+        r.erase()
+        assertEquals("আমার সোনার বাংলা আম্রা", r.text)
+        repeat(4) { r.erase() }
         // The app empties the box while a word is still open, as after sending.
         r.type("ami")
         r.edit.setText("")
@@ -358,12 +394,14 @@ class EverywhereTest {
             val dice = java.util.Random(layout + 5L)
             val calm = Rig().open(plain)
             val restless = Rig().open(plain).restless()
-            repeat(40) {
-                val n = dice.nextInt(letters.length + 5)
+            repeat(60) {
+                val n = dice.nextInt(letters.length + 6)
+                val where = dice.nextInt(calm.text.length + 1)
                 for (r in listOf(calm, restless)) when {
                     n < letters.length -> r.type(letters[n].toString())
                     n < letters.length + 3 -> r.type(" ")
-                    else -> r.erase()
+                    n < letters.length + 5 -> r.erase()
+                    else -> r.select(where, where)
                 }
                 assertEquals("$layout, step $it", calm.text, restless.text)
             }
@@ -408,5 +446,20 @@ class EverywhereTest {
                 assertTrue("$page $all", all.none { w -> w.any { it in '\u0980'..'\u09ff' || it == '।' || it == '\u200c' || it == '\u200d' } })
             }
         }
+    }
+
+    /** The same over a selection, and after putting the cursor somewhere else. */
+    @Test fun writingOverASelectionInARestlessBox() {
+        prefs.layout = Core.PHONETIC
+        val ends = listOf(false, true).map { restless ->
+            val r = Rig().open(plain)
+            if (restless) r.restless()
+            r.type("amar sonar bangla ").select(0, 4).type("k").type("i ")
+            val one = r.text
+            r.select(one.length, one.length).type("ma").select(2, 2).type("o").erase()
+            listOf(one, r.text)
+        }
+        assertTrue("${ends[0]}", ends[0][0].startsWith("কি"))
+        assertEquals(ends[0], ends[1])
     }
 }

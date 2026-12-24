@@ -131,7 +131,14 @@ class TypingTest {
     private fun shows(want: String) {
         val end = SystemClock.uptimeMillis() + 5000
         while (text() != want && SystemClock.uptimeMillis() < end) SystemClock.sleep(100)
-        assertEquals(want, text())
+        if (text() == want) return
+        // Is there another page with the letters in it?
+        val boxes = ArrayList<String>()
+        test.runOnMainSync {
+            for (w in WindowInspector.getGlobalWindowViews()) w.findViewById<EditText>(R.id.try_here)
+                ?.let { boxes += "[${it.text}] focus ${it.isFocused} of ${it.hasWindowFocus()}, keys ${view()?.isShown}, page ${w.hashCode()}" }
+        }
+        assertEquals("$boxes", want, text())
     }
 
     private fun shot(name: String) {
@@ -358,9 +365,11 @@ class TypingTest {
         }
         for (c in "amar bangla ") { type(c.toString()); SystemClock.sleep(150) }
         shows("আমার বাংলা ")
-        // And as fast as a finger can.
-        type("ami ")
-        shows("আমার বাংলা আমি ")
+        // Bringing back what was typed before a correction, and going on from there.
+        for (c in "amra ") { type(c.toString()); SystemClock.sleep(150) }
+        shows("আমার বাংলা আমরা ")
+        tap(at(Kind.BACKSPACE))
+        shows("আমার বাংলা আম্রা")
     }
 
     @Test fun movingTheCursorWhileComposing() {
