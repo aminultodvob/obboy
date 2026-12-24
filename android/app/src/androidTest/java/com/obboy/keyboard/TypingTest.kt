@@ -331,7 +331,8 @@ class TypingTest {
         until("no way back to the numbers") { has(page(Page.LETTERS)) }
         tap(at('5'))
         shows("017 আমি 5")
-        onField { it.inputType = InputType.TYPE_CLASS_TEXT }
+        // Of many lines, as it was: Android moves the cursor to the start of a box that becomes a single line.
+        onField { it.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE }
         until("the app's own button does nothing") { has { it.code == 'k' } }
         type(" ami ")
         shows("017 আমি 5 আমি ")
