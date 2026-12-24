@@ -24,7 +24,6 @@ class Clip(val text: String, val at: Long, val pinned: Boolean = false)
  */
 class ClipStore(private val context: Context, private val now: () -> Long = { System.currentTimeMillis() }) {
     private val file by lazy { AtomicFile(File(context.filesDir, "clips.json")) }
-    private val disk = Executors.newSingleThreadExecutor { Thread(it, "clips").apply { isDaemon = true } }
     private val main = Handler(Looper.getMainLooper())
     private var clips: List<Clip> = emptyList()
     private var loaded = false
@@ -186,6 +185,11 @@ class ClipStore(private val context: Context, private val now: () -> Long = { Sy
     companion object {
         @android.annotation.SuppressLint("StaticFieldLeak") // Holds the application, which never goes away.
         private var shared: ClipStore? = null
+
+        private val disk = Executors.newSingleThreadExecutor { Thread(it, "clips").apply { isDaemon = true } }
+
+        /** Waits until all is read and written. For tests. */
+        fun settle() = disk.submit {}.get()
 
         /** The keyboard and the app show the same list. */
         fun of(context: Context) = shared ?: ClipStore(context.applicationContext).also { shared = it }

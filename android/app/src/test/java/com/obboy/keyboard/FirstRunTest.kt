@@ -157,7 +157,7 @@ class FirstRunTest {
     @Test fun oneButtonDeletesAllThatIsKept() {
         val clips = ClipStore.of(app)
         clips.load()
-        Thread.sleep(100)
+        ClipStore.settle()
         idle(0)
         clips.add(ClipData.newPlainText("", "মায়ের নম্বর"))
         clips.pin(clips.all[0])
@@ -171,6 +171,7 @@ class FirstRunTest {
         assertEquals("not without asking", 1, clips.all.size)
         (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         Words.settle()
+        ClipStore.settle()
         Thread.sleep(200)
         idle(0)
         assertTrue(clips.all.isEmpty() && EmojiStore.recent(app).isEmpty() && Recipes.own(app).isEmpty())

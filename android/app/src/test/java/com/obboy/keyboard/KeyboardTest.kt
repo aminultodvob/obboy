@@ -795,6 +795,7 @@ class KeyboardTest {
 
     /** Gives the disk thread time, then runs what it posted. */
     private fun settle() = repeat(10) {
+        ClipStore.settle()
         Thread.sleep(20)
         shadowOf(Looper.getMainLooper()).idle()
     }
