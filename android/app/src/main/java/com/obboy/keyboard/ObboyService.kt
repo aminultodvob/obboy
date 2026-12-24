@@ -8,6 +8,8 @@ import android.content.IntentFilter
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsetsController
@@ -35,6 +37,8 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     /** Chosen in this e-mail field, and gone with it. */
     private var here: Int? = null
 
+    private val main = Handler(Looper.getMainLooper())
+
     override fun onCreate() {
         super.onCreate()
         clips.changed = ::showClips
@@ -50,6 +54,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         clips.changed = {}
         words.close()
         speech.stop()
+        main.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
 
@@ -89,7 +94,11 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     }
 
     /** Null where there is nothing to correct. */
-    private fun corrects() = prefs.smart.takeIf { prefs.suggest && Fields.wantsWords(info) && layout != Core.NUMBER }
+    private fun corrects() = prefs.smart.takeIf { prefs.suggest && Fields.wantsWords(info, layout) }
+
+    private fun assist() {
+        core.assist(prefs.suggest && Fields.wantsWords(info, layout), prefs.smart, prefs.learn && Fields.isProse(info))
+    }
 
     /** The system bar takes the keyboard's colour, so the keyboard reaches the edge of the screen. */
     private fun colourSystemBar(p: Palette) {
@@ -121,11 +130,57 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
-        begin(attribute, restarting)
+        if (restarting && search == null && sameField(attribute)) goOn(attribute) else begin(attribute, restarting)
+    }
+
+    private fun sameField(a: EditorInfo) = a.inputType == info.inputType && a.imeOptions == info.imeOptions &&
+        a.fieldId == info.fieldId && a.packageName == info.packageName && a.actionId == info.actionId &&
+        (a.actionLabel == null) == (info.actionLabel == null)
+
+    /**
+     * Android starts a field again whenever its app sets the text, and some do that after every letter. The person
+     * is still in the middle of a word, so the word, the page, Shift and the fingers all stay.
+     */
+    private fun goOn(attribute: EditorInfo) {
+        info = attribute
+        editor.loosen()
+        doubt = !editor.isAt(attribute.initialSelStart, attribute.initialSelEnd)
+        if (doubt || editor.loose) main.postDelayed({ if (info === attribute) lookAgain() }, LOOK_AGAIN)
+    }
+
+    /** The cursor was not where it should be when the field started again, and nothing was heard of it since. */
+    private var doubt = false
+
+    /** The app may have emptied the field, or changed what was being written. */
+    private fun lookAgain() {
+        if (editor.loose) return ready()
+        if (!doubt) return
+        doubt = false
+        editor.begin(info.initialSelStart, info.initialSelEnd)
+        lookAround()
+    }
+
+    /** Before anything is typed: is the open word still there? */
+    private fun ready() {
+        if (!editor.loose) {
+            // From here on the field itself says where the cursor is.
+            doubt = false
+            return
+        }
+        if (editor.stillThere()) return
+        editor.drop()
+        if (doubt) editor.begin(info.initialSelStart, info.initialSelEnd)
+        doubt = false
+        lookAround()
+    }
+
+    /** Asks the field what stands around the cursor. */
+    private fun lookAround() {
+        val before = contextFor(info, editor.hasSelection)
+        apply(core.cursorMoved(before, if (before.isEmpty()) 0 else editor.after()))
     }
 
     private fun begin(attribute: EditorInfo, restarting: Boolean) {
-        val same = restarting && search == null && attribute.inputType == info.inputType
         if (!restarting) {
             speech.stop()
             closePanels()
@@ -137,15 +192,15 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         currentInputConnection?.finishComposingText()
         editor.begin(attribute.initialSelStart, attribute.initialSelEnd)
         core.digits(prefs.digits)
-        core.assist(prefs.suggest && Fields.wantsWords(attribute), prefs.smart, prefs.learn)
         // Leave any forced layout first, so the user's own choice is what gets set.
         core.field(Core.TEXT, false, "")
         core.layout(prefs.layout)
-        var r = core.field(Fields.kind(attribute), Fields.isPrivate(attribute), contextFor(attribute), Fields.capitals(attribute))
+        var r = core.field(Fields.kind(attribute), Fields.isPrivate(attribute), contextFor(attribute, attribute.initialSelStart != attribute.initialSelEnd), Fields.capitals(attribute))
         here?.let { r = core.layout(it) }
         r?.let { layout = it.layout }
+        assist()
         offers()
-        if (r != null && search == null) view?.let { show(it, r, same) }
+        if (r != null && search == null) view?.let { show(it, r) }
     }
 
     override fun onStartInputView(attribute: EditorInfo, restarting: Boolean) {
@@ -165,10 +220,10 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         }
     }
 
-    private fun show(v: KeyboardView, r: Core.Result, again: Boolean) {
+    private fun show(v: KeyboardView, r: Core.Result) {
         v.slides = Fields.takesLayouts(info)
         v.home = prefs.layout
-        v.startField(r.layout, Fields.kind(info), Fields.action(info), r.capital, again)
+        v.startField(r.layout, Fields.kind(info), Fields.action(info), r.capital)
     }
 
     /** What the strip has for this field and layout. */
@@ -178,17 +233,21 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     }
 
     /** Text of password fields is never read. */
-    private fun contextFor(i: EditorInfo): CharSequence =
-        if (Fields.isSecret(i) || i.initialSelStart != i.initialSelEnd) "" else editor.textBefore()
+    private fun contextFor(i: EditorInfo, selected: Boolean): CharSequence =
+        if (Fields.isSecret(i) || selected) "" else editor.textBefore()
 
     override fun onUpdateSelection(
         oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        if (!editor.selectionChanged(oldSelStart, oldSelEnd, newSelStart, newSelEnd)) return
+        doubt = false
+        if (editor.loose) {
+            if (newSelStart == newSelEnd && editor.stillThere()) return editor.at(newSelStart)
+            editor.drop()
+            editor.begin(newSelStart, newSelEnd)
+        } else if (!editor.selectionChanged(oldSelStart, oldSelEnd, newSelStart, newSelEnd)) return
         speech.stop()
-        val before = if (Fields.isSecret(info) || newSelStart != newSelEnd) "" else editor.textBefore()
-        apply(core.cursorMoved(before, if (before.isEmpty()) 0 else editor.after()))
+        lookAround()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -217,21 +276,25 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     /** Typing ends listening, and what was heard so far stays. */
     private inline fun typing(act: () -> Core.Result?) {
         speech.stop()
+        ready()
         apply(act())
     }
 
-    override fun pick(index: Int) = search?.let { emoji(it.results[index].base) } ?: apply(core.pick(index))
+    override fun pick(index: Int) {
+        search?.let { return emoji(it.results[index].base) }
+        ready()
+        apply(core.pick(index))
+    }
 
     override fun enter() {
         if (search != null) return openEmoji()
         speech.stop()
         val action = Fields.action(info)
-        apply(core.enter(newline = action == KeyboardView.Action.NEW_LINE && info.inputType != 0))
-        if (info.inputType == 0) {
-            editor.sendKey(KeyEvent.KEYCODE_ENTER)
-        } else if (action != KeyboardView.Action.NEW_LINE) {
-            currentInputConnection?.performEditorAction(info.imeOptions and EditorInfo.IME_MASK_ACTION)
-        }
+        val line = action == KeyboardView.Action.NEW_LINE && Fields.hasLines(info)
+        ready()
+        apply(core.enter(newline = line))
+        if (action != KeyboardView.Action.NEW_LINE && info.inputType != 0) currentInputConnection?.performEditorAction(Fields.actionId(info))
+        else if (!line) editor.sendKey(KeyEvent.KEYCODE_ENTER)
     }
 
     override fun backspace() {
@@ -239,6 +302,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         if (search != null) return
         speech.stop()
         if (info.inputType == 0) return editor.sendKey(KeyEvent.KEYCODE_DEL)
+        ready()
         var r = core.backspace(editor.hasSelection) ?: return
         if (r.deleteKey) {
             // The core has forgotten what is here. Look, then ask again.
@@ -260,6 +324,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         }
         // The text of password fields is never read, so there is no telling where to stop.
         if (Fields.isSecret(info)) return false
+        ready()
         if (!editor.step(forward) { core.step(it, back = !forward) }) return false
         apply(core.cursorMoved(editor.textBefore(), editor.after()))
         return true
@@ -271,6 +336,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         // The text of password fields is never read.
         if (search != null || info.inputType == 0 || Fields.isSecret(info)) return false
         if (!marking) {
+            ready()
             if (editor.hasSelection) return false
             // The letter that went when the finger came down is part of the first word.
             apply(core.restore())
@@ -323,7 +389,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
 
     override fun autocorrect() {
         prefs.smart = !prefs.smart
-        core.assist(prefs.suggest && Fields.wantsWords(info), prefs.smart, prefs.learn)
+        assist()
         view?.corrects = corrects()
         view?.say(if (prefs.smart) R.string.smart_on else R.string.smart_off)
     }
@@ -336,7 +402,10 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         val listening = speech.on
         speech.stop()
         view?.home = prefs.layout
+        ready()
         apply(core.layout(layout))
+        // Only now, for the word before still belonged to the old layout.
+        assist()
         offers()
         // The other language, without another tap.
         if (listening && layout != Core.NUMBER) speech.start(Voice.language(layout))
@@ -417,6 +486,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     }
 
     override fun paste(c: Clip) {
+        ready()
         editor.paste(c.text)
         apply(core.cursorMoved(if (Fields.isSecret(info)) "" else editor.textBefore()))
         clips.used(c)
@@ -438,15 +508,17 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     override fun closeSearch() = openEmoji()
 
     override fun emoji(s: String) {
+        ready()
         apply(core.text(s))
         if (!Fields.isPrivate(info)) EmojiStore.remember(this, s)
     }
 
     override fun searchEmoji() {
         val v = view ?: return
-        search = EmojiSearch(prefs.layout) { v.search = it }
+        // Never the number pad: it has no emoji.
+        search = EmojiSearch(layout) { v.search = it }
         v.slides = true
-        v.startField(prefs.layout, Core.TEXT, KeyboardView.Action.DONE, false)
+        v.startField(layout, Core.TEXT, KeyboardView.Action.DONE, false)
         v.search = KeyboardView.Search("", emptyList())
         panel?.run { show(keys) }
     }
@@ -475,5 +547,10 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     override fun onCustomImeSwitcherButtonRequestedVisible(visible: Boolean) {
         switcher = visible
         view?.showSwitcher(visible)
+    }
+
+    private companion object {
+        /** Long enough for an app to put the cursor back after setting its text. */
+        const val LOOK_AGAIN = 80L
     }
 }

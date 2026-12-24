@@ -199,9 +199,12 @@ pub fn of(consonant: char) -> impl Iterator<Item = &'static str> {
     list.iter().map(|x| x.0)
 }
 
+/// Other parts of a word that a held key or the symbol pages offer.
+const SIGNS: &[(&str, &str)] = &[("র\u{200d}্য", "rZ"), ("ৎ", "t``"), ("ঃ", ":"), ("ঁ", "^")];
+
 /// How Avro spells it.
 pub fn keys(conjunct: &str) -> Option<&'static str> {
-    let mut all = ALL.iter().flat_map(|x| x.1);
+    let mut all = ALL.iter().flat_map(|x| x.1).chain(SIGNS);
     all.find(|x| x.0 == conjunct).map(|x| x.1)
 }
 
@@ -218,6 +221,9 @@ mod tests {
                 assert_eq!(&a.convert(keys), c);
                 assert_eq!(a.convert(&format!("ko{keys}a")), format!("ক{c}া"));
             }
+        }
+        for (sign, keys) in SIGNS {
+            assert_eq!(a.convert(&format!("ko{keys}")), format!("ক{sign}"));
         }
     }
 }

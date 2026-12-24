@@ -461,3 +461,13 @@ fn no_word_is_lost_whatever_happens() {
         }
     }
 }
+
+/// The correction belonged to the word before the change of language.
+#[test]
+fn a_backspace_after_changing_the_layout_only_erases() {
+    let mut p = Phone::new(Layout::Phonetic);
+    p.keys("amra").ev(Event::Layout(Layout::English));
+    assert_eq!(p.text, "আমরা");
+    p.ev(Event::Backspace { selection: false });
+    assert_eq!(p.shows(), "আমর");
+}

@@ -11,18 +11,58 @@ class Editor(private val connection: () -> InputConnection?) {
     private var start = UNKNOWN
     private var end = UNKNOWN
     private var composing = 0
+    /** The composing text itself. */
+    private var open = ""
+
+    /**
+     * The app set its text anew while a word was open. The letters are there, but Android no longer
+     * knows them as composing. The next change takes them out first, so the word goes on.
+     */
+    var loose = false
+        private set
+
+    /** The same field starts again. */
+    fun loosen() {
+        loose = composing > 0
+    }
+
+    /** The open word is no more: the app took it, or the cursor left it. */
+    fun drop() {
+        loose = false
+        composing = 0
+    }
+
+    /** Whether the open word still stands before the cursor. */
+    fun stillThere() = connection()?.getTextBeforeCursor(open.length, 0)?.toString() == open
+
+    /** The cursor is here, with the open word before it. */
+    fun at(cursor: Int) {
+        start = cursor
+        end = cursor
+    }
+
+    fun isAt(selectionStart: Int, selectionEnd: Int) = start == selectionStart && end == selectionEnd
 
     val hasSelection get() = start != end
 
     fun begin(selectionStart: Int, selectionEnd: Int) {
         start = minOf(selectionStart, selectionEnd)
         end = maxOf(selectionStart, selectionEnd)
-        composing = 0
+        drop()
     }
 
     fun apply(r: Core.Result) {
         val ic = connection() ?: return
+        // Words for the strip change nothing in the text.
+        if (loose && !r.finish && r.commit.isEmpty() && r.delete == 0 && r.composing == open) return
         ic.beginBatchEdit()
+        if (loose) {
+            if (!r.finish) {
+                ic.deleteSurroundingText(open.length, 0)
+                if (known) at(maxOf(0, start - open.length))
+            }
+            drop()
+        }
         if (r.finish) {
             ic.finishComposingText()
             composing = 0
@@ -45,6 +85,7 @@ class Editor(private val connection: () -> InputConnection?) {
             // An empty composing text is simply gone.
             put(r.composing.length)
             composing = r.composing.length
+            open = r.composing
         }
         ic.endBatchEdit()
     }
@@ -54,7 +95,7 @@ class Editor(private val connection: () -> InputConnection?) {
         val ic = connection() ?: return
         ic.beginBatchEdit()
         ic.finishComposingText()
-        composing = 0
+        drop()
         ic.commitText(s, 1)
         put(s.length)
         ic.endBatchEdit()
@@ -65,7 +106,7 @@ class Editor(private val connection: () -> InputConnection?) {
         val ic = connection() ?: return false
         if (!known) return false
         if (composing > 0) ic.finishComposingText()
-        composing = 0
+        drop()
         val text = (if (forward) ic.getTextAfterCursor(CONTEXT, 0) else ic.getTextBeforeCursor(CONTEXT, 0)) ?: ""
         val n = size(text)
         if (n == 0) return false
@@ -86,7 +127,7 @@ class Editor(private val connection: () -> InputConnection?) {
         if (anchor == UNKNOWN) {
             if (start != end) return false
             if (composing > 0) ic.finishComposingText()
-            composing = 0
+            drop()
             anchor = end
         }
         // Read from where the mark began, whatever is marked now.

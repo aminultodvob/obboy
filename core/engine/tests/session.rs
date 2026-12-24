@@ -594,3 +594,24 @@ fn likely_keys() {
     });
     assert_eq!(s.unlikely('a'), None);
 }
+
+/// Signs from a hold or from the symbol pages, in the middle of a word.
+#[test]
+fn a_sign_from_a_hold_is_part_of_the_word() {
+    for (first, sign, rest, want) in [
+        ("", "র\u{200d}্য", "ab", "র\u{200d}্যাব"),
+        ("du", "ঃ", "kho", "দুঃখ"),
+        ("ca", "ঁ", "d", "চাঁদ"),
+        ("ho", "ৎ", "", "হৎ"),
+        ("h", "ৎ", "", "হৎ"),
+        ("ko", "ক্ষ", "", "কক্ষ"),
+        ("k", "ক্ষ", "", "কক্ষ"),
+    ] {
+        let mut s = Session::new();
+        typed(&mut s, first);
+        s.apply(Event::Text(sign.into()));
+        typed(&mut s, rest);
+        s.apply(Event::Space);
+        assert_eq!(s.before().trim_end(), want, "{first} {sign} {rest}");
+    }
+}

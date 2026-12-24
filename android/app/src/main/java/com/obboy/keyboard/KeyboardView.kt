@@ -241,13 +241,10 @@ class KeyboardView(
         languageMenu = items
     }
 
-    /**
-     * A new field: forget fingers and pages left over from the last one. Some apps start the same field again
-     * while the person types in it. With [again] the page then stays.
-     */
-    fun startField(layout: Int, field: Int, action: Action, capital: Boolean, again: Boolean = false) {
+    /** A new field: forget fingers and pages left over from the last one. */
+    fun startField(layout: Int, field: Int, action: Action, capital: Boolean) {
         cancelAll()
-        if (!again || layout != this.layout || field != this.field) page = Page.LETTERS
+        page = Page.LETTERS
         this.layout = layout
         this.field = field
         this.action = action
@@ -330,7 +327,7 @@ class KeyboardView(
     // ---- Keys and sizes ----
 
     private fun rebuild() {
-        val shape = Layouts.build(layout, page, field, numberRow, languageKey, slides)
+        val shape = Layouts.build(layout, page, field, numberRow, languageKey, slides, banglaDigits = core.labels(layout, "1")[0] != "1")
         rows = shape
         keys = shape.flatten().filter { it.kind != Kind.GAP }
         val chars = keys.filter { it.kind == Kind.CHAR }
@@ -360,7 +357,7 @@ class KeyboardView(
         clean && !(layout == Core.PROBHAT && k.shifts) -> ""
         k.up == '\u0000' || k.label == k.up.toString() -> ""
         // Flicking to a capital needs no hint. The symbol under a long press does.
-        layout != Core.PROBHAT && k.shifts -> Layouts.HELD[k.code].orEmpty()
+        layout != Core.PROBHAT && k.shifts -> k.hold.lastOrNull().orEmpty()
         k.up == k.code -> k.code.toString()
         layout == Core.PROBHAT && k.shifts -> visible(other)
         k.upText != null -> k.upText
@@ -582,7 +579,7 @@ class KeyboardView(
             },
         )
         Kind.BACKSPACE -> resources.getString(R.string.erase)
-        Kind.SPACE -> resources.getString(R.string.key_space, LAYOUT_NAMES[layout.coerceAtMost(2)])
+        Kind.SPACE -> if (layout == Core.NUMBER) resources.getString(R.string.key_blank) else resources.getString(R.string.key_space, LAYOUT_NAMES[layout])
         Kind.ENTER -> resources.getString(
             when (action) {
                 Action.NEW_LINE -> R.string.enter_line
@@ -610,6 +607,9 @@ class KeyboardView(
         val i = t.menu.indexOf(s)
         return m.left + m.width() / columns * (i % columns + .5f) to m.top + m.height() / t.lines * (i / columns + .5f)
     }
+
+    /** For tests: the middles of the buttons in the strip, from the left. */
+    fun toolPlaces() = shown.map { it.second }
 
     /** For tests. */
     fun findKey(match: (Key) -> Boolean): Key? = keys.firstOrNull(match)
@@ -969,11 +969,14 @@ class KeyboardView(
             guessing -> listOf(Tool.MORE)
             else -> emptyList()
         }
-        val trailing = listOfNotNull(
+        val end = listOfNotNull(
             Tool.THEMES.takeIf { tools }, Tool.SETTINGS.takeIf { tools },
             Tool.VOICE.takeIf { hears && (tools || guessing) }, Tool.GLOBE.takeIf { switcher },
         )
         val edge = side + dp(2f)
+        // On a very narrow screen the themes give way. They are in the settings too.
+        val most = ((width - 2 * edge) / cell).toInt()
+        val trailing = if (width > 0 && leading.size + end.size > most) end - Tool.THEMES else end
         shown = leading.mapIndexed { i, t -> t to edge + cell * (i + .5f) } +
             trailing.mapIndexed { i, t -> t to width - edge - cell * (trailing.size - i - .5f) }
         val left = if (leading.isEmpty()) side else edge + cell * leading.size

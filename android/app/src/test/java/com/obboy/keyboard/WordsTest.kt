@@ -41,7 +41,7 @@ class WordsTest {
             activity.setContentView(FrameLayout(activity).apply { addView(edit) })
             words.load()
             editor.begin(0, 0)
-            core.assist(Fields.wantsWords(info), smart = smart, learn = true)
+            core.assist(Fields.wantsWords(info, core.layout(layout)!!.layout), smart = smart, learn = Fields.isProse(info))
             core.layout(layout)
             core.field(Fields.kind(info), Fields.isPrivate(info), "")
             settle()
@@ -124,7 +124,6 @@ class WordsTest {
             text or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD to 0,
             InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD to 0,
             text to EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING,
-            text or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS to 0,
             text or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS to 0,
         )) {
             for (layout in listOf(Core.PHONETIC, Core.ENGLISH)) {

@@ -98,3 +98,7 @@ Newest last. Each has the choice and the reason.
 | 92 | The number pad has a key to the person's own letters, a space and the symbols, and the letters there have a key back. A PIN keeps numbers alone (owner's decision) | Search boxes such as WhatsApp's ask for a phone number and take a name. An app's wish is where a field begins, never a wall |
 | 93 | In a number field the digits are 0 to 9 in every layout, Bangla gets suggestions, and nothing is learnt | An app looks numbers up in these digits. A name in a search box is nobody's vocabulary |
 | 94 | A field that an app starts again keeps its page. One that turns into another kind starts afresh | Some apps restart the field at every letter, which threw people out of the symbols |
+| 95 | A field that Android starts again in the middle of a word goes on with that word, its page and its Shift | Android does this whenever an app sets the text, and some do after every letter. Avro then fell apart into আমআর |
+| 96 | Where an app wants no suggestions, Avro and Probhat still get them. English does not, and nothing is learnt there | The app means a dictionary. Loose Avro is spelt wrong without the words |
+| 97 | Enter in a box of one line without an action is sent as the key | A line break is lost there, and the app waits for the key |
+| 98 | A flick on a digit gives the kind the key does not write, whatever the digit setting; the letters in a password offer $ and not ৳ | With "Bangla everywhere" the flick gave the same digit again. A password has no Bangla sign |

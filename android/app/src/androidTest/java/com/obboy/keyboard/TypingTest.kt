@@ -4,7 +4,9 @@ import android.content.Intent
 import android.graphics.Point
 import android.os.Build
 import android.os.SystemClock
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.inspector.WindowInspector
@@ -336,6 +338,29 @@ class TypingTest {
         until("the app's own button does nothing") { has { it.code == 'k' } }
         type(" ami ")
         shows("017 আমি 5 আমি ")
+    }
+
+    /** Some apps set the text anew after every letter, and Android then starts the field again. */
+    @Test fun aBoxThatStartsAgainAfterEveryLetter() {
+        onField { box ->
+            box.addTextChangedListener(object : TextWatcher {
+                private var mine = false
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun afterTextChanged(s: Editable) {
+                    if (mine) return
+                    mine = true
+                    box.setText(s.toString())
+                    box.setSelection(box.length())
+                    mine = false
+                }
+            })
+        }
+        for (c in "amar bangla ") { type(c.toString()); SystemClock.sleep(150) }
+        shows("আমার বাংলা ")
+        // And as fast as a finger can.
+        type("ami ")
+        shows("আমার বাংলা আমি ")
     }
 
     @Test fun movingTheCursorWhileComposing() {

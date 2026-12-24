@@ -10,7 +10,6 @@ import android.text.InputType
 import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputConnection
 import android.widget.EditText
 import android.widget.FrameLayout
 import org.junit.Assert.assertEquals
@@ -51,11 +50,21 @@ class EverywhereTest {
         fun open(type: Int, options: Int = EditorInfo.IME_ACTION_GO) = apply {
             edit = EditText(activity).apply { inputType = type; imeOptions = options }
             val info = EditorInfo()
-            val c: InputConnection = edit.onCreateInputConnection(info)
-            for (f in listOf("mInputConnection", "mStartedInputConnection")) ReflectionHelpers.setField(InputMethodService::class.java, service, f, c)
+            connect(info)
             service.onStartInput(info, false)
             service.onStartInputView(info, false)
             settle()
+        }
+
+        /** Keys and actions that reached the app. */
+        val sent = ArrayList<String>()
+
+        private fun connect(info: EditorInfo) {
+            val c = object : android.view.inputmethod.InputConnectionWrapper(edit.onCreateInputConnection(info), false) {
+                override fun sendKeyEvent(e: android.view.KeyEvent) = super.sendKeyEvent(e).also { if (e.action == 0) sent += "key ${e.keyCode}" }
+                override fun performEditorAction(id: Int) = super.performEditorAction(id).also { sent += "action $id" }
+            }
+            for (f in listOf("mInputConnection", "mStartedInputConnection")) ReflectionHelpers.setField(InputMethodService::class.java, service, f, c)
         }
 
         fun settle() = repeat(3) {
@@ -95,12 +104,28 @@ class EverywhereTest {
 
         fun has(to: Page) = keys.findKey { it.kind == Kind.PAGE && it.page == to } != null
 
+        fun press(wait: Boolean = true, match: (Key) -> Boolean) {
+            val b = keys.findKey(match)!!.box
+            touch(MotionEvent.ACTION_DOWN, b.centerX(), b.centerY())
+            touch(MotionEvent.ACTION_UP, b.centerX(), b.centerY())
+            if (wait) settle()
+        }
+
+        fun erase() = press { it.kind == Kind.BACKSPACE }
+
+        /** The same field once more, as after any setText. */
+        fun again() {
+            val info = EditorInfo()
+            connect(info)
+            service.onStartInput(info, true)
+            service.onStartInputView(info, true)
+        }
+
         /** What an app's own "numbers or letters" button does: the same field, asked for anew. */
         fun become(type: Int) = apply {
             edit.inputType = type
             val info = EditorInfo()
-            val c = edit.onCreateInputConnection(info)
-            for (f in listOf("mInputConnection", "mStartedInputConnection")) ReflectionHelpers.setField(InputMethodService::class.java, service, f, c)
+            connect(info)
             service.onStartInput(info, true)
             service.onStartInputView(info, true)
             settle()
@@ -240,5 +265,148 @@ class EverywhereTest {
         assertTrue("another kind of field begins with letters", r.has(Page.SYMBOLS))
         r.become(plain).turn(Page.SYMBOLS).open(plain)
         assertTrue("and so does another field", r.has(Page.SYMBOLS))
+    }
+
+    /** The box starts again after every letter, as Android does itself whenever an app sets the text anew. */
+    private fun Rig.restless() = apply {
+        edit.addTextChangedListener(object : android.text.TextWatcher {
+            private var mine = false
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun afterTextChanged(s: android.text.Editable) {
+                if (mine) return
+                mine = true
+                edit.setText(s.toString())
+                edit.setSelection(edit.length())
+                mine = false
+                android.os.Handler(Looper.getMainLooper()).post { again() }
+            }
+        })
+    }
+
+    @Test fun avroWhereTheAppSetsTheTextAnew() {
+        prefs.layout = Core.PHONETIC
+        val r = Rig().open(plain).restless()
+        r.type("amar sonar ")
+        assertEquals("আমার সোনার ", r.text)
+        r.type("bangl")
+        r.erase()
+        r.type("la ")
+        assertEquals("আমার সোনার বাংলা ", r.text)
+        // The app empties the box while a word is still open, as after sending.
+        r.type("ami")
+        r.edit.setText("")
+        r.settle()
+        r.type("k ")
+        assertEquals("ক ", r.text)
+    }
+
+    @Test fun capsLockStaysWhenTheAppStartsTheFieldAgain() {
+        prefs.layout = Core.ENGLISH
+        val r = Rig().open(plain)
+        // Quick enough to be a double tap.
+        repeat(2) { r.press(wait = false) { it.kind == Kind.SHIFT } }
+        r.become(plain)
+        r.press { it.code == 'o' }
+        r.become(plain)
+        r.press { it.code == 'k' }
+        assertEquals("OK", r.text)
+    }
+
+    /** Enter in a box of one line that names no action: a new line would be lost there, and the app waits for the key. */
+    @Test fun enterReachesTheApp() {
+        prefs.layout = Core.ENGLISH
+        val r = Rig().open(plain, EditorInfo.IME_ACTION_NONE)
+        r.type("a")
+        r.press { it.kind == Kind.ENTER }
+        assertEquals("a", r.text)
+        assertEquals(listOf("key 66"), r.sent)
+        // Of many lines: a line.
+        r.open(plain or InputType.TYPE_TEXT_FLAG_MULTI_LINE, EditorInfo.IME_ACTION_NONE).type("a")
+        r.press { it.kind == Kind.ENTER }
+        assertEquals("a\n", r.text)
+        // An app may name an action of its own.
+        r.open(plain)
+        r.edit.setImeActionLabel("Go!", 77)
+        r.become(plain)
+        r.press { it.kind == Kind.ENTER }
+        assertEquals("action 77", r.sent.last())
+    }
+
+    /** "No suggestions" is about dictionaries. Loose Avro still needs its words, but nothing is learnt or corrected in English. */
+    @Test fun looseAvroWhereAnAppWantsNoSuggestions() {
+        prefs.layout = Core.PHONETIC
+        val quiet = plain or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        val r = Rig().open(quiet).type("amra taka ")
+        assertEquals("আমরা টাকা ", r.text)
+        prefs.layout = Core.ENGLISH
+        r.open(quiet).type("teh ")
+        assertEquals("teh ", r.text)
+        assertEquals("nothing to switch", null, r.keys.corrects)
+        r.open(bar)
+        assertEquals("nor here", null, r.keys.corrects)
+        r.slide()
+        assertEquals("but here", true, r.keys.corrects)
+        r.open(plain)
+        assertEquals(true, r.keys.corrects)
+    }
+
+    /** Whatever is typed, a box that keeps starting again ends with the same text as a quiet one. */
+    @Test fun aRestlessBoxGetsTheSameText() {
+        for ((layout, letters) in listOf(Core.PHONETIC to "amrkonishbt.,", Core.PROBHAT to "amrkoiSh/.".lowercase(), Core.ENGLISH to "teohiandm.,")) {
+            prefs.layout = layout
+            val dice = java.util.Random(layout + 5L)
+            val calm = Rig().open(plain)
+            val restless = Rig().open(plain).restless()
+            repeat(40) {
+                val n = dice.nextInt(letters.length + 5)
+                for (r in listOf(calm, restless)) when {
+                    n < letters.length -> r.type(letters[n].toString())
+                    n < letters.length + 3 -> r.type(" ")
+                    else -> r.erase()
+                }
+                assertEquals("$layout, step $it", calm.text, restless.text)
+            }
+        }
+    }
+
+    /** Every button in the strip has its own place, on the narrowest phone too. */
+    @Test @Config(qualifiers = "w320dp-h533dp-xhdpi") fun theStripFitsANarrowPhone() {
+        prefs.layout = Core.PHONETIC
+        val r = Rig().open(plain)
+        r.keys.hears = true
+        r.keys.showSwitcher(true)
+        r.settle()
+        val at = r.keys.toolPlaces()
+        assertTrue("$at", at.size >= 7)
+        for ((a, b) in at.zipWithNext()) assertTrue("$at", b - a >= 80)
+        assertTrue(at.first() >= 40 && at.last() <= r.keys.width - 40)
+        save("strip-narrow", r.panel)
+    }
+
+    /** The flick on a digit is for the digits the key itself does not write. */
+    @Test fun theOtherKindOfDigit() {
+        for ((digits, layout, other) in listOf(
+            Triple(0, Core.PHONETIC, '1'), Triple(0, Core.ENGLISH, '১'),
+            Triple(1, Core.ENGLISH, '1'), Triple(2, Core.PHONETIC, '১'), Triple(2, Core.PROBHAT, '১'),
+        )) {
+            prefs.digits = digits
+            prefs.layout = layout
+            val key = Rig().open(plain).keys.findKey { it.code == '1' }!!
+            assertEquals("$digits $layout", other, key.up)
+            assertEquals("$digits $layout", listOf(other.toString()), key.hold)
+            assertTrue("$digits $layout", key.label != other.toString())
+        }
+    }
+
+    /** Whatever a key can write in a password, by a tap, a flick or a hold. */
+    @Test fun noBanglaInAPassword() {
+        prefs.layout = Core.PHONETIC
+        for (digits in 0..2) for (page in listOf(Page.LETTERS, Page.SYMBOLS, Page.MORE)) {
+            for (k in Layouts.build(Core.ENGLISH, page, Core.PASSWORD, true, banglaDigits = digits == 1).flatten()) {
+                val all = k.hold + listOfNotNull(k.upText) + k.up.toString() + k.code.toString()
+                assertTrue("$page $all", all.none { w -> w.any { it in '\u0980'..'\u09ff' || it == '।' || it == '\u200c' || it == '\u200d' } })
+            }
+        }
     }
 }

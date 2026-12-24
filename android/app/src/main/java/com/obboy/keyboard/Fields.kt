@@ -33,14 +33,16 @@ object Fields {
     fun isPrivate(info: EditorInfo): Boolean =
         isSecret(info) || info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
 
+    /** An ordinary message, where words may be learnt and English put right. Not an address, a number or a name to look up. */
+    fun isProse(info: EditorInfo): Boolean = !isPrivate(info) && kind(info) == Core.TEXT &&
+        info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS == 0
+
     /**
-     * False where the app asks for no suggestions, or would show its own. An address bar asks because of addresses,
-     * and there the core helps with Bangla only. So it does with a name in a number field.
+     * Where words are offered. Bangla needs them to be spelt right at all, so only privacy stands in the way. An app
+     * that asks for no suggestions means a dictionary, and gets none for English.
      */
-    fun wantsWords(info: EditorInfo): Boolean = !isPrivate(info) && when (kind(info)) {
-        Core.URL, Core.NUMBERS -> true
-        else -> info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS == 0
-    }
+    fun wantsWords(info: EditorInfo, layout: Int): Boolean = !isPrivate(info) &&
+        (layout == Core.PHONETIC || layout == Core.PROBHAT || layout == Core.ENGLISH && isProse(info))
 
     /** Where another layout can be chosen: everywhere but in passwords and PINs. */
     fun takesLayouts(info: EditorInfo) = !isSecret(info)
@@ -54,8 +56,17 @@ object Fields {
         else -> 0
     }
 
+    /** An action only this app knows. */
+    private fun hasOwnAction(info: EditorInfo) = info.actionLabel != null && info.actionId != 0
+    fun actionId(info: EditorInfo) = if (hasOwnAction(info)) info.actionId else info.imeOptions and EditorInfo.IME_MASK_ACTION
+
+    /** Elsewhere a line break would be lost, and the app waits for the key. */
+    fun hasLines(info: EditorInfo) = info.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
+        info.inputType and (InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_IME_MULTI_LINE) != 0
+
     fun action(info: EditorInfo): KeyboardView.Action {
         if (info.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) return KeyboardView.Action.NEW_LINE
+        if (hasOwnAction(info)) return KeyboardView.Action.GO
         return when (info.imeOptions and EditorInfo.IME_MASK_ACTION) {
             EditorInfo.IME_ACTION_SEND -> KeyboardView.Action.SEND
             EditorInfo.IME_ACTION_SEARCH -> KeyboardView.Action.SEARCH

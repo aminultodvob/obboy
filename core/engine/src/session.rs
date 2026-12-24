@@ -372,7 +372,10 @@ impl Session {
                 match conjunct::keys(&t) {
                     // Part of the word, so a vowel can still follow it.
                     Some(keys) if self.layout() == Layout::Phonetic => {
-                        if self.st.composing.ends_with(is_consonant) {
+                        // These two sit on the letter before. Anything else would join it.
+                        let sits = matches!(keys, ":" | "^");
+                        let apart = self.st.keys.ends_with('o');
+                        if !sits && !apart && self.st.composing.ends_with(is_consonant) {
                             self.st.keys.push('o');
                         }
                         self.st.keys.push_str(keys);
@@ -422,6 +425,8 @@ impl Session {
             }
             Event::Layout(l) => {
                 self.settle(&mut out);
+                // Backspace is for the new layout now.
+                self.st.undo = None;
                 match self.st.field {
                     Field::Number => self.st.here = Some(l),
                     _ if l == Layout::Number => {}

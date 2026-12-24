@@ -42,7 +42,7 @@ Copy something in WhatsApp, open the keyboard and tap the text offered above the
 - Smart (default) and Classic, a switch in the app. The exact Avro result and the typed letters are offered too. The A in the strip turns it on and off.
 - English: spelling, apostrophes and capitals are put right only when it is clear.
 - Backspace right after a correction brings back what was typed.
-- Learns this person's words on the phone. They can be forgotten in the app. Never in password, incognito, number, email or address fields, or where an app asks for no suggestions.
+- Learns this person's words on the phone. They can be forgotten in the app. Never in password, incognito, number, email or address fields, or where an app asks for no suggestions. There Avro and Probhat still get their words, since loose spelling needs them, but nothing is learnt.
 - An "Open source licences" page.
 
 | Measured on the build machine | Target | Result |

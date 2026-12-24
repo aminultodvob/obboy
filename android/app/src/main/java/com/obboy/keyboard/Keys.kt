@@ -41,7 +41,7 @@ object Layouts {
     private val SHIFTED = mapOf('[' to '{', ']' to '}')
 
     /** Holding a letter types the symbol that phone keyboards in Bangladesh have taught people to expect. */
-    val HELD = "q৳w%e_r;t<y>u+i=o[p]a@s#d&f*g-h!j?k(l)z\"b'n:m/".chunked(2).associate { it[0] to it.substring(1) }
+    private val HELD = "q৳w%e_r;t<y>u+i=o[p]a@s#d&f*g-h!j?k(l)z\"b'n:m/".chunked(2).associate { it[0] to it.substring(1) }
 
     /** Holding the full stop: two lines of punctuation, the comma under the finger. */
     private val STOPS = "&%+\"-:'@;/()#!,?".map { it.toString() }
@@ -50,14 +50,18 @@ object Layouts {
     private val BANGLA_STOPS = listOf(".") + STOPS.take(8) + "ঃ" + STOPS.drop(8)
 
     private fun page(p: Page, w: Float) = Key(Kind.PAGE, w, page = p)
-    private fun letter(c: Char, w: Float = 1f, first: String? = null) =
-        Key(Kind.CHAR, w, c, SHIFTED[c] ?: c.uppercaseChar(), shifts = true, hold = listOfNotNull(first, HELD[c].takeIf { c.isLetter() }))
+    private fun letter(c: Char, w: Float = 1f, first: String? = null, secret: Boolean = false) =
+        Key(Kind.CHAR, w, c, SHIFTED[c] ?: c.uppercaseChar(), shifts = true, hold = listOfNotNull(first, if (secret && c == 'q') "$" else HELD[c].takeIf { c.isLetter() }))
     private fun plain(c: Char, w: Float = 1f) = Key(Kind.CHAR, w, code = c, literal = true)
     private fun gap() = Key(Kind.GAP, .5f)
 
-    /** [letters] is false where a number field takes nothing else, as for a PIN. */
+    /**
+     * [letters] is false where a number field takes nothing else, as for a PIN. [banglaDigits] is what the digits
+     * write by themselves, which the person can choose.
+     */
     fun build(
         layout: Int, page: Page, where: Int, numberRow: Boolean, languageKey: Boolean = false, letters: Boolean = false,
+        banglaDigits: Boolean = layout != Core.ENGLISH,
     ): List<List<Key>> {
         // Bangla in an address field is a search, and wants the usual keys.
         val address = where == Core.URL || where == Core.EMAIL
@@ -65,10 +69,10 @@ object Layouts {
         val number = where == Core.NUMBERS
         val field = if (address && layout != Core.ENGLISH || number) Core.TEXT else where
         val first = page(if (number) Page.PAD else Page.SYMBOLS, 1.3f)
-        val digits = if (numberRow) listOf(digits(layout, where)) else emptyList()
+        val digits = if (numberRow) listOf(digits(layout, where, banglaDigits)) else emptyList()
         val rows = when {
             layout == Core.NUMBER && !letters -> numbers()
-            page == Page.SYMBOLS -> symbols(layout, field, number)
+            page == Page.SYMBOLS -> symbols(layout, field, number, banglaDigits)
             page == Page.MORE -> more(layout, field, number)
             layout == Core.NUMBER -> pad()
             layout == Core.PROBHAT -> digits + probhat(first)
@@ -89,17 +93,17 @@ object Layouts {
     }
 
     /** Flick up or hold for the other kind of digit. */
-    private fun digits(layout: Int, field: Int) = "1234567890".map {
+    private fun digits(layout: Int, field: Int, bangla: Boolean) = "1234567890".map {
         // Never Bangla in a password.
         if (field == Core.PASSWORD) return@map plain(it)
         // An app that asked for a number understands only these.
         if (field == Core.NUMBERS || layout == Core.NUMBER) return@map Key(Kind.CHAR, code = it)
-        val other = if (layout == Core.ENGLISH) '০' + (it - '0') else it
+        val other = if (bangla) it else '০' + (it - '0')
         Key(Kind.CHAR, code = it, up = other, upLiteral = true, hold = listOf(other.toString()))
     }
 
     private fun qwerty(layout: Int, field: Int, first: Key): List<List<Key>> {
-        val r = ROWS.map { row -> row.map { letter(it) } }
+        val r = ROWS.map { row -> row.map { letter(it, secret = field == Core.PASSWORD) } }
         return listOf(
             r[0],
             listOf(gap()) + r[1] + gap(),
@@ -154,8 +158,8 @@ object Layouts {
      * Both symbol pages stand key for key where phone keyboards in Bangladesh have them (owner's
      * decision). They are four rows even with a number row, as their first row is the digits.
      */
-    private fun symbols(layout: Int, field: Int, number: Boolean) = listOf(
-        digits(layout, if (number) Core.NUMBERS else field),
+    private fun symbols(layout: Int, field: Int, number: Boolean, bangla: Boolean) = listOf(
+        digits(layout, if (number) Core.NUMBERS else field, bangla),
         listOf(
             plain('@'), plain('#'), if (field == Core.PASSWORD) plain('$') else pair('৳', '$'), plain('%'), plain('&'),
             pair('*', '★'), pair('-', '_'), plain('+'), pair('(', '<'), pair(')', '>'),
