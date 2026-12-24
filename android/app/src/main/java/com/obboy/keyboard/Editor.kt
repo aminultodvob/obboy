@@ -62,6 +62,22 @@ class Editor(private val connection: () -> InputConnection?) {
 
     fun isAt(selectionStart: Int, selectionEnd: Int) = start == selectionStart && end == selectionEnd
 
+    /**
+     * True while a change is being made. In our own app the news of it comes back at once, before the change is
+     * done and noted here, and would look like a move of the person's.
+     */
+    var writing = false
+        private set
+
+    private inline fun <T> write(change: () -> T): T {
+        writing = true
+        try {
+            return change()
+        } finally {
+            writing = false
+        }
+    }
+
     val hasSelection get() = start != end
 
     fun begin(selectionStart: Int, selectionEnd: Int) {
@@ -74,7 +90,7 @@ class Editor(private val connection: () -> InputConnection?) {
      * The text changes once at most. An app that sets its text anew when it changes makes Android cut this
      * connection at that moment, and a second change would be lost: a word taken out and never put back.
      */
-    fun apply(r: Core.Result) {
+    fun apply(r: Core.Result): Unit = write {
         val ic = connection() ?: return
         // Words for the strip change nothing in the text.
         if (loose && !r.finish && r.commit.isEmpty() && r.delete == 0 && r.composing == open) return
@@ -133,7 +149,7 @@ class Editor(private val connection: () -> InputConnection?) {
     }
 
     /** Text of any length, past the core, which only needs to know what is before the cursor. */
-    fun paste(s: String) {
+    fun paste(s: String): Unit = write {
         val ic = connection() ?: return
         ic.beginBatchEdit()
         ic.finishComposingText()
@@ -144,7 +160,7 @@ class Editor(private val connection: () -> InputConnection?) {
     }
 
     /** Moves the cursor by one letter, as long as [size] says. False if it cannot go further. */
-    fun step(forward: Boolean, size: (CharSequence) -> Int): Boolean {
+    fun step(forward: Boolean, size: (CharSequence) -> Int): Boolean = write {
         val ic = connection() ?: return false
         if (!known) return false
         if (composing > 0) ic.finishComposingText()
@@ -163,7 +179,7 @@ class Editor(private val connection: () -> InputConnection?) {
     private var anchor = UNKNOWN
 
     /** Marks text before the cursor, as long as [size] says. The cursor's own place is kept. */
-    fun mark(size: (CharSequence) -> Int): Boolean {
+    fun mark(size: (CharSequence) -> Int): Boolean = write {
         val ic = connection() ?: return false
         if (!known) return false
         if (anchor == UNKNOWN) {

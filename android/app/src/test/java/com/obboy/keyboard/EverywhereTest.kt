@@ -306,6 +306,7 @@ class EverywhereTest {
         edit.addTextChangedListener(object : android.text.TextWatcher {
             private var mine = false
             private var cursor = 0
+            private var from = 0
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {
                 if (!mine) cursor = a + c
@@ -313,6 +314,9 @@ class EverywhereTest {
             override fun afterTextChanged(s: android.text.Editable) {
                 if (mine) return
                 mine = true
+                // In our own app the keyboard hears of the cursor while it is still writing.
+                if (told) service.onUpdateSelection(from, from, cursor, cursor, -1, -1)
+                from = cursor
                 edit.setText(s.toString())
                 cut()
                 edit.setSelection(cursor)

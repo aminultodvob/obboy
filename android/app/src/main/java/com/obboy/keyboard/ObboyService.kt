@@ -243,6 +243,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        if (editor.writing) return
         doubt = false
         if (editor.loose) {
             if (newSelStart == newSelEnd && editor.holdOn(newSelStart)) return
