@@ -54,8 +54,18 @@ class TypingTest {
         )
         val field = device.wait(Until.findObject(By.res(app.packageName, "try_here")), WAIT)
         assertNotNull("the app did not open", field)
-        field.click()
-        until("the keyboard did not open") { view()?.isShown == true && view()!!.height > 0 }
+        // Still on its way in, the page would feel the tap somewhere else.
+        var place = field.visibleBounds
+        var still = 0
+        val end = SystemClock.uptimeMillis() + WAIT
+        while (still < 5 && SystemClock.uptimeMillis() < end) {
+            SystemClock.sleep(100)
+            val now = device.findObject(By.res(app.packageName, "try_here"))?.visibleBounds ?: continue
+            still = if (now == place) still + 1 else 0
+            place = now
+        }
+        device.click(place.centerX(), place.centerY())
+        until("the keyboard did not open after a tap at $place") { view()?.isShown == true && view()!!.height > 0 }
         SystemClock.sleep(800)
         listen()
     }
