@@ -104,6 +104,23 @@ class TypingTest {
         }
     }
 
+    /** What the keyboard believes of the field, and what the field says. Only numbers, never what is written. */
+    private fun belief(): String {
+        var s = ""
+        test.runOnMainSync {
+            fun of(o: Any, name: String): Any? = o.javaClass.getDeclaredField(name).run { isAccessible = true; get(o) }
+            val k = service()
+            val e = of(k, "editor")!!
+            val i = of(k, "info") as android.view.inputmethod.EditorInfo
+            val line = k.currentInputConnection
+            val x = line?.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
+            s = "told ${i.initialSelStart}..${i.initialSelEnd}, same ${i === k.currentInputEditorInfo}, at ${of(e, "start")}..${of(e, "end")}, " +
+                "open ${of(e, "composing")}, loose ${of(e, "loose")}, doubt ${of(k, "doubt")}, answers ${of(e, "answers")}, " +
+                "field ${x?.selectionStart}..${x?.selectionEnd} of ${x?.text?.length}, before ${line?.getTextBeforeCursor(64, 0)?.length}"
+        }
+        return s
+    }
+
     private fun story(): String {
         var now = ""
         test.runOnMainSync {
@@ -609,14 +626,18 @@ class TypingTest {
             if (sideways) device.setOrientationLeft() else device.setOrientationNatural()
             SystemClock.sleep(2000)
             until("the keyboard did not stay") { view()?.isShown == true && sideways == view()!!.resources.displayMetrics.run { widthPixels > heightPixels } }
+            say("Turned: ${belief()}")
             SystemClock.sleep(1500)
+            say("Later: ${belief()}")
         }
         type("ami am")
+        say("Written: ${belief()}")
         turned(sideways = true)
         // When the field began the whole address was selected, and nothing is now.
         tap(at(Kind.BACKSPACE))
         type("mr")
         shot("chat-sideways")
+        say("Sideways: ${belief()}")
         turned(sideways = false)
         type("a ")
         // Before Android 9 the field has the focus from the start, and the tap that opens the keyboard ends the selection.
