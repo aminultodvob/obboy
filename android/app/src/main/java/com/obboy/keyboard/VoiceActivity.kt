@@ -23,7 +23,8 @@ class VoiceActivity : PageActivity() {
         super.onCreate(state)
         val points = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(Badge(), LinearLayout.LayoutParams(dp(132), dp(132)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(10); bottomMargin = dp(14) })
+            // On its side a phone has room for the picture or for the words.
+            if (!resources.low) addView(Badge(), LinearLayout.LayoutParams(dp(132), dp(132)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(10); bottomMargin = dp(14) })
             addView(text(24f, R.string.voice_title, bold = true).apply { gravity = Gravity.CENTER }, wide(bottom = 16))
             for (s in listOf(R.string.voice_point_tap, R.string.voice_point_service, R.string.voice_point_keep)) addView(
                 text(16f, s).apply {

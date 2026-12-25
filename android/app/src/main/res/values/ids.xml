@@ -2,4 +2,6 @@
 <resources>
     <item name="try_here" type="id" />
     <item name="practice_field" type="id" />
+    <item name="goal" type="id" />
+    <item name="goal_keys" type="id" />
 </resources>

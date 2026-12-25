@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Point
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
@@ -578,10 +579,61 @@ class TypingTest {
         device.setOrientationNatural()
         SystemClock.sleep(1500)
         if (view()?.isShown != true) device.findObject(By.res(app.packageName, "try_here")).click()
-        until("the keyboard did not come back") { view()?.isShown == true }
-        SystemClock.sleep(800)
+        turned(sideways = false)
         type("ami ")
         shows("আমি ")
+    }
+
+    /** The page and the keyboard are made anew when the phone is turned. What is typed before both stand still may still go to the old ones. */
+    private fun turned(sideways: Boolean) {
+        var seen: Pair<View, View>? = null
+        var since = 0L
+        until("the phone is still turning") {
+            val field = windows().mapNotNull { it.findViewById<EditText>(R.id.try_here) }.singleOrNull()
+            val keys = view()?.takeIf { it.isShown && it.height > 0 }
+            val root = field?.rootView
+            val right = root != null && keys != null && sideways == root.width > root.height && keys.width in root.width * 4 / 5..root.width
+            val now = if (right) field to keys else null
+            if (now != seen) since = SystemClock.uptimeMillis()
+            seen = now
+            now != null && SystemClock.uptimeMillis() - since > 1000
+        }
+    }
+
+    /** On its side a phone has room for two lines above the keyboard. The one being written is among them, also right after the turn. */
+    @Test fun theLineBeingWrittenIsInSight() {
+        fun inSight(then: String) = until("$then the line being written is out of sight") {
+            val field = windows().mapNotNull { it.findViewById<EditText>(R.id.try_here) }.singleOrNull()
+            val keys = view()?.takeIf { it.isShown && it.height > 0 }
+            if (field?.layout == null || keys == null) return@until false
+            val line = Rect()
+            field.layout.getLineBounds(field.layout.getLineForOffset(field.selectionEnd), line)
+            val at = IntArray(2).also(field::getLocationOnScreen)
+            line.offset(0, at[1] + field.totalPaddingTop)
+            keys.getLocationOnScreen(at)
+            @Suppress("DEPRECATION") val bar = field.rootWindowInsets.systemWindowInsetTop
+            line.top >= bar && line.bottom <= at[1]
+        }
+        val lines = List(12) { "আমার সোনার বাংলা " }.joinToString("\n")
+        onField { it.setText(lines); it.setSelection(it.length()) }
+        inSight("upright")
+        device.setOrientationLeft()
+        SystemClock.sleep(3000)
+        if (view()?.isShown != true) {
+            device.findObject(By.res(app.packageName, "try_here")).click()
+            onField { it.setSelection(it.length()) }
+        }
+        turned(sideways = true)
+        inSight("on its side")
+        shot("long-sideways")
+        type("ami ")
+        shows("${lines}আমি ")
+        inSight("after a word")
+        device.setOrientationNatural()
+        SystemClock.sleep(3000)
+        if (view()?.isShown != true) return
+        turned(sideways = false)
+        inSight("upright again")
     }
 
     private companion object {

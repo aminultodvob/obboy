@@ -69,7 +69,6 @@ class ThemesActivity : PageActivity() {
     private fun look() {
         wear()
         cards.forEach { it.on(worn!!) }
-        list.invalidateAll()
     }
 
     private fun group(title: Int, themes: List<Palette>, own: List<Recipe>? = null) {
@@ -98,10 +97,6 @@ class ThemesActivity : PageActivity() {
             for (v in line) addView(v, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             repeat(columns - line.size) { addView(View(context), LinearLayout.LayoutParams(0, 1, 1f)) }
         }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(6) })
-    }
-
-    private fun LinearLayout.invalidateAll() {
-        for (i in 0 until childCount) (getChildAt(i) as? LinearLayout)?.let { r -> for (j in 0 until r.childCount) r.getChildAt(j).let { it.invalidate(); (it as? FrameLayout)?.getChildAt(0)?.invalidate() } }
     }
 
     private fun edit(r: Recipe?) = startActivity(Intent(this, MakerActivity::class.java).putExtra(MakerActivity.ID, r?.id))

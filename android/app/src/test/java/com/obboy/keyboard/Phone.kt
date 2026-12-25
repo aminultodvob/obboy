@@ -1,12 +1,16 @@
 package com.obboy.keyboard
 
 import android.app.Activity
+import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.pm.ApplicationInfo
+import android.content.pm.ServiceInfo
 import android.inputmethodservice.InputMethodService
 import android.os.Bundle
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.inputmethod.BaseInputConnection
@@ -14,6 +18,8 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnectionWrapper
 import android.view.inputmethod.InputContentInfo
+import android.view.inputmethod.InputMethodInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -30,6 +36,22 @@ internal fun copied(clip: ClipData, at: Long = System.currentTimeMillis()) {
     val board = ShadowClipboardManager::class.java
     ReflectionHelpers.setStaticField(board, "clip", clip)
     ReflectionHelpers.getStaticField<Collection<ClipboardManager.OnPrimaryClipChangedListener>>(board, "listeners").toList().forEach { it.onPrimaryClipChanged() }
+}
+
+/** Our keyboard is switched on in the phone's settings. */
+internal fun turnedOn(app: Application) {
+    val service = ServiceInfo().apply {
+        packageName = app.packageName
+        name = "com.obboy.keyboard.ObboyService"
+        applicationInfo = ApplicationInfo().apply { packageName = app.packageName }
+    }
+    val info = InputMethodInfo(app.packageName, service.name, "Obboy", null)
+    shadowOf(app.getSystemService(InputMethodManager::class.java)).setEnabledInputMethodInfoList(listOf(info))
+}
+
+/** And it is the one that opens. */
+internal fun chosen(app: Application) {
+    Settings.Secure.putString(app.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD, "${app.packageName}/.ObboyService")
 }
 
 /** The real service and its real keys, on a field like the one an app has. */

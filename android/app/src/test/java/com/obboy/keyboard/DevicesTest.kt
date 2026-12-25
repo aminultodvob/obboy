@@ -5,11 +5,15 @@ import android.content.ClipData
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Insets
+import android.graphics.Rect
 import android.graphics.RectF
+import android.os.Bundle
 import android.os.Looper
 import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.TextView
 import org.junit.Assert.assertEquals
@@ -167,6 +171,47 @@ class PagesOnDevicesTest : Devices() {
             assertEquals("$name $language", emptyList<String>(), lost)
         }
     }
+
+    /** Above the open keyboard one sees what to write, the keys that write it, and what one has written: on the first run and in every lesson. */
+    @Test fun lessonsAreInSightAboveTheKeyboard() {
+        val lost = ArrayList<String>()
+        turnedOn(app)
+        chosen(app)
+        for (screen in listOf("w320dp-h533dp-hdpi", "w360dp-h640dp-xhdpi", "w533dp-h320dp-land-hdpi", "w640dp-h360dp-land-xhdpi", "w915dp-h412dp-land-xxhdpi")) {
+            RuntimeEnvironment.setQualifiers("bn-$screen")
+            Prefs(app).welcome = Prefs.DONE
+            val keyboard = Phone().run { open(InputType.TYPE_CLASS_TEXT, EditorInfo.IME_ACTION_DONE); panel.height }
+            fun look(page: Activity, what: String, lesson: Lesson) {
+                val root = page.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+                val top = (24 * page.resources.displayMetrics.density).toInt()
+                root.dispatchApplyWindowInsets(
+                    WindowInsets.Builder().setInsets(WindowInsets.Type.statusBars(), Insets.of(0, top, 0, 0)).setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, keyboard)).build(),
+                )
+                val field = page.findViewById<TextView>(R.id.practice_field)
+                field.requestFocus()
+                for ((i, line) in lesson.lines.withIndex()) {
+                    idle(700)
+                    if (what.endsWith("0")) keep("lesson-${screen.substringBefore("dp-")}-$what-$i", page.window.decorView)
+                    for (part in all(field.rootView).filter { it === field || it.id == R.id.goal || it.id == R.id.goal_keys }) {
+                        val seen = Rect()
+                        val whole = part.getGlobalVisibleRect(seen) && seen.height() == part.height && seen.bottom <= root.height - keyboard
+                        if (!whole) lost += "$screen, $what, line $i: ${part.javaClass.simpleName} of ${part.height} is seen from ${seen.top} to ${seen.bottom} of ${root.height - keyboard}"
+                    }
+                    field.text = line.joinToString(" ") { it.word } + " "
+                }
+            }
+            for (layout in listOf(Core.PHONETIC, Core.PROBHAT)) {
+                Prefs(app).layout = layout
+                look(Robolectric.buildActivity(WelcomeActivity::class.java).setup(Bundle().apply { putInt("at", 2) }).get(), "first-${layout}0", Lessons.of(layout)[0])
+                for ((n, lesson) in Lessons.of(layout).withIndex()) {
+                    look(Robolectric.buildActivity(LessonActivity::class.java, LessonActivity.ask(app, layout, n)).setup().get(), "$layout-$n", lesson)
+                }
+            }
+        }
+        assertEquals("${lost.size} are not in sight", emptyList<String>(), lost.take(12))
+    }
+
+    private fun all(v: View): List<View> = listOf(v) + if (v is ViewGroup) (0 until v.childCount).flatMap { all(v.getChildAt(it)) } else emptyList()
 
     @Test fun narrow() = pages("narrow", "w280dp-h653dp-xhdpi")
     @Test fun usual() = pages("usual", "w360dp-h640dp-xhdpi")

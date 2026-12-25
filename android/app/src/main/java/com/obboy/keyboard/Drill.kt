@@ -24,13 +24,15 @@ import kotlin.math.min
 
 /** Shows a line to write and the keys for its next word, and goes on when it is written. */
 @SuppressLint("ViewConstructor")
-class Drill(private val page: PageActivity, private val lesson: Lesson, layout: Int, private val finished: () -> Unit) : LinearLayout(page) {
-    private var at = 0
+class Drill(private val page: PageActivity, private val lesson: Lesson, layout: Int, from: Int, private val finished: () -> Unit) : LinearLayout(page) {
+    /** The line at hand. When the phone is turned the page is made anew, and goes on from here. */
+    var at = from.coerceIn(lesson.lines.indices)
+        private set
     private var word = 0
     private var wrong = false
     private val line get() = lesson.lines[at]
-    private val goal = page.text(28f, bold = true).apply { gravity = Gravity.CENTER; includeFontPadding = true }
-    private val keys = Keycaps(page, layout, space = lesson.tip == R.string.tip_space)
+    private val goal = page.text(28f, bold = true).apply { id = R.id.goal; gravity = Gravity.CENTER; includeFontPadding = true }
+    private val keys = Keycaps(page, layout, space = lesson.tip == R.string.tip_space).apply { id = R.id.goal_keys }
     private val note = page.text(15f).apply { gravity = Gravity.CENTER; tag = PageActivity.NOTE }
     val field = EditText(page).apply {
         id = R.id.practice_field
@@ -47,12 +49,16 @@ class Drill(private val page: PageActivity, private val lesson: Lesson, layout: 
     }
 
     init {
-        orientation = VERTICAL
-        fun add(v: View, top: Int) = addView(v, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = page.dp(top) })
-        add(goal, 0)
-        add(keys, 4)
-        add(field, 8)
-        add(note, 8)
+        fun column(vararg parts: Pair<View, Int>) = LinearLayout(page).apply {
+            orientation = VERTICAL
+            for ((v, top) in parts) addView(v, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = page.dp(top) })
+        }
+        if (resources.low) {
+            // Side by side: a phone lying down has little height above the keyboard.
+            goal.textSize = 22f
+            addView(column(goal to 0, keys to 2), LayoutParams(0, WRAP_CONTENT, 3f))
+            addView(column(field to 6, note to 4), LayoutParams(0, WRAP_CONTENT, 2f).apply { marginStart = page.dp(14) })
+        } else addView(column(goal to 0, keys to 4, field to 8, note to 8), LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         field.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence, a: Int, b: Int, c: Int) = Unit
             override fun onTextChanged(s: CharSequence, a: Int, b: Int, c: Int) = Unit
@@ -120,7 +126,9 @@ private class Keycaps(private val page: PageActivity, private val layout: Int, p
 
     private val core = Core().apply { layout(this@Keycaps.layout) }
     private val board = Layouts.build(layout, Page.LETTERS, Core.TEXT, false).flatten().filter { it.kind == Kind.CHAR }
-    private val size = min(resources.configuration.fontScale, 1.12f) * page.density
+    private val usual = min(resources.configuration.fontScale, 1.12f) * page.density
+    /** A little less where that saves a second row. */
+    private var size = usual
     private val icons = Icons(page.density * .62f)
     private val latin = pen(Fonts.LATIN)
     private val bangla = pen(Fonts.BANGLA)
@@ -153,6 +161,8 @@ private class Keycaps(private val page: PageActivity, private val layout: Int, p
 
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         val room = MeasureSpec.getSize(widthSpec).toFloat()
+        val one = (caps.sumOf { it.wide + 5.0 }.toFloat() - 5) * usual
+        size = if (one > room && one * .84f <= room) usual * room / one else usual
         val tall = 44 * size
         val gap = 5 * size
         var y = 0f

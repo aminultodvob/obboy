@@ -73,6 +73,9 @@ abstract class PageActivity : Activity() {
         }
     }
 
+    /** A phone lying down with the keyboard open, which takes [bottom]: what is written needs the room of the title. */
+    internal fun cramped(bottom: Int) = resources.low && bottom > dp(100)
+
     /** True if the look changed. */
     internal fun wear(theme: Palette = Themes.current(this)): Boolean {
         val p = theme.page
@@ -94,6 +97,8 @@ abstract class PageActivity : Activity() {
     internal fun colour(v: View) {
         val p = worn ?: return
         if (v is Preview || v is ThemeCard) return
+        // Icons and the like ask for the colours when they are drawn.
+        v.invalidate()
         if (v is ViewGroup) for (i in 0 until v.childCount) colour(v.getChildAt(i))
         if (v is SeekBar) {
             v.thumbTintList = ColorStateList.valueOf(p.accent)

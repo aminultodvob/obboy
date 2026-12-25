@@ -33,11 +33,15 @@ class WelcomeActivity : PageActivity() {
     /** Only the step at hand is explained. */
     private var notes: List<TextView> = emptyList()
     private var drill: Drill? = null
+    /** Where the writing goes on. */
+    private var line = 0
+    private var begin: TextView? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         if (prefs.welcome == Prefs.NEVER) prefs.welcome = Prefs.STARTED
         at = state?.getInt(AT) ?: if (chosen) HOW else TURN_ON
+        line = state?.getInt(LINE) ?: 0
         back = IconButton(this, Icons.back, R.string.go_back) { if (at == TURN_ON) finish() else go(at - 1) }
         language = text(16f, R.string.other_language, bold = true).apply {
             tag = LINK
@@ -47,26 +51,29 @@ class WelcomeActivity : PageActivity() {
             setOnClickListener { Languages.choose(this@WelcomeActivity, getString(R.string.other_language_tag)) }
         }
         scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(body) }
+        val bar = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(back, LinearLayout.LayoutParams(dp(52), dp(52)))
+            addView(dots, LinearLayout.LayoutParams(0, dp(52), 1f))
+            addView(language, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(LinearLayout(context).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                addView(back, LinearLayout.LayoutParams(dp(52), dp(52)))
-                addView(dots, LinearLayout.LayoutParams(0, dp(52), 1f))
-                addView(language, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
-            })
+            addView(bar)
             addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         }
         setContentView(root)
         spread { l, t, r, b ->
             root.setPadding(l, t, r, b)
             scroll.setPadding(dp(20), 0, dp(20), 0)
+            bar.visibility = if (cramped(b)) View.GONE else View.VISIBLE
         }
         go(at)
     }
 
     override fun onSaveInstanceState(out: Bundle) {
         out.putInt(AT, at)
+        out.putInt(LINE, drill?.at ?: 0)
         super.onSaveInstanceState(out)
     }
 
@@ -78,17 +85,23 @@ class WelcomeActivity : PageActivity() {
         enable = null
         choose = null
         drill = null
+        begin = null
         when (at) {
             TURN_ON -> turnOn()
             HOW -> how()
-            else -> write()
+            WRITE -> write()
+            else -> ready()
         }
         if (at != WRITE) input.hideSoftInputFromWindow(body.windowToken, 0)
-        dots.contentDescription = getString(R.string.step_of, at + 1, WRITE + 1)
+        dots.contentDescription = getString(R.string.step_of, step + 1, WRITE + 1)
         dots.invalidate()
         colour(body)
         dress()
+        showKeyboard()
     }
+
+    /** What comes after the writing belongs to it. */
+    private val step get() = minOf(at, WRITE)
 
     // ---- 1. Turn it on ----
 
@@ -133,7 +146,6 @@ class WelcomeActivity : PageActivity() {
             setOnClickListener {
                 h.set(prefs)
                 go(WRITE)
-                showKeyboard()
             }
         }, wide(bottom = 10))
     }
@@ -156,7 +168,8 @@ class WelcomeActivity : PageActivity() {
 
     private fun write() = body.run {
         val layout = if (prefs.layout == Core.PROBHAT) Core.PROBHAT else Core.PHONETIC
-        drill = Drill(this@WelcomeActivity, Lessons.of(layout)[0], layout, ::finished).also { addView(it, wide(top = 2)) }
+        drill = Drill(this@WelcomeActivity, Lessons.of(layout)[0], layout, line, ::finished).also { addView(it, wide(top = 2)) }
+        line = 0
         addView(text(15f, R.string.later, bold = true).apply {
             tag = LINK
             gravity = Gravity.CENTER
@@ -173,14 +186,14 @@ class WelcomeActivity : PageActivity() {
         val layout = if (prefs.layout == Core.PROBHAT) Core.PROBHAT else Core.PHONETIC
         prefs.lessons += "$layout-0"
         prefs.welcome = Prefs.DONE
-        drill = null
-        getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(body.windowToken, 0)
-        body.removeAllViews()
-        body.addView(text(28f, R.string.well_done, bold = true).apply { gravity = Gravity.CENTER }, wide(top = 40))
-        body.addView(text(17f, R.string.ready).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.12f) }, wide(top = 8, bottom = 28))
-        val go = button(R.string.begin) { leave() }.apply { gravity = Gravity.CENTER }
-        body.addView(go, wide())
-        body.addView(text(16f, R.string.more_practice, bold = true).apply {
+        go(READY)
+    }
+
+    private fun ready() = body.run {
+        addView(text(28f, R.string.well_done, bold = true).apply { gravity = Gravity.CENTER }, wide(top = 40))
+        addView(text(17f, R.string.ready).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.12f) }, wide(top = 8, bottom = 28))
+        begin = button(R.string.begin) { leave() }.apply { gravity = Gravity.CENTER }.also { addView(it, wide()) }
+        addView(text(16f, R.string.more_practice, bold = true).apply {
             tag = LINK
             gravity = Gravity.CENTER
             minHeight = dp(56)
@@ -189,8 +202,6 @@ class WelcomeActivity : PageActivity() {
                 leave()
             }
         }, wide(top = 6))
-        colour(body)
-        lit(go)
     }
 
     private fun leave() {
@@ -211,6 +222,7 @@ class WelcomeActivity : PageActivity() {
         }
         notes.forEachIndexed { i, v -> v.visibility = if ((i == 1) == enabled && !done) View.VISIBLE else View.GONE }
         drill?.show()
+        begin?.let(::lit)
         // Long enough to see the second tick.
         if (at == TURN_ON && done) main.postDelayed({ if (at == TURN_ON) go(HOW) }, 600)
         if (at != TURN_ON && !done) go(TURN_ON)
@@ -243,7 +255,7 @@ class WelcomeActivity : PageActivity() {
             val gap = 10 * density
             var x = (width - (28 + 8 + 8) * density - 2 * gap) / 2
             for (i in TURN_ON..WRITE) {
-                val w = (if (i == at) 28 else 8) * density
+                val w = (if (i == step) 28 else 8) * density
                 paint.color = if (i <= at) p.accent else p.hint
                 paint.alpha = if (i <= at) 255 else 90
                 c.drawRoundRect(x, height / 2f - 4 * density, x + w, height / 2f + 4 * density, 4 * density, 4 * density, paint)
@@ -254,9 +266,11 @@ class WelcomeActivity : PageActivity() {
 
     private companion object {
         const val AT = "at"
+        const val LINE = "line"
         const val TURN_ON = 0
         const val HOW = 1
         const val WRITE = 2
+        const val READY = 3
         const val PATIENCE = 120_000L
     }
 }

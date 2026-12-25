@@ -3,6 +3,7 @@ package com.obboy.keyboard
 import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.SharedPreferences
 import android.graphics.Canvas
 import android.graphics.Path
 import android.os.Bundle
@@ -35,11 +36,8 @@ class MainActivity : PageActivity() {
         if (prefs.welcome == Prefs.NEVER && chosen) prefs.welcome = Prefs.DONE
         if (saved == null && prefs.welcome != Prefs.DONE) open(WelcomeActivity::class.java)
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val page = ScrollView(this).apply {
-            isVerticalScrollBarEnabled = false
-            clipToPadding = false
-            addView(list)
-        }
+        val page = PageScroll(this).apply { addView(list) }
+        val root = FrameLayout(this).apply { addView(page) }
 
         state = text(14f, bold = true).apply {
             gravity = Gravity.CENTER
@@ -51,7 +49,7 @@ class MainActivity : PageActivity() {
             addView(logo().apply { setOnClickListener { if (++taps % 7 == 0) showFeel(prefs) } }, LinearLayout.LayoutParams(WRAP_CONTENT, dp(42)))
             addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
             addView(state, LinearLayout.LayoutParams(WRAP_CONTENT, dp(34)))
-        }, wide(top = 8, bottom = 8))
+        }, wide(top = 16, bottom = 8))
 
         enable = button(R.string.step_enable) { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
         choose = button(R.string.step_choose) { input.showInputMethodPicker() }
@@ -137,8 +135,11 @@ class MainActivity : PageActivity() {
         link(R.string.other_language) { Languages.choose(this, getString(R.string.other_language_tag)) }
         link(R.string.licences) { showLicences() }
 
-        setContentView(page)
-        spread { l, t, r, b -> page.setPadding(dp(16) + l, dp(8) + t, dp(16) + r, dp(8) + b) }
+        setContentView(root)
+        spread { l, t, r, b ->
+            root.setPadding(0, t, 0, 0)
+            page.setPadding(dp(16) + l, 0, dp(16) + r, dp(8) + b)
+        }
     }
 
     private fun open(page: Class<*>) = startActivity(Intent(this, page))
@@ -235,9 +236,22 @@ class MainActivity : PageActivity() {
         showSteps()
     }
 
+    private val again = Runnable { dress() }
+    /** The keyboard changes themes and layouts too, while this page is open above it. Not in the middle of its work. */
+    private val changed = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        preview.removeCallbacks(again)
+        preview.post(again)
+    }
+
     override fun onResume() {
         super.onResume()
         dress()
+        prefs.store.registerOnSharedPreferenceChangeListener(changed)
+    }
+
+    override fun onPause() {
+        prefs.store.unregisterOnSharedPreferenceChangeListener(changed)
+        super.onPause()
     }
 
     /** The system's keyboard chooser is a window over ours, so this runs when it closes. */

@@ -4,9 +4,13 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.graphics.Insets
+import android.graphics.Rect
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
+import android.widget.EditText
 import android.widget.RadioButton
 import android.widget.TextView
 import org.junit.Assert.assertEquals
@@ -64,6 +68,79 @@ class HomeTest {
         assertEquals(ThemesActivity::class.java.name, shadowOf(home).nextStartedActivity.component!!.className)
     }
 
+    private fun Activity.says(name: String) = all(window.decorView).any { it is TextView && it.text.toString() == name }
+
+    /** The arrow at the top once kept the colour of the theme before, and was hardly seen on the new one. */
+    @Test fun iconsChangeWithTheTheme() {
+        for (page in listOf(home(), Robolectric.buildActivity(ThemesActivity::class.java).setup().get())) {
+            val icons = all(page.window.decorView).filter { v -> v.javaClass.name.startsWith("com.obboy") && v.javaClass.declaredMethods.any { it.name == "onDraw" } }
+            assertTrue("only ${icons.size} on ${page.title}", icons.size > 5)
+            for (v in icons) shadowOf(v).clearWasInvalidated()
+            Themes.choose(page, Themes.ALL.first { it.id == "kohl" })
+            if (page is MainActivity) shadowOf(Looper.getMainLooper()).idle() else all(page.window.decorView).filterIsInstance<ThemeCard>().first { it.theme.id == "kohl" }.performClick()
+            for (v in icons.filter { it.isAttachedToWindow }) assertTrue("${v.javaClass.simpleName} ${v.contentDescription} on ${page.title} keeps its colour", shadowOf(v).wasInvalidated())
+            Themes.choose(page, Themes.ALL.first { it.id == "muslin" })
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+    }
+
+    /** The keyboard changes themes and layouts while the page is open above it. */
+    @Test fun theFrontPageFollowsTheKeyboard() {
+        val home = home()
+        val kohl = Themes.ALL.first { it.id == "kohl" }
+        assertFalse(home.says(kohl.title(home)))
+        Themes.choose(home, kohl)
+        Prefs(home).layout = Core.PROBHAT
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("the page still names the old theme", home.says(kohl.title(home)))
+        assertTrue("the page has the old colours", home.worn!!.dark)
+        assertTrue("the page still names the old layout", home.says(home.getString(R.string.probhat)))
+    }
+
+    /** On its side a phone leaves two lines above the keyboard. The one being written must be there. */
+    @Config(qualifiers = "w640dp-h360dp-land-xhdpi")
+    @Test fun whatIsWrittenStaysAboveTheKeyboard() {
+        val home = home()
+        val field = home.findViewById<EditText>(R.id.try_here)
+        val root = home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+        val page = all(root).first { it is PageScroll }
+        fun keyboard(high: Int) {
+            root.dispatchApplyWindowInsets(
+                WindowInsets.Builder().setInsets(WindowInsets.Type.statusBars(), Insets.of(0, TOP, 0, 0)).setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, high)).build(),
+            )
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        /** Where the line with the cursor is on the screen, once the page has slid there. */
+        fun line(): Rect {
+            // On a phone drawing the next pictures does these two.
+            field.viewTreeObserver.dispatchOnPreDraw()
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1))
+            page.computeScroll()
+            val r = Rect()
+            field.layout.getLineBounds(field.layout.getLineForOffset(field.selectionEnd), r)
+            val at = IntArray(2).also(field::getLocationInWindow)
+            r.offset(at[0] + field.totalPaddingLeft, at[1] + field.totalPaddingTop)
+            return r
+        }
+        val foot = root.height - KEYS
+        keyboard(KEYS)
+        field.requestFocus()
+        field.setText(List(9) { "আমার সোনার বাংলা" }.joinToString("\n"))
+        for ((name, at) in listOf("last" to field.length(), "first" to 0, "middle" to field.length() / 2)) {
+            field.setSelection(at)
+            val r = line()
+            assertTrue("the $name line is at ${r.top} to ${r.bottom}, seen is $TOP to $foot", r.top >= TOP && r.bottom <= foot)
+        }
+        // Closed and opened again, without another letter.
+        field.setSelection(field.length())
+        keyboard(0)
+        line()
+        page.scrollTo(0, 0)
+        keyboard(KEYS)
+        val r = line()
+        assertTrue("opened again, it is at ${r.top} to ${r.bottom}, seen is $TOP to $foot", r.top >= TOP && r.bottom <= foot)
+    }
+
     @Test fun theLayoutIsChosenFromTheFrontPage() {
         val home = home()
         home.press(home.getString(R.string.layout))
@@ -105,5 +182,11 @@ class HomeTest {
         keep("keys-$size", page(SettingsActivity.Part.KEYS).window.decorView)
         val themes = Robolectric.buildActivity(ThemesActivity::class.java).setup().get()
         keep("themes-page-$size", themes.window.decorView)
+    }
+
+    private companion object {
+        /** The system's bar and our keyboard on the phone's side, in pixels. */
+        const val TOP = 48
+        const val KEYS = 410
     }
 }

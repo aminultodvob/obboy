@@ -29,7 +29,8 @@ class ShotsActivity : PageActivity() {
         }
         val points = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(Badge(), LinearLayout.LayoutParams(dp(236), dp(116)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(14); bottomMargin = dp(16) })
+            // On its side a phone has room for the picture or for the words.
+            if (!resources.low) addView(Badge(), LinearLayout.LayoutParams(dp(236), dp(116)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(14); bottomMargin = dp(16) })
             addView(text(24f, R.string.shots_title, bold = true).apply { gravity = Gravity.CENTER }, wide(bottom = 10))
             addView(state, wide(bottom = 10))
             for (s in listOf(R.string.shots_point_what, R.string.shots_point_how, R.string.shots_point_keep)) addView(

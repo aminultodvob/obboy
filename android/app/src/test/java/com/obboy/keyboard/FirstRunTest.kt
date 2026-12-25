@@ -5,16 +5,12 @@ import android.app.AlertDialog
 import android.app.Application
 import android.content.ClipData
 import android.content.Intent
-import android.content.pm.ApplicationInfo
-import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
 import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
-import android.view.inputmethod.InputMethodInfo
-import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.TextView
 import org.junit.Assert.assertEquals
@@ -50,18 +46,8 @@ class FirstRunTest {
     }
     private fun idle(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(ms, TimeUnit.MILLISECONDS)
 
-    private fun turnedOn() {
-        val service = ServiceInfo().apply {
-            packageName = app.packageName
-            name = "com.obboy.keyboard.ObboyService"
-            applicationInfo = ApplicationInfo().apply { packageName = app.packageName }
-        }
-        val info = InputMethodInfo(app.packageName, service.name, "Obboy", null)
-        shadowOf(app.getSystemService(InputMethodManager::class.java)).setEnabledInputMethodInfoList(listOf(info))
-    }
-    private fun chosen() {
-        Settings.Secure.putString(app.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD, "${app.packageName}/.ObboyService")
-    }
+    private fun turnedOn() = turnedOn(app)
+    private fun chosen() = chosen(app)
 
     private fun welcome() = Robolectric.buildActivity(WelcomeActivity::class.java).setup()
     private fun ActivityController<*>.look() { windowFocusChanged(false); windowFocusChanged(true); idle(0) }
@@ -151,6 +137,35 @@ class FirstRunTest {
         assertEquals(1, all(list.window.decorView).count { it.contentDescription == app.getString(R.string.done) })
         list.press(R.string.phonetic)
         assertEquals(Core.PHONETIC, prefs.layout)
+    }
+
+    /** Many phones turn their screen whenever they are tilted. */
+    @Test fun turningThePhoneKeepsThePlace() {
+        turnedOn()
+        chosen()
+        val lesson = Robolectric.buildActivity(LessonActivity::class.java, LessonActivity.ask(app, Core.PHONETIC, 0)).setup()
+        val first = Robolectric.buildActivity(WelcomeActivity::class.java).setup()
+        first.get().press(R.string.how_loose)
+        for (c in listOf(lesson, first)) {
+            fun field() = c.get().findViewById<EditText>(R.id.practice_field)
+            field().setText("অব্যয় ")
+            idle(700)
+            field().setText("আমি ")
+            c.recreate()
+            idle(0)
+            assertEquals("আমি ", field().text.toString())
+            assertFalse("${c.get()}: a word that was right is called wrong", c.get().shows(R.string.wrong))
+            field().setText("আমি বাংলায় লিখছি ")
+            idle(700)
+            assertTrue("${c.get()}", c.get().shows(R.string.well_done))
+            c.recreate()
+            idle(0)
+            assertTrue("${c.get()} begins again", c.get().shows(R.string.well_done))
+        }
+        lesson.get().press(R.string.next_lesson)
+        assertTrue(lesson.get().isFinishing)
+        first.get().press(R.string.begin)
+        assertTrue(first.get().isFinishing)
     }
 
     @Test fun oneButtonDeletesAllThatIsKept() {
