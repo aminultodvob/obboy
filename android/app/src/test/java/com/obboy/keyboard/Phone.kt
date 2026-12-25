@@ -102,9 +102,35 @@ internal class Phone {
         edit = EditText(activity).apply { inputType = type; imeOptions = options }
         val info = EditorInfo()
         connect(info)
+        began = info
         ReflectionHelpers.setField(InputMethodService::class.java, service, "mInputStarted", true)
         service.onStartInput(info, false)
         service.onStartInputView(info, false)
+        settle()
+    }
+
+    /** What the app said of its field at first, and where the cursor was then. */
+    private lateinit var began: EditorInfo
+
+    /**
+     * The phone is turned. Where the app only draws itself anew the field stays, and Android tells once more how it
+     * began. Most apps build a [newPage]: for a moment there is no field, and then one with the same text.
+     */
+    fun rotate(newPage: Boolean) = apply {
+        service.onStartInput(began, true)
+        service.onStartInputView(began, false)
+        if (newPage) {
+            settle()
+            val old = edit
+            cut()
+            service.onFinishInputView(true)
+            service.onFinishInput()
+            service.onStartInput(EditorInfo(), false)
+            edit = EditText(activity).apply { inputType = old.inputType; imeOptions = old.imeOptions; setText(old.text.toString()); setSelection(old.selectionEnd) }
+            began = EditorInfo().also(::connect)
+            service.onStartInput(began, false)
+            service.onStartInputView(began, false)
+        }
         settle()
     }
 
@@ -136,13 +162,16 @@ internal class Phone {
             given += content
             return true
         }
-        override fun getExtractedText(r: ExtractedTextRequest?, f: Int) = if (cut || mute) null else super.getExtractedText(r, f).also { read++ }
+        override fun getExtractedText(r: ExtractedTextRequest?, f: Int) = if (cut || mute || placeless) null else super.getExtractedText(r, f).also { read++ }
     }
 
     private var line: Line? = null
 
     /** An app that never says what is in its field. */
     var mute = false
+
+    /** An app that does not say where the cursor is. */
+    var placeless = false
 
     /** How often the text was looked at. */
     var read = 0
@@ -231,4 +260,7 @@ internal class Phone {
     }
 
     val text get() = edit.text.toString()
+
+    /** The words in the strip. */
+    val offers: List<String> get() = ReflectionHelpers.getField(keys, "candidates")
 }

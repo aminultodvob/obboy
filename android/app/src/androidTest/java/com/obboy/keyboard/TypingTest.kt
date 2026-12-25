@@ -584,6 +584,43 @@ class TypingTest {
         shows("আমি ")
     }
 
+    /** Most apps build their page anew then, and its fields. The word goes on where it was. */
+    @Test fun turningInTheMiddleOfAWord() {
+        type("ami am")
+        shows("আমি আম")
+        device.setOrientationLeft()
+        SystemClock.sleep(1500)
+        if (view()?.isShown != true) device.findObject(By.res(app.packageName, "try_here")).click()
+        turned(sideways = true)
+        type("r")
+        shows("আমি আম্র")
+        device.setOrientationNatural()
+        SystemClock.sleep(1500)
+        if (view()?.isShown != true) device.findObject(By.res(app.packageName, "try_here")).click()
+        turned(sideways = false)
+        type("a ")
+        shows("আমি আমরা ")
+    }
+
+    /** An app that keeps its field then. Android tells the keyboard once more how that field began, not how it is. */
+    @Test fun turningInAnotherApp() {
+        openChat()
+        fun turned(sideways: Boolean) {
+            if (sideways) device.setOrientationLeft() else device.setOrientationNatural()
+            SystemClock.sleep(2000)
+            until("the keyboard did not stay") { view()?.isShown == true && sideways == view()!!.resources.displayMetrics.run { widthPixels > heightPixels } }
+            SystemClock.sleep(1500)
+        }
+        type("ami am")
+        turned(sideways = true)
+        type("r")
+        shot("chat-sideways")
+        turned(sideways = false)
+        type("a ")
+        val written = device.wait(Until.findObject(By.pkg(chat).text("আমি আমরা ")), 5000)
+        assertNotNull("it says ${device.findObject(By.pkg(chat).clazz(EditText::class.java))?.text}\n${story()}", written)
+    }
+
     /** The page and the keyboard are made anew when the phone is turned. What is typed before both stand still may still go to the old ones. */
     private fun turned(sideways: Boolean) {
         var seen: Pair<View, View>? = null

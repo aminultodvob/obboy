@@ -20,6 +20,14 @@ impl Screen {
     }
     fn ev(&mut self, e: Event) -> &mut Self {
         let mut r = self.s.apply(e.clone());
+        if matches!(e, Event::Field { .. }) {
+            // The text is there already. What is still open is at its end.
+            assert!(r.commit.is_empty() && r.delete == 0 && !r.finish);
+            self.done.push_str(&std::mem::take(&mut self.comp));
+            self.done = self.done.strip_suffix(&r.composing).unwrap().into();
+            self.comp = r.composing;
+            return self;
+        }
         if r.delete_key && !self.done.is_empty() {
             // The phone looks at the real text and asks again.
             let before = self.done.clone();
@@ -54,6 +62,24 @@ impl Screen {
     }
     fn text(&self) -> String {
         format!("{}{}", self.done, self.comp)
+    }
+    /// The phone is turned: the app builds its page anew, with the same text in the same field.
+    fn turn(&mut self) -> &mut Self {
+        let all: Vec<char> = self.text().chars().collect();
+        let before: String = all[all.len().saturating_sub(64)..].iter().collect();
+        // The settings are read anew, and for a moment there is no field at all.
+        self.s.apply(Event::Digits(Digits::Auto));
+        self.s.apply(text_field(""));
+        self.ev(text_field(before))
+    }
+}
+
+fn text_field(before: impl Into<String>) -> Event {
+    Event::Field {
+        field: Field::Text,
+        private: false,
+        capitals: Capitals::Sentences,
+        before: before.into(),
     }
 }
 
@@ -137,6 +163,70 @@ fn changing_field_forgets_the_word() {
     });
     assert!(r.commit.is_empty() && r.composing.is_empty() && r.delete == 0);
     assert_eq!(t.s.composing(), "");
+}
+
+#[test]
+fn turning_the_phone_does_not_break_the_word() {
+    let mut t = Screen::new(Layout::Phonetic);
+    t.keys("tumi am").turn();
+    assert_eq!((t.done.as_str(), t.comp.as_str()), ("তুমি ", "আম"));
+    t.keys("i").turn().keys("k ");
+    assert_eq!(t.text(), "তুমি আমিক ");
+    // Nothing is open here.
+    t.turn().keys("i");
+    assert_eq!((t.done.as_str(), t.comp.as_str()), ("তুমি আমিক ", "ই"));
+    // A long text, of which the phone tells only the end.
+    let mut t = Screen::new(Layout::Phonetic);
+    t.keys(&"ami ".repeat(40)).keys("am").turn().keys("i");
+    assert_eq!(t.text(), "আমি ".repeat(41).trim_end());
+}
+
+#[test]
+fn an_open_word_goes_on_nowhere_else() {
+    for (typed, then) in [
+        ("k", "এক"),
+        ("ami", "আমি আমি"),
+        ("ami", "আম"),
+        ("ami", "আমি "),
+        ("tumi ami", "আমি"),
+        ("ami", ""),
+    ] {
+        let mut t = Screen::new(Layout::Phonetic);
+        t.keys(typed);
+        assert_eq!(t.s.apply(text_field(then)).composing, "", "{typed}, {then}");
+    }
+    let same = |between: &[Event]| {
+        let mut t = Screen::new(Layout::Phonetic);
+        t.keys("ami");
+        t.s.apply(text_field(""));
+        for e in between {
+            t.s.apply(e.clone());
+        }
+        t.s.apply(text_field("আমি")).composing
+    };
+    assert_eq!(same(&[]), "আমি");
+    assert_eq!(same(&[Event::Layout(Layout::Phonetic)]), "আমি");
+    assert_eq!(same(&[Event::Layout(Layout::English)]), "");
+    // Something else was written meanwhile.
+    assert_eq!(same(&[Event::Key('k'), Event::Space]), "");
+    // What is written in private stays there.
+    let private = |private| Event::Field {
+        field: Field::Text,
+        private,
+        capitals: Capitals::Sentences,
+        before: "আমি".into(),
+    };
+    for first in [true, false] {
+        let mut s = Session::new();
+        s.apply(private(first));
+        s.apply(Event::CursorMoved {
+            before: String::new(),
+            after: None,
+        });
+        "ami".chars().for_each(|c| drop(s.apply(Event::Key(c))));
+        assert_eq!(s.apply(private(!first)).composing, "");
+        assert_eq!(s.apply(private(first)).composing, "আমি");
+    }
 }
 
 #[test]
@@ -423,7 +513,7 @@ fn random_input_never_breaks() {
         let l = [Layout::Phonetic, Layout::Probhat, Layout::English][round % 3];
         let mut t = Screen::new(l);
         for _ in 0..80 {
-            match next(14) {
+            match next(15) {
                 0..=6 => t.ev(Event::Key(keys[next(keys.len())])),
                 7 | 8 => t.ev(Event::Backspace { selection: false }),
                 9 => t.ev(Event::Space),
@@ -431,6 +521,7 @@ fn random_input_never_breaks() {
                     ["ক্ষ", "👩‍👩‍👧", "৳", "\u{200d}", "x"][next(5)].into(),
                 )),
                 11 => t.ev(Event::Restore),
+                14 => t.turn(),
                 12 => t.ev(Event::Heard {
                     text: ["", "ভালো আছি", "ok"][next(3)].into(),
                     done: next(2) == 0,

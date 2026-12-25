@@ -2,8 +2,10 @@
 <!-- Another app for the tests on a phone, with a process and rights of its own. See ChatActivity. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
+        <!-- Like many chat apps it only draws itself anew when the phone is turned, and keeps its field. -->
         <activity
             android:name="com.obboy.keyboard.ChatActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:exported="true"
             android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
         <provider

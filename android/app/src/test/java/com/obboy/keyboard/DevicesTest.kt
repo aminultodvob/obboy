@@ -173,12 +173,16 @@ class PagesOnDevicesTest : Devices() {
     }
 
     /** Above the open keyboard one sees what to write, the keys that write it, and what one has written: on the first run and in every lesson. */
-    @Test fun lessonsAreInSightAboveTheKeyboard() {
+    @Test fun lessonsAreInSightAboveTheKeyboard() = lessons(1f)
+    @Test fun lessonsInLargeLettersToo() = lessons(1.3f)
+
+    private fun lessons(letters: Float) {
         val lost = ArrayList<String>()
         turnedOn(app)
         chosen(app)
         for (screen in listOf("w320dp-h533dp-hdpi", "w360dp-h640dp-xhdpi", "w533dp-h320dp-land-hdpi", "w640dp-h360dp-land-xhdpi", "w915dp-h412dp-land-xxhdpi")) {
             RuntimeEnvironment.setQualifiers("bn-$screen")
+            RuntimeEnvironment.setFontScale(letters)
             Prefs(app).welcome = Prefs.DONE
             val keyboard = Phone().run { open(InputType.TYPE_CLASS_TEXT, EditorInfo.IME_ACTION_DONE); panel.height }
             fun look(page: Activity, what: String, lesson: Lesson) {
@@ -191,7 +195,7 @@ class PagesOnDevicesTest : Devices() {
                 field.requestFocus()
                 for ((i, line) in lesson.lines.withIndex()) {
                     idle(700)
-                    if (what.endsWith("0")) keep("lesson-${screen.substringBefore("dp-")}-$what-$i", page.window.decorView)
+                    if (what.endsWith("0") && letters == 1f) keep("lesson-${screen.substringBefore("dp-")}-$what-$i", page.window.decorView)
                     for (part in all(field.rootView).filter { it === field || it.id == R.id.goal || it.id == R.id.goal_keys }) {
                         val seen = Rect()
                         val whole = part.getGlobalVisibleRect(seen) && seen.height() == part.height && seen.bottom <= root.height - keyboard

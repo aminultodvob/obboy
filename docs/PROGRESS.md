@@ -110,6 +110,7 @@ Since December 23: the height by dragging (↕ in the strip), a separate height 
 - **A page to edit text**: move the cursor, mark, copy, cut, paste.
 - **One-handed use** with three buttons beside the keys: full width, other side, height.
 - **Every size**: `DevicesTest` looks at every page of the keyboard and of the app on 14 screens, from 280 dp to a tablet, upright and on its side, also with large letters. No key may be out of sight or too small, no word cut, and the keyboard may not take more than half of an upright screen.
+- **Turning the phone** in the middle of a word or a lesson changes nothing: both go on where they were, and the line being written stays above the keyboard.
 
 **Not done, and why:** searching GIFs on the internet, as some keyboards do. The app would need the internet permission, which it promises never to have.
 **Not tested:** the real WhatsApp, Messenger and Imo. The tests send to a small app of their own that takes the same kinds of pictures. Real tablets and folding phones: only their sizes were tried.
@@ -121,7 +122,7 @@ Since December 23: the height by dragging (↕ in the strip), a separate height 
 4. Copy a picture in the gallery or in Chrome, open a chat: it waits above the keys.
 5. Tap the four squares, then "One hand". Try the three buttons beside the keys.
 6. Tap the four squares, then "Edit text". Mark a word with the arrows and copy it.
-7. Turn the phone on its side and open the emoji and the tools.
+7. Type `am`, turn the phone on its side and type `i`: আমি. Then open the emoji and the tools there.
 
 ## Phase 5: first run, practice, privacy. Built, waiting for a person to try it
 Done: three first steps with a live tick (turn on, choose, "how do you type now?"), then the first sentence with the keys to press shown above it. The app comes back by itself when the keyboard is turned on.

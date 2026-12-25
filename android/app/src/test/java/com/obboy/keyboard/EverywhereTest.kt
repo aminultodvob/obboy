@@ -347,6 +347,41 @@ class EverywhereTest {
         }
     }
 
+    /** Many phones turn their screen whenever they are tilted, also in the middle of a word. */
+    @Test fun turningThePhoneDoesNotBreakTheWord() {
+        prefs.layout = Core.PHONETIC
+        for (newPage in listOf(false, true)) {
+            val r = Phone().open(InputType.TYPE_CLASS_TEXT).type("ami am").rotate(newPage)
+            assertTrue("new page $newPage: the strip still helps", "আমি" in r.offers)
+            assertEquals("new page $newPage", "আমি আমি ", r.type("i ").text)
+            assertEquals("corrected as always", "আমি আমি আমরা ", r.type("amr").rotate(newPage).type("a ").text)
+            assertEquals("at once too", "আমি আমি আমরা আপনি ", r.type("apni").rotate(newPage).type(" ").text)
+            r.type("ami").rotate(newPage).rotate(newPage).erase()
+            assertEquals("the last letter typed is erased", "আমি আমি আমরা আপনি আম", r.text)
+            r.rotate(newPage).select(4, 4)
+            assertEquals("a word is over when the cursor leaves it", "আমি কআমি আমরা আপনি আম", r.type("k").text)
+            // Without a word from the field nothing is guessed.
+            for (silent in listOf<Phone.() -> Unit>({ mute = true }, { placeless = true })) {
+                val q = Phone().apply(silent).open(InputType.TYPE_CLASS_TEXT).type("ami am").rotate(newPage)
+                assertEquals("আমি আমই", q.type("i").text)
+            }
+        }
+    }
+
+    /** Autocorrect turned on in the middle of a word counts for this word. */
+    @Test fun autocorrectInTheMiddleOfAWord() {
+        prefs.layout = Core.PHONETIC
+        prefs.smart = false
+        val r = Phone().open(InputType.TYPE_CLASS_TEXT).type("amra")
+        for ((best, text) in listOf("আমরা" to "আমরা ", "আম্রা" to "আমরা আম্রা ")) {
+            r.service.autocorrect()
+            r.settle()
+            assertEquals("the strip shows at once what the space will take", best, r.offers.first())
+            assertEquals(text, r.type(" ").text)
+            r.type("amra")
+        }
+    }
+
     /** Games and terminals may never say what is in the field. The cursor still ends a word. */
     @Test fun aFieldThatNeverAnswers() {
         prefs.layout = Core.PHONETIC

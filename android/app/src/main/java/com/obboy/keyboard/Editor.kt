@@ -30,6 +30,15 @@ class Editor(private val connection: () -> InputConnection?) {
         loose = composing > 0
     }
 
+    /** The field began anew with the open [word] before its cursor. False if it does not say where the cursor is. */
+    fun resume(word: String): Boolean {
+        at(place() ?: return false)
+        open = word
+        composing = word.length
+        loosen()
+        return true
+    }
+
     /** The open word is no more: the app took it, or the cursor left it. */
     fun drop() {
         loose = false

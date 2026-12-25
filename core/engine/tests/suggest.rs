@@ -91,6 +91,22 @@ impl Phone {
         self
     }
 
+    /// The phone is turned, and the app starts the same field again with the same text.
+    fn turn(&mut self) -> &mut Self {
+        let open = self.out.composing.clone();
+        self.text += &open;
+        let all: Vec<char> = self.text.chars().collect();
+        self.ev(Event::Field {
+            field: Field::Text,
+            private: false,
+            capitals: Capitals::Sentences,
+            before: all[all.len().saturating_sub(64)..].iter().collect(),
+        });
+        assert_eq!(self.out.composing, open);
+        self.text.truncate(self.text.len() - open.len());
+        self
+    }
+
     fn shows(&self) -> String {
         self.text.clone() + &self.out.composing
     }
@@ -199,6 +215,7 @@ fn backspace_undoes_a_correction_and_it_stays_undone() {
     assert_eq!((p.text.as_str(), p.out.composing.as_str()), ("", "আম্রা"));
     assert_eq!(p.strip()[0], "আম্রা");
     assert_eq!(p.keys(" ").text, "আম্রা ");
+    assert_eq!(p.keys("amra <").turn().keys(" ").text, "আম্রা আম্রা ");
 
     let mut p = Phone::new(Layout::English);
     assert_eq!(p.keys("teh ").text, "the ");
@@ -430,6 +447,29 @@ fn late_answers() {
     assert_eq!(p.strip()[0], "আমরা");
 }
 
+/// Turning the phone in the middle of a word. The phone says anew what help is wanted, as it does for every field.
+#[test]
+fn a_word_is_helped_after_the_phone_is_turned() {
+    let help = |smart| {
+        Event::Assist(Assist {
+            suggest: true,
+            smart,
+            learn: true,
+        })
+    };
+    let mut p = Phone::new(Layout::Phonetic);
+    assert!(!p.keys("amr").turn().strip().is_empty());
+    assert_eq!(p.ev(help(true)).keys("a ").text, "আমরা ");
+    // Autocorrect turned on and off in the middle of a word counts for this word.
+    let mut p = Phone::new(Layout::Phonetic);
+    p.keys("amra").ev(help(false));
+    assert_eq!(p.strip()[0], "আম্রা");
+    assert_eq!(p.keys(" ").text, "আম্রা ");
+    p.keys("amra").ev(help(true));
+    assert_eq!(p.strip()[0], "আমরা");
+    assert_eq!(p.keys(" ").text, "আম্রা আমরা ");
+}
+
 #[test]
 fn rude_words_are_not_offered() {
     let mut p = Phone::new(Layout::English);
@@ -456,6 +496,9 @@ fn no_word_is_lost_whatever_happens() {
         let mut p = Phone::new(layout);
         for _ in 0..1500 {
             p.slow = next(3) == 0;
+            if next(40) == 0 {
+                p.turn();
+            }
             let e = match next(24) {
                 0..=14 => Event::Key(b"amraobTksht.i,'k5"[next(17) as usize] as char),
                 15..=17 => Event::Space,

@@ -108,7 +108,9 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     private fun corrects() = prefs.smart.takeIf { prefs.suggest && Fields.wantsWords(info, layout) }
 
     private fun assist() {
-        core.assist(prefs.suggest && Fields.wantsWords(info, layout), prefs.smart, prefs.learn && Fields.isProse(info))
+        val r = core.assist(prefs.suggest && Fields.wantsWords(info, layout), prefs.smart, prefs.learn && Fields.isProse(info))
+        // In the middle of a word its suggestions change too.
+        if (r?.work == true) words.ask()
     }
 
     /** The system bar takes the keyboard's colour, so the keyboard reaches the edge of the screen. */
@@ -214,6 +216,8 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         var r = core.field(Fields.kind(attribute), Fields.isPrivate(attribute), contextFor(attribute, attribute.initialSelStart != attribute.initialSelEnd), Fields.capitals(attribute))
         here?.let { r = core.layout(it) }
         r?.let { layout = it.layout }
+        // The phone was turned in the middle of a word, and it is still open. If nobody says where, it is not.
+        if (r?.composing?.isNotEmpty() == true && !editor.resume(r.composing)) core.cursorMoved(contextFor(attribute, false))
         assist()
         offers()
         if (r != null && search == null) view?.let { show(it, r) }

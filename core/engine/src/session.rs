@@ -54,6 +54,8 @@ pub enum Event {
         /// The character right of it, if there is one.
         after: Option<char>,
     },
+    /// A field starts. If the word that was open in the last one is still open in this one, because the phone
+    /// was turned, it comes back as composing text. It stands in `before` already.
     Field {
         field: Field,
         /// Incognito: no suggestions, no learning.
@@ -125,6 +127,8 @@ pub struct Output {
 const MAX_KEYS: usize = 96;
 /// How much finished text the core remembers, in characters.
 const MAX_BEFORE: usize = 64;
+/// So much of it must be the same for a field to be the same. The phone counts emoji double.
+const SAME: usize = 32;
 
 const JOINERS: [char; 2] = ['\u{200c}', '\u{200d}'];
 
@@ -134,6 +138,17 @@ pub struct Session {
     /// What the last Backspace took: the keys as they were, or finished text.
     /// It is no part of what the session knows, so two sessions may differ in it.
     erased: Option<(String, String)>,
+    /// The word that was open when its field ended, until something else is written. No part of it either.
+    left: Option<Left>,
+}
+
+/// Turning the phone makes most apps build their page anew, and the field with it.
+struct Left {
+    keys: String,
+    /// What it made of the text before the cursor.
+    text: String,
+    held: String,
+    private: bool,
 }
 
 #[derive(Debug, PartialEq)]
@@ -213,6 +228,7 @@ impl Session {
         Session {
             avro: Avro::new(),
             erased: None,
+            left: None,
             st: State {
                 chosen: Layout::Phonetic,
                 here: None,
@@ -348,6 +364,17 @@ impl Session {
         let own_space = std::mem::take(&mut self.st.own_space);
         let erased = self.erased.take();
         self.st.late = None;
+        let writes = !matches!(
+            event,
+            Event::Field { .. }
+                | Event::CursorMoved { .. }
+                | Event::Layout(_)
+                | Event::Digits(_)
+                | Event::Assist(_)
+        );
+        if writes {
+            self.left = None;
+        }
         if self.st.heard && !matches!(event, Event::Heard { .. }) {
             // What was heard so far stays.
             self.st.heard = false;
@@ -412,6 +439,14 @@ impl Session {
                 before,
             } => {
                 // The old field already owns whatever was composing in it.
+                if !self.st.keys.is_empty() {
+                    self.left = Some(Left {
+                        keys: std::mem::take(&mut self.st.keys),
+                        text: self.st.before.clone() + &self.st.composing,
+                        held: std::mem::take(&mut self.st.held),
+                        private: self.st.private,
+                    });
+                }
                 self.clear();
                 self.st.field = field;
                 self.st.private = private || field == Field::Password;
@@ -421,7 +456,7 @@ impl Session {
                 self.st.after = None;
                 self.st.held.clear();
                 self.st.offers.clear();
-                quiet = true;
+                quiet = !self.go_on();
             }
             Event::Layout(l) => {
                 self.settle(&mut out);
@@ -436,13 +471,15 @@ impl Session {
                 }
             }
             Event::Digits(d) => {
-                self.flush(&mut out);
+                if d != self.st.digits {
+                    self.flush(&mut out);
+                }
                 self.st.digits = d;
             }
             Event::Pick(i) => self.pick(i as usize, &mut out),
             Event::Assist(a) => {
                 self.st.assist = a;
-                quiet = true;
+                quiet = self.st.keys.is_empty();
             }
             Event::Heard { text, done } => {
                 quiet = !done;
@@ -888,6 +925,29 @@ impl Session {
     fn clear(&mut self) {
         self.st.keys.clear();
         self.st.composing.clear();
+    }
+
+    /// If the field that starts is the one that ended with a word still open, the word goes on.
+    fn go_on(&mut self) -> bool {
+        let Some(l) = self.left.take() else {
+            return false;
+        };
+        let tail = |s: &str| s.chars().rev().take(SAME).collect::<String>();
+        let b = &self.st.before;
+        let same = self.layout() == Layout::Phonetic
+            && l.private == self.st.private
+            && tail(&l.text) == tail(b)
+            && b.ends_with(&self.convert(&l.keys));
+        if !same {
+            self.left = Some(l);
+            return false;
+        }
+        self.st.keys = l.keys;
+        self.st.held = l.held;
+        self.compose();
+        let word = self.st.composing.len();
+        self.st.before.truncate(self.st.before.len() - word);
+        true
     }
 
     /// Turns the composing word into finished text.
