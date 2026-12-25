@@ -46,6 +46,9 @@ public class ChatActivity extends Activity {
                 };
             }
         };
+        // As the address bar of a browser does it.
+        box.setText(getIntent().getStringExtra("text"));
+        box.setSelectAllOnFocus(true);
         Button copy = new Button(this);
         copy.setText("copy");
         copy.setAllCaps(false);

@@ -368,6 +368,59 @@ class EverywhereTest {
         }
     }
 
+    /** Android then tells once more how the field began, with all of the address selected. It no longer is. */
+    @Test fun anAddressBarThatIsStartedAgain() {
+        prefs.layout = Core.PHONETIC
+        for (start in listOf<Phone.() -> Phone>({ rotate(false) }, { reopen() })) {
+            val r = Phone().open(bar, selected = "example.org").show()
+            fun keys(s: String) = s.forEach { r.type(it.toString()).tell() }
+            fun erase() = r.erase().also { r.tell() }
+            keys("amra")
+            r.start()
+            erase()
+            assertEquals("the last letter goes", "আম্র", r.text)
+            keys("a ")
+            r.start()
+            erase()
+            assertEquals("the space goes, and no more", "আমরা", r.text)
+            keys(" am")
+            r.start()
+            keys("i ")
+            assertEquals("আমরা আমি ", r.text)
+            r.edit.setSelection(0, 5)
+            r.tell().start()
+            erase()
+            assertEquals("what is selected now goes", "আমি ", r.text)
+        }
+    }
+
+    /** The same where the text is never read. */
+    @Test fun aPasswordThatIsStartedAgain() {
+        for (start in listOf<Phone.() -> Phone>({ rotate(false) }, { reopen() })) {
+            val r = Phone().open(password, selected = "old one").show()
+            "abc".forEach { r.type(it.toString()).tell() }
+            r.start()
+            r.erase()
+            assertEquals("ab", r.tell().text)
+            assertEquals("never read", 0, r.read)
+        }
+    }
+
+    /** The keyboard is put away to see the page, and called back with a tap where the cursor is already. */
+    @Test fun theKeyboardGoesAndComesBack() {
+        prefs.layout = Core.PHONETIC
+        val r = Phone().open(InputType.TYPE_CLASS_TEXT).show()
+        fun keys(s: String) = s.forEach { r.type(it.toString()).tell() }
+        keys("ami ")
+        r.reopen()
+        keys("ki")
+        assertEquals("আমি কি", r.text)
+        keys(" am")
+        r.reopen()
+        keys("i")
+        assertEquals("আমি কি আমি", r.text)
+    }
+
     /** Autocorrect turned on in the middle of a word counts for this word. */
     @Test fun autocorrectInTheMiddleOfAWord() {
         prefs.layout = Core.PHONETIC

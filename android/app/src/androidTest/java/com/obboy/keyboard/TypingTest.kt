@@ -405,8 +405,8 @@ class TypingTest {
 
     private val chat = test.context.packageName
 
-    private fun openChat() {
-        app.startActivity(Intent().setClassName(chat, "com.obboy.keyboard.ChatActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+    private fun openChat(text: String = "") {
+        app.startActivity(Intent().setClassName(chat, "com.obboy.keyboard.ChatActivity").putExtra("text", text).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         tapChat()
     }
 
@@ -604,7 +604,7 @@ class TypingTest {
 
     /** An app that keeps its field then. Android tells the keyboard once more how that field began, not how it is. */
     @Test fun turningInAnotherApp() {
-        openChat()
+        openChat("example.org")
         fun turned(sideways: Boolean) {
             if (sideways) device.setOrientationLeft() else device.setOrientationNatural()
             SystemClock.sleep(2000)
@@ -613,11 +613,14 @@ class TypingTest {
         }
         type("ami am")
         turned(sideways = true)
-        type("r")
+        // When the field began the whole address was selected, and nothing is now.
+        tap(at(Kind.BACKSPACE))
+        type("mr")
         shot("chat-sideways")
         turned(sideways = false)
         type("a ")
-        val written = device.wait(Until.findObject(By.pkg(chat).text("আমি আমরা ")), 5000)
+        // Before Android 9 the field has the focus from the start, and the tap that opens the keyboard ends the selection.
+        val written = device.wait(Until.findObject(By.pkg(chat).text(Pattern.compile("(example.org)?আমি আমরা "))), 5000)
         assertNotNull("it says ${device.findObject(By.pkg(chat).clazz(EditText::class.java))?.text}\n${story()}", written)
     }
 

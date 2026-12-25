@@ -273,6 +273,11 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        // When the phone is turned, or the keyboard was away, Android tells once more how the field began. So that is kept true.
+        (outside ?: info).run {
+            initialSelStart = newSelStart
+            initialSelEnd = newSelEnd
+        }
         if (editor.writing || outside != null) return
         doubt = false
         if (editor.loose) {

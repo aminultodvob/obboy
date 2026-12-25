@@ -98,8 +98,9 @@ internal class Phone {
     var takes: Array<String>? = null
     val given = ArrayList<InputContentInfo>()
 
-    fun open(type: Int, options: Int = EditorInfo.IME_ACTION_GO) = apply {
-        edit = EditText(activity).apply { inputType = type; imeOptions = options }
+    /** A field, and what stands in it already, all of it selected as in the address bar of a browser. */
+    fun open(type: Int, options: Int = EditorInfo.IME_ACTION_GO, selected: String = "") = apply {
+        edit = EditText(activity).apply { inputType = type; imeOptions = options; setText(selected); selectAll() }
         val info = EditorInfo()
         connect(info)
         began = info
@@ -131,6 +132,14 @@ internal class Phone {
             service.onStartInput(began, false)
             service.onStartInputView(began, false)
         }
+        settle()
+    }
+
+    /** The keyboard goes away and comes back, and the field stays. Android tells once more how it began. */
+    fun reopen() = apply {
+        service.onFinishInputView(false)
+        settle()
+        service.onStartInputView(began, false)
         settle()
     }
 
