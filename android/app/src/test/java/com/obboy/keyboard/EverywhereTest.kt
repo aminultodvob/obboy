@@ -110,7 +110,21 @@ class EverywhereTest {
         assertEquals("ক", r.keys.findKey { it.code == 'k' }!!.label)
     }
 
-    /** While the phone turns the app may be too busy to say what is in the field. It is asked once more. */
+    /** Android 16 cuts the line to the app while the phone turns, and then starts the field again with a new one. */
+    @Test fun aNewLineToTheAppAfterThePhoneTurned() {
+        prefs.layout = Core.PHONETIC
+        val r = Phone().open(plain).type("am")
+        r.mute = true
+        r.rotate(false)
+        assertTrue(r.offers.isEmpty())
+        r.mute = false
+        r.again()
+        r.settle()
+        assertTrue("the strip helps before the next letter", "am" in r.offers)
+        assertEquals("আমি ", r.type("i ").text)
+    }
+
+    /** While the phone turns the app may not say what is in the field. It is asked once more. */
     @Test fun anAppThatIsBusyWhileThePhoneTurns() {
         prefs.layout = Core.PHONETIC
         for (newPage in listOf(false, true)) {

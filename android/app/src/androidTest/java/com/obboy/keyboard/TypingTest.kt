@@ -629,6 +629,7 @@ class TypingTest {
             say("Turned: ${belief()}")
             SystemClock.sleep(1500)
             say("Later: ${belief()}")
+            assertTrue("the word is not open any more: ${belief()}", "open 0" !in belief())
         }
         type("ami am")
         say("Written: ${belief()}")

@@ -158,6 +158,8 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
      */
     private fun goOn(attribute: EditorInfo) {
         info = attribute
+        // A new line to the app, after one that was cut while the phone turned.
+        if (unheard) return hearAgain()
         editor.loosen()
         doubt = !editor.isAt(attribute.initialSelStart, attribute.initialSelEnd)
         if (doubt || editor.loose) main.postDelayed({ if (info === attribute) lookAgain() }, LOOK_AGAIN)
@@ -193,7 +195,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         lookAround()
     }
 
-    /** The field did not say what is in it when it started. While the phone turns the app may be too busy for that. */
+    /** The field did not say what is in it when it started. While the phone turns the line to the app may be cut. */
     private var unheard = false
 
     /** Asks once more. The page, Shift and the fingers stay as they are. */
@@ -205,6 +207,13 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         // Some fields never answer. Once a letter is written there is no more asking.
         unheard = false
         if (r != null && editor.answers) view?.update(r.layout, r.capital, r.candidates, r.next)
+    }
+
+    /** Not because a key was pressed: if there is still no answer, the first key asks too. */
+    private fun hearAgain() {
+        if (!unheard) return
+        askAgain()
+        unheard = !editor.answers
     }
 
     /** Tells the core of the field and what is in it. A word may still be open there. */
@@ -247,7 +256,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         core.layout(prefs.layout)
         val r = tell(attribute)
         // Now, or when the next key comes.
-        if (unheard) main.postDelayed({ if (info === attribute && unheard) { askAgain(); unheard = !editor.answers } }, ASK_AGAIN)
+        if (unheard) main.postDelayed({ if (info === attribute) hearAgain() }, ASK_AGAIN)
         offers()
         if (r != null && search == null) view?.let { show(it, r) }
     }
