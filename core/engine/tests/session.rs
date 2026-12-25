@@ -204,6 +204,10 @@ fn turning_the_phone_keeps_what_was_chosen_in_a_field() {
             assert_eq!(s.apply(start(field, "017 আম")).composing, "আম");
             assert_eq!(s.layout(), Layout::Phonetic);
         }
+        // The app is too busy at first to say what is in the field.
+        s.apply(start(field, ""));
+        s.apply(Event::Layout(Layout::Phonetic));
+        assert_eq!(s.apply(start(field, "017 আম")).composing, "আম");
         // Also with no word open, and after looking at another field.
         s.apply(Event::Space);
         s.apply(start(field, "018 "));

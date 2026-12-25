@@ -443,12 +443,14 @@ impl Session {
                 before,
             } => {
                 // The old field already owns whatever was composing in it.
-                if !self.st.keys.is_empty() || self.st.here.is_some() {
+                let text = self.st.before.clone() + &self.st.composing;
+                // An empty field is never known again.
+                if !text.is_empty() && (!self.st.keys.is_empty() || self.st.here.is_some()) {
                     self.left = Some(Left {
                         field: self.st.field,
                         private: self.st.private,
                         here: self.st.here,
-                        text: self.st.before.clone() + &self.st.composing,
+                        text,
                         keys: std::mem::take(&mut self.st.keys),
                         held: std::mem::take(&mut self.st.held),
                     });

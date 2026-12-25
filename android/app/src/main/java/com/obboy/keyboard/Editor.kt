@@ -342,8 +342,9 @@ class Editor(private val connection: () -> InputConnection?) {
         return text ?: ""
     }
 
-    /** Some fields never say what is in them. */
-    private var answers = false
+    /** Some fields never say what is in them, and any may be too busy for it. */
+    var answers = false
+        private set
 
     /** This field used to answer and does not any more. Asks for no letters at all, so it is fit for passwords. */
     private val cut get() = answers && connection()?.getTextBeforeCursor(0, 0) == null

@@ -177,6 +177,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
 
     /** Before anything is typed: is the open word still there? */
     private fun ready() {
+        askAgain()
         if (!editor.loose) {
             // From here on the field itself says where the cursor is.
             doubt = false
@@ -190,6 +191,35 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         if (doubt) editor.begin(info.initialSelStart, info.initialSelEnd)
         doubt = false
         lookAround()
+    }
+
+    /** The field did not say what is in it when it started. While the phone turns the app may be too busy for that. */
+    private var unheard = false
+
+    /** Asks once more. The page, Shift and the fingers stay as they are. */
+    private fun askAgain() {
+        if (!unheard) return
+        unheard = false
+        if (search != null || outside != null) return
+        val r = tell(info)
+        // Some fields never answer. Once a letter is written there is no more asking.
+        unheard = false
+        if (r != null && editor.answers) view?.update(r.layout, r.capital, r.candidates, r.next)
+    }
+
+    /** Tells the core of the field and what is in it. A word may still be open there. */
+    private fun tell(field: EditorInfo): Core.Result? {
+        val kind = Fields.kind(field)
+        val selected = field.initialSelStart != field.initialSelEnd
+        var r = core.field(kind, Fields.isPrivate(field), contextFor(field, selected), Fields.capitals(field))
+        unheard = !selected && !Fields.isSecret(field) && field.inputType != 0 && !editor.answers
+        here?.let { if (r?.layout != it) r = core.layout(it) }
+        // The core may know the field again, and what was chosen in it.
+        r?.let { layout = it.layout; choose(kind, layout) }
+        // The phone was turned in the middle of a word, and it is still open. If nobody says where, it is not.
+        if (r?.composing?.isNotEmpty() == true && !editor.resume(r.composing)) core.cursorMoved(contextFor(field, false))
+        assist()
+        return r
     }
 
     /** Asks the field what stands around the cursor. */
@@ -215,13 +245,9 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         // Leave any forced layout first, so the user's own choice is what gets set.
         core.field(Core.TEXT, false, "")
         core.layout(prefs.layout)
-        var r = core.field(kind, Fields.isPrivate(attribute), contextFor(attribute, attribute.initialSelStart != attribute.initialSelEnd), Fields.capitals(attribute))
-        here?.let { if (r?.layout != it) r = core.layout(it) }
-        // The core may know the field again, and what was chosen in it.
-        r?.let { layout = it.layout; choose(kind, layout) }
-        // The phone was turned in the middle of a word, and it is still open. If nobody says where, it is not.
-        if (r?.composing?.isNotEmpty() == true && !editor.resume(r.composing)) core.cursorMoved(contextFor(attribute, false))
-        assist()
+        val r = tell(attribute)
+        // Now, or when the next key comes.
+        if (unheard) main.postDelayed({ if (info === attribute && unheard) { askAgain(); unheard = !editor.answers } }, ASK_AGAIN)
         offers()
         if (r != null && search == null) view?.let { show(it, r) }
     }
@@ -854,6 +880,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     private companion object {
         /** Long enough for an app to put the cursor back after setting its text. */
         const val LOOK_AGAIN = 80L
+        const val ASK_AGAIN = 500L
 
         /** A picture that was copied and one that was taken so close together are the same. */
         const val SAME = 6_000L

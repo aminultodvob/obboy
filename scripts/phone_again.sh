@@ -15,6 +15,9 @@ for i in $(seq "$TIMES"); do
     echo "Time $i"
     adb shell am instrument -w -e class "com.obboy.keyboard.TypingTest#$TEST" com.obboy.keyboard.test/androidx.test.runner.AndroidJUnitRunner | tee once.txt
     grep -q "^OK (" once.txt || bad=$((bad + 1))
+    # Why the field did not answer, if it did not. Android writes no text there.
+    adb logcat -d | grep -E "InputConnection" | grep -v UiDevice | tail -12 || true
+    adb logcat -c || true
 done
 echo "$bad of $TIMES failed"
 [ "$bad" = 0 ]

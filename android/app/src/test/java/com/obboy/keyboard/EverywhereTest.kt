@@ -110,6 +110,33 @@ class EverywhereTest {
         assertEquals("ক", r.keys.findKey { it.code == 'k' }!!.label)
     }
 
+    /** While the phone turns the app may be too busy to say what is in the field. It is asked once more. */
+    @Test fun anAppThatIsBusyWhileThePhoneTurns() {
+        prefs.layout = Core.PHONETIC
+        for (newPage in listOf(false, true)) {
+            // It answers again before the next letter, or only when that comes.
+            for (soon in listOf(true, false)) {
+                val r = Phone().open(plain).type("am")
+                r.mute = true
+                if (soon) android.os.Handler(Looper.getMainLooper()).postDelayed({ r.mute = false }, 100)
+                r.rotate(newPage)
+                if (soon) assertTrue("the strip helps", "আমি" in r.offers)
+                r.mute = false
+                assertEquals("$newPage $soon", "আমি ", r.type("i ").text)
+                r.mute = true
+                r.rotate(newPage).turn(Page.SYMBOLS)
+                r.mute = false
+                assertEquals("the page stays", "আমি ১২", r.type("12").text)
+            }
+            val r = Phone().open(phone).anything().turn(Page.LETTERS).type("am")
+            r.mute = true
+            r.rotate(newPage)
+            r.mute = false
+            // A letter can only be typed where there are letters.
+            if (!newPage) assertEquals("আমি ", r.type("i ").text)
+        }
+    }
+
     /** The letters stay there while the person puts the keyboard away to see what was found, or turns the phone. */
     @Test fun aNameGoesOnInANumberField() {
         prefs.layout = Core.PHONETIC
