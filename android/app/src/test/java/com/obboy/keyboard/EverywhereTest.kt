@@ -89,10 +89,7 @@ class EverywhereTest {
     /** A search box that asks for a number and takes a name: nobody may be stuck on the number pad. */
     @Test fun namesInANumberField() {
         prefs.layout = Core.PHONETIC
-        val r = Phone().open(phone, EditorInfo.IME_ACTION_SEARCH)
-        // This box takes everything, as WhatsApp's does.
-        r.edit.keyListener = null
-        r.edit.filters = emptyArray()
+        val r = Phone().open(phone, EditorInfo.IME_ACTION_SEARCH).anything()
         keep("pad", r.panel)
         r.type("017 ")
         r.turn(Page.LETTERS)
@@ -111,6 +108,46 @@ class EverywhereTest {
         assertTrue(r.has(Page.LETTERS))
         r.turn(Page.LETTERS)
         assertEquals("ক", r.keys.findKey { it.code == 'k' }!!.label)
+    }
+
+    /** The letters stay there while the person puts the keyboard away to see what was found, or turns the phone. */
+    @Test fun aNameGoesOnInANumberField() {
+        prefs.layout = Core.PHONETIC
+        for (start in listOf<Phone.() -> Phone>({ reopen() }, { rotate(false) }, { rotate(true) })) {
+            val r = Phone().open(phone, EditorInfo.IME_ACTION_SEARCH).anything().show()
+            fun keys(s: String) = s.forEach { r.type(it.toString()).tell() }
+            r.turn(Page.LETTERS)
+            keys("am")
+            r.start()
+            assertTrue("numbers again", r.has(Page.PAD))
+            keys("i ")
+            r.start()
+            keys("ki")
+            assertEquals("আমি কি", r.text)
+            r.turn(Page.PAD).start()
+            assertTrue("and the numbers stay too", r.has(Page.LETTERS))
+            r.turn(Page.LETTERS).open(phone)
+            assertTrue("the next one begins with numbers", r.has(Page.LETTERS))
+        }
+        for (start in listOf<Phone.() -> Phone>({ reopen() }, { rotate(false) })) {
+            val r = Phone().open(phone).turn(Page.LETTERS).start()
+            assertTrue("nothing written yet", r.has(Page.PAD))
+        }
+    }
+
+    /** The same for the language chosen in an e-mail field, and with a password there is nothing to choose. */
+    @Test fun theLanguageOfAnEmailFieldStays() {
+        prefs.layout = Core.PHONETIC
+        for (start in listOf<Phone.() -> Phone>({ reopen() }, { rotate(false) }, { rotate(true) })) {
+            val r = Phone().open(mail).show()
+            repeat(3) { if (r.layout != Core.PHONETIC) r.slide() }
+            "am".forEach { r.type(it.toString()).tell() }
+            r.start()
+            assertEquals(Core.PHONETIC, r.layout)
+            assertEquals("আমি ", r.type("i ").text)
+            r.open(mail)
+            assertEquals("ami", r.type("ami").text)
+        }
     }
 
     /** Every kind of number field has the way out, but not a PIN. */

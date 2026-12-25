@@ -405,8 +405,8 @@ class TypingTest {
 
     private val chat = test.context.packageName
 
-    private fun openChat(text: String = "") {
-        app.startActivity(Intent().setClassName(chat, "com.obboy.keyboard.ChatActivity").putExtra("text", text).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+    private fun openChat(text: String = "", type: Int = 0) {
+        app.startActivity(Intent().setClassName(chat, "com.obboy.keyboard.ChatActivity").putExtra("text", text).putExtra("type", type).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         tapChat()
     }
 
@@ -621,6 +621,22 @@ class TypingTest {
         type("a ")
         // Before Android 9 the field has the focus from the start, and the tap that opens the keyboard ends the selection.
         val written = device.wait(Until.findObject(By.pkg(chat).text(Pattern.compile("(example.org)?আমি আমরা "))), 5000)
+        assertNotNull("it says ${device.findObject(By.pkg(chat).clazz(EditText::class.java))?.text}\n${story()}", written)
+    }
+
+    /** A name in a box for numbers. The keyboard is put away to see what was found, and called back. */
+    @Test fun aNameInABoxForNumbers() {
+        openChat(type = InputType.TYPE_CLASS_PHONE)
+        tap(at(page(Page.LETTERS)))
+        until("no letters") { has { it.code == 'k' } }
+        type("ami")
+        device.pressBack()
+        until("the keyboard did not go") { view()?.isShown != true }
+        SystemClock.sleep(800)
+        tapChat()
+        test.runOnMainSync { assertTrue("numbers again", has { it.code == 'k' }) }
+        type(" ki")
+        val written = device.wait(Until.findObject(By.pkg(chat).text("আমি কি")), 5000)
         assertNotNull("it says ${device.findObject(By.pkg(chat).clazz(EditText::class.java))?.text}\n${story()}", written)
     }
 

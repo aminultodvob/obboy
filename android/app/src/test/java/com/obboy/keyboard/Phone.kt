@@ -110,6 +110,12 @@ internal class Phone {
         settle()
     }
 
+    /** The box takes everything, whatever kind it says it is, as the one to search in WhatsApp. */
+    fun anything() = apply {
+        edit.keyListener = null
+        edit.filters = emptyArray()
+    }
+
     /** What the app said of its field at first, and where the cursor was then. */
     private lateinit var began: EditorInfo
 
@@ -122,13 +128,19 @@ internal class Phone {
         service.onStartInputView(began, false)
         if (newPage) {
             settle()
-            val old = edit
+            val (old, first) = edit to began
             cut()
             service.onFinishInputView(true)
             service.onFinishInput()
             service.onStartInput(EditorInfo(), false)
-            edit = EditText(activity).apply { inputType = old.inputType; imeOptions = old.imeOptions; setText(old.text.toString()); setSelection(old.selectionEnd) }
+            edit = EditText(activity).apply { inputType = first.inputType; imeOptions = old.imeOptions }
             began = EditorInfo().also(::connect)
+            if (old.keyListener == null) anything()
+            edit.setText(old.text.toString())
+            edit.setSelection(old.selectionEnd)
+            told = edit.selectionStart to edit.selectionEnd
+            began.initialSelStart = told.first
+            began.initialSelEnd = told.second
             service.onStartInput(began, false)
             service.onStartInputView(began, false)
         }
@@ -269,6 +281,9 @@ internal class Phone {
     }
 
     val text get() = edit.text.toString()
+
+    /** The layout on the keys. */
+    val layout: Int get() = ReflectionHelpers.getField(keys, "layout")
 
     /** The words in the strip. */
     val offers: List<String> get() = ReflectionHelpers.getField(keys, "candidates")

@@ -54,8 +54,8 @@ pub enum Event {
         /// The character right of it, if there is one.
         after: Option<char>,
     },
-    /// A field starts. If the word that was open in the last one is still open in this one, because the phone
-    /// was turned, it comes back as composing text. It stands in `before` already.
+    /// A field starts. If it is the one that just ended, because the phone was turned, the layout chosen in it
+    /// stays, and the word that was open comes back as composing text. It stands in `before` already.
     Field {
         field: Field,
         /// Incognito: no suggestions, no learning.
@@ -138,17 +138,21 @@ pub struct Session {
     /// What the last Backspace took: the keys as they were, or finished text.
     /// It is no part of what the session knows, so two sessions may differ in it.
     erased: Option<(String, String)>,
-    /// The word that was open when its field ended, until something else is written. No part of it either.
+    /// What the last field may need again, until something else is written. No part of it either.
     left: Option<Left>,
 }
 
 /// Turning the phone makes most apps build their page anew, and the field with it.
 struct Left {
-    keys: String,
-    /// What it made of the text before the cursor.
-    text: String,
-    held: String,
+    field: Field,
     private: bool,
+    /// The layout chosen in it, where it does not begin with the person's own.
+    here: Option<Layout>,
+    /// What stood before the cursor, with the open word.
+    text: String,
+    /// The open word, if there was one.
+    keys: String,
+    held: String,
 }
 
 #[derive(Debug, PartialEq)]
@@ -439,12 +443,14 @@ impl Session {
                 before,
             } => {
                 // The old field already owns whatever was composing in it.
-                if !self.st.keys.is_empty() {
+                if !self.st.keys.is_empty() || self.st.here.is_some() {
                     self.left = Some(Left {
-                        keys: std::mem::take(&mut self.st.keys),
-                        text: self.st.before.clone() + &self.st.composing,
-                        held: std::mem::take(&mut self.st.held),
+                        field: self.st.field,
                         private: self.st.private,
+                        here: self.st.here,
+                        text: self.st.before.clone() + &self.st.composing,
+                        keys: std::mem::take(&mut self.st.keys),
+                        held: std::mem::take(&mut self.st.held),
                     });
                 }
                 self.clear();
@@ -927,19 +933,26 @@ impl Session {
         self.st.composing.clear();
     }
 
-    /// If the field that starts is the one that ended with a word still open, the word goes on.
+    /// If the field that starts is the one that ended, its layout stays. True if a word goes on in it too.
     fn go_on(&mut self) -> bool {
         let Some(l) = self.left.take() else {
             return false;
         };
         let tail = |s: &str| s.chars().rev().take(SAME).collect::<String>();
         let b = &self.st.before;
-        let same = self.layout() == Layout::Phonetic
-            && l.private == self.st.private
-            && tail(&l.text) == tail(b)
-            && b.ends_with(&self.convert(&l.keys));
+        // Empty fields are all alike.
+        let same = !b.is_empty()
+            && (l.field, l.private) == (self.st.field, self.st.private)
+            && tail(&l.text) == tail(b);
         if !same {
             self.left = Some(l);
+            return false;
+        }
+        self.st.here = l.here;
+        let open = !l.keys.is_empty()
+            && self.layout() == Layout::Phonetic
+            && self.st.before.ends_with(&self.convert(&l.keys));
+        if !open {
             return false;
         }
         self.st.keys = l.keys;

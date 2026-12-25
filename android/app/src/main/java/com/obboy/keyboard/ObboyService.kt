@@ -42,7 +42,7 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
     private var outside: EditorInfo? = null
     /** The layout on the screen. A field may ask for another than the person's own. */
     private var layout = Core.PHONETIC
-    /** Chosen in this e-mail field, and gone with it. */
+    /** Chosen in this number or e-mail field, and gone with it. */
     private var here: Int? = null
 
     private val main = Handler(Looper.getMainLooper())
@@ -203,8 +203,10 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
             speech.stop()
             closePanels()
         }
-        // A search box may turn from numbers into text while it is open.
-        if (!restarting || Fields.kind(attribute) != Fields.kind(info)) here = null
+        val kind = Fields.kind(attribute)
+        // The keyboard was only away, or the phone was turned, if this is the same field told once more. And a search box
+        // may turn from numbers into text while it is open.
+        if (!restarting && attribute !== info || kind != Fields.kind(info)) here = null
         info = attribute
         // Whatever was composing belongs to the field that had it.
         currentInputConnection?.finishComposingText()
@@ -213,9 +215,10 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         // Leave any forced layout first, so the user's own choice is what gets set.
         core.field(Core.TEXT, false, "")
         core.layout(prefs.layout)
-        var r = core.field(Fields.kind(attribute), Fields.isPrivate(attribute), contextFor(attribute, attribute.initialSelStart != attribute.initialSelEnd), Fields.capitals(attribute))
-        here?.let { r = core.layout(it) }
-        r?.let { layout = it.layout }
+        var r = core.field(kind, Fields.isPrivate(attribute), contextFor(attribute, attribute.initialSelStart != attribute.initialSelEnd), Fields.capitals(attribute))
+        here?.let { if (r?.layout != it) r = core.layout(it) }
+        // The core may know the field again, and what was chosen in it.
+        r?.let { layout = it.layout; choose(kind, layout) }
         // The phone was turned in the middle of a word, and it is still open. If nobody says where, it is not.
         if (r?.composing?.isNotEmpty() == true && !editor.resume(r.composing)) core.cursorMoved(contextFor(attribute, false))
         assist()
@@ -538,9 +541,13 @@ class ObboyService : InputMethodService(), KeyboardView.Listener, Panel.Host, Vo
         view?.say(if (prefs.smart) R.string.smart_on else R.string.smart_off)
     }
 
+    private fun choose(kind: Int, layout: Int) {
+        if (kind == Core.EMAIL || kind == Core.NUMBERS) here = layout.takeIf { it != Core.NUMBER }
+    }
+
     private fun switchTo(layout: Int) {
         val kind = if (search == null) Fields.kind(info) else Core.TEXT
-        if (kind == Core.EMAIL || kind == Core.NUMBERS) here = layout.takeIf { it != Core.NUMBER }
+        choose(kind, layout)
         // An e-mail address in English says nothing about the next message.
         if (kind != Core.EMAIL && layout != Core.NUMBER) prefs.layout = layout
         val listening = speech.on

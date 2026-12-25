@@ -182,6 +182,45 @@ fn turning_the_phone_does_not_break_the_word() {
 }
 
 #[test]
+fn turning_the_phone_keeps_what_was_chosen_in_a_field() {
+    let start = |field, before: &str| Event::Field {
+        field,
+        private: false,
+        capitals: Capitals::Sentences,
+        before: before.into(),
+    };
+    for (field, first) in [
+        (Field::Number, Layout::Number),
+        (Field::Email, Layout::English),
+    ] {
+        let mut s = Session::new();
+        s.apply(start(field, "017 "));
+        assert_eq!(s.layout(), first);
+        s.apply(Event::Layout(Layout::Phonetic));
+        s.apply(Event::Key('a'));
+        s.apply(Event::Key('m'));
+        for _ in 0..2 {
+            s.apply(text_field(""));
+            assert_eq!(s.apply(start(field, "017 আম")).composing, "আম");
+            assert_eq!(s.layout(), Layout::Phonetic);
+        }
+        // Also with no word open, and after looking at another field.
+        s.apply(Event::Space);
+        s.apply(start(field, "018 "));
+        assert_eq!(s.layout(), first, "another field begins as always");
+        s.apply(start(field, ""));
+        assert_eq!(s.layout(), first, "an empty one may be any");
+        s.apply(start(field, "017 আম "));
+        assert_eq!(s.layout(), Layout::Phonetic);
+        // Something was written elsewhere since.
+        s.apply(text_field(""));
+        s.apply(Event::Key('k'));
+        s.apply(start(field, "017 আম "));
+        assert_eq!(s.layout(), first);
+    }
+}
+
+#[test]
 fn an_open_word_goes_on_nowhere_else() {
     for (typed, then) in [
         ("k", "এক"),

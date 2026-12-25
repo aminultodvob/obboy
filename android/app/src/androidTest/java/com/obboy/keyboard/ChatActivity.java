@@ -49,6 +49,9 @@ public class ChatActivity extends Activity {
         // As the address bar of a browser does it.
         box.setText(getIntent().getStringExtra("text"));
         box.setSelectAllOnFocus(true);
+        // As WhatsApp does it: a box to search in that asks for a number and takes a name too.
+        int type = getIntent().getIntExtra("type", 0);
+        if (type != 0) box.setRawInputType(type);
         Button copy = new Button(this);
         copy.setText("copy");
         copy.setAllCaps(false);
